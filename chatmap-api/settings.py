@@ -50,3 +50,6 @@ S3_BUCKET_NAME = os.getenv("CHATMAP_S3_BUCKET_NAME", "chatmapmedia")
 S3_V2_BUCKET_NAME = os.getenv("CHATMAP_S3_V2_BUCKET_NAME", "chatmapmedia-v2")
 S3_ACCESS_KEY = os.getenv("CHATMAP_S3_ACCESS_KEY", "minioadmin")
 S3_SECRET_KEY = os.getenv("CHATMAP_S3_SECRET_KEY", "minioadmin")
+
+# The login of HOT, to find an account by its email when someone is added to a map
+HOT_LOGIN_URL = os.getenv("HOT_LOGIN_URL", os.getenv("HANKO_API_URL", "")).rstrip("/")

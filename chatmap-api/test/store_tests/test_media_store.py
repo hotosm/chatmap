@@ -10,7 +10,7 @@ from psycopg2.errors import ForeignKeyViolation, UniqueViolation
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from db import Map, SharePermission
+from db import Map, MapMember, SharePermission
 from results.error import MapNotFound, NotAuthorized, PointAlreadyHasMedia, StoreUnavailable, UnsupportedMediaType
 from store.contributors.authorization import Owner
 from store.credentials import Credentials
@@ -32,9 +32,11 @@ def s3():
         yield SimpleNamespace(put=put, get=get, discard=discard)
 
 
-def _db_row(row):
+def _db_row(row, member=None):
     db = MagicMock()
     db.execute.return_value.one_or_none.return_value = row
+    # The person, when they have a role in the map
+    db.get.return_value = member
     return db
 
 
@@ -447,9 +449,10 @@ def _rows(*rows):
     return result
 
 
-def _db_results(*results):
+def _db_results(*results, member=None):
     db = MagicMock()
     db.execute.side_effect = list(results)
+    db.get.return_value = member
     return db
 
 
@@ -527,3 +530,27 @@ async def test_media_of_map_reports_the_store_unavailable_when_the_lookup_fails(
     with _patch_scope(db):
         with pytest.raises(StoreUnavailable):
             await MediaStore.media_of_map("map-1", _AS_OWNER)
+
+
+# ---- people with a role in the map ----
+
+@pytest.mark.parametrize("role", ["viewer", "validator", "admin"])
+async def test_media_of_a_private_map_is_all_of_it_for_anyone_with_a_role_in_it(role):
+    member = MapMember(map_id="map-1", user_id="user-2", role=role)
+    with _patch_scope(_db_results(_found(_map()), _MAP_MEDIA, member=member)):
+        media = await MediaStore.media_of_map("map-1", Credentials(user_id="user-2"))
+
+    assert media == [_OWNER_MEDIA, _C1_MEDIA, _C9_MEDIA]
+
+
+@pytest.mark.parametrize("role, allowed", [("validator", True), ("admin", True), ("viewer", False)])
+async def test_who_creates_places_uploads_media_to_the_points_of_the_map(role, allowed):
+    member = MapMember(map_id="map-1", user_id="user-2", role=role)
+    with _patch_scope(_db_row(_point(), member=member)):
+        if allowed:
+            assert await MediaStore.uploader_of("p-1", Credentials(user_id="user-2")) == Owner(
+                user_id="user-2", username=None,
+            )
+        else:
+            with pytest.raises(NotAuthorized):
+                await MediaStore.uploader_of("p-1", Credentials(user_id="user-2"))

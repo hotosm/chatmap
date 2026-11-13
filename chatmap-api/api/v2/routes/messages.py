@@ -68,9 +68,10 @@ def _group_item(group, point_ids=()) -> ChatGroupItem:
 
 @router.get("/maps/{map_id}/groups")
 async def read_groups(map_id: str, user: CurrentUser) -> ChatGroupsResponse:
-    groups, places, kept_days = await call_store(
-        GroupMessagesStore.groups(map_id, user.id, await _phone_groups(user.id))
-    )
+    # The phone linked to a session is the WhatsApp of that person: only the owner's is asked
+    owner = await call_store(GroupMessagesStore.owns(map_id, user.id))
+    phone_groups = await _phone_groups(user.id) if owner else []
+    groups, places, kept_days = await call_store(GroupMessagesStore.groups(map_id, user.id, phone_groups))
     return ChatGroupsResponse(
         groups=[_group_item(group, places.get(group.id, [])) for group in groups], kept_days=kept_days,
     )
@@ -78,8 +79,9 @@ async def read_groups(map_id: str, user: CurrentUser) -> ChatGroupsResponse:
 
 @router.put("/maps/{map_id}/groups/{group_id}")
 async def update_group(map_id: str, group_id: str, change: ChatGroupChange, user: CurrentUser) -> ChatGroupItem:
-    # The phone is asked only to take the name of a group the map starts listening to
-    phone_groups = await _phone_groups(user.id) if change.enabled else []
+    # The phone is asked only to take the name of a group the map starts listening to, and only the owner's
+    owner = change.enabled and await call_store(GroupMessagesStore.owns(map_id, user.id))
+    phone_groups = await _phone_groups(user.id) if owner else []
     group, point_ids = await call_store(GroupMessagesStore.set_group(
         map_id, user.id, group_id, change.enabled, change.delete_messages, phone_groups,
     ))

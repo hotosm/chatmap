@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 os.environ.setdefault("HANKO_API_URL", "http://localhost:8002")
 os.environ.setdefault("COOKIE_SECRET", "dev-secret-key-min-32-bytes-long!")
 
-from db import Map, SharePermission
+from db import Map, MapMember, SharePermission
 from main import get_public_map
 
 
@@ -19,9 +19,10 @@ def _map(sharing=SharePermission.PRIVATE, owner_id="owner-1"):
     return Map(id="map-1", owner_id=owner_id, sharing=sharing)
 
 
-def _db(map_obj):
+def _db(map_obj, member=None):
+    """A session that finds the map, and the role of someone in it when given."""
     db = MagicMock(spec=Session)
-    db.get.return_value = map_obj
+    db.get.side_effect = lambda model, key: map_obj if model is Map else member
     return db
 
 
@@ -52,14 +53,16 @@ async def test_a_private_map_is_forbidden_to_who_is_logged_in_but_not_its_owner(
     assert await _status(_map(), _user("someone-else")) == 403
 
 
-@pytest.mark.parametrize("sharing, user", [
-    (SharePermission.PUBLIC, None),
-    (SharePermission.PRIVATE, _user("owner-1")),
+@pytest.mark.parametrize("sharing, user, member, role", [
+    (SharePermission.PUBLIC, None, None, None),
+    (SharePermission.PRIVATE, _user("owner-1"), None, "owner"),
+    # Someone the owner gave a role sees the private map, with that role
+    (SharePermission.PRIVATE, _user("viewer-1"), MapMember(role="viewer"), "viewer"),
 ])
-async def test_a_public_map_or_its_owner_get_the_map(sharing, user):
+async def test_a_public_map_its_owner_or_someone_with_a_role_get_the_map(sharing, user, member, role):
     map_obj = _map(sharing)
     with patch("main.map_response", AsyncMock(return_value="the map")) as response:
-        result = await get_public_map(map_id="map-1", request=MagicMock(), user=user, db=_db(map_obj))
+        result = await get_public_map(map_id="map-1", request=MagicMock(), user=user, db=_db(map_obj, member))
     assert result == "the map"
-    # The map, and whether who asks is its owner
-    assert response.await_args.args[1:] == (map_obj, user is not None)
+    # The map, and the role of who asks
+    assert response.await_args.args[1:] == (map_obj, role)

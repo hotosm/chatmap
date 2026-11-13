@@ -1,7 +1,7 @@
 from fastapi import APIRouter
 
 from api.v2.routes import (
-    bot, contributors, health, invitations, keys, maps, media, messages, places, points, rules, survey, tags,
+    bot, contributors, health, invitations, keys, maps, media, members, messages, places, points, rules, survey, tags,
 )
 from settings import ENABLE_GROUP_MESSAGES
 
@@ -16,6 +16,7 @@ router.include_router(points.router)
 router.include_router(survey.router)
 router.include_router(tags.router)
 router.include_router(keys.router)
+router.include_router(members.router)
 # Without the switch nothing of the chat groups is kept, not even their names
 if ENABLE_GROUP_MESSAGES:
     router.include_router(messages.router)

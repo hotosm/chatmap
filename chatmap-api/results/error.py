@@ -170,5 +170,15 @@ class InvalidBotSetup(Exception):
         self.reason = reason
 
 
+class InvalidMember(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+
+
 class SurveyClosed(Exception):
     ...
+
+
+class UnknownMember(Exception):
+    def __init__(self, user_id):
+        self.user_id = user_id

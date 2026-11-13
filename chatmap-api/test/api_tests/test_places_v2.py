@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from api.v2.routes.places import update_place_name
 from api.v2.schemas.places import MAX_PLACE_NAMES, PlaceName, PlaceNames
-from db import Point
+from db import Map, Point
 from results.error import PlaceNameTaken, UnknownPoint
 from store.place_names_store import PlaceNamesStore
 
@@ -29,13 +29,17 @@ def _patch_scope(db):
     return patch("store.place_names_store.session_scope", scope)
 
 
+def _db(point, owner="user-1"):
+    """A map with only its owner, and its point."""
+    db = MagicMock()
+    db.get.side_effect = lambda model, _: {Point: point, Map: Map(id="map-1", owner_id=owner)}.get(model)
+    return db
+
+
 # Another owner, a removed place, a report
 @pytest.mark.parametrize("owner, removed, place", [("user-2", False, True), ("user-1", True, True), ("user-1", False, False)])
 async def test_only_the_owner_writes_the_names_of_a_place_not_removed(owner, removed, place):
-    db = MagicMock()
-    db.execute.return_value.one_or_none.return_value = SimpleNamespace(
-        Point=Point(id="p-1", removed=removed, place=place), owner_id=owner,
-    )
+    db = _db(Point(id="p-1", map_id="map-1", removed=removed, place=place), owner)
 
     with _patch_scope(db), pytest.raises(UnknownPoint):
         await PlaceNamesStore.set_names("p-1", "user-1", ["a"])
@@ -43,8 +47,7 @@ async def test_only_the_owner_writes_the_names_of_a_place_not_removed(owner, rem
 
 
 async def test_the_names_of_a_place_are_replaced_in_their_order():
-    db = MagicMock()
-    db.execute.return_value.one_or_none.return_value = SimpleNamespace(Point=Point(id="p-1", map_id="map-1", removed=False, place=True), owner_id="user-1")
+    db = _db(Point(id="p-1", map_id="map-1", removed=False, place=True))
 
     with _patch_scope(db):
         assert await PlaceNamesStore.set_names("p-1", "user-1", ["el puente", "الجسر"]) == ("map-1", ["el puente", "الجسر"])
