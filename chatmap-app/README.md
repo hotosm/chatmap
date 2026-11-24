@@ -9,8 +9,8 @@ changes on iOS is in [iOS](#ios).
 | Flow | Server | EAS profile | Installed app | ID (Android and iOS) |
 |---|---|---|---|---|
 | Local | backend on the machine (`.env.local` or ngrok tunnel) | `local-devclient` (dev client) or `local-standalone` (JavaScript bundled in, via ngrok) | chatmap-app Local | `com.anonymous.chatmapapp.local` |
-| Development | `https://dev.chatmap.hotosm.org/` | `development` | chatmap-app Dev | `com.anonymous.chatmapapp.dev` |
-| Production | `https://chatmap.hotosm.org/` | `production-store` (Play Store) or `production-direct` (APK) | chatmap-app | `com.anonymous.chatmapapp` |
+| Development | `https://dev.chatmap.hotosm.org/api` | `development` | chatmap-app Dev | `com.anonymous.chatmapapp.dev` |
+| Production | `https://chatmap.hotosm.org/api` | `production-store` (Play Store) or `production-direct` (APK) | chatmap-app | `com.anonymous.chatmapapp` |
 
 Each flow is a separate app, on Android and on iOS. All three can be installed
 on the same phone, and each one keeps its own maps, its Points queue and its
@@ -31,6 +31,11 @@ defines how each flow works:
 
 If `EXPO_PUBLIC_API_URL` isn't defined, the app closes when it opens
 (`src/config.ts`).
+
+On the servers the URL ends in `/api`: nginx sends `/api/` to the API and
+everything else to the web. The app adds `/v2/...` itself, so the URL doesn't
+include the version. Without `/api` every request reaches the web, gets a 404,
+and the app stays offline.
 
 ### How the variant is chosen
 
@@ -60,7 +65,7 @@ JavaScript with the server URL. That way bundling errors show up in seconds
 instead of at the end of an EAS build:
 
 ```bash
-EXPO_PUBLIC_API_URL=https://dev.chatmap.hotosm.org/ npx expo export --platform android --output-dir /tmp/chatmap-export
+EXPO_PUBLIC_API_URL=https://dev.chatmap.hotosm.org/api npx expo export --platform android --output-dir /tmp/chatmap-export
 ```
 
 The first time a build is made for a new `package`, EAS asks whether to
@@ -125,7 +130,7 @@ APP_VARIANT=local npx expo prebuild --clean --platform android
 ```
 
 To test the dev client against the dev server without making a build, it is
-enough to set `EXPO_PUBLIC_API_URL=https://dev.chatmap.hotosm.org/` in
+enough to set `EXPO_PUBLIC_API_URL=https://dev.chatmap.hotosm.org/api` in
 `.env.local` and restart Metro.
 
 ### Local with the JavaScript bundled in
@@ -307,9 +312,9 @@ To see the registered iPhones: `npx eas-cli@latest device:list`.
 
 | EAS environment | Profiles | `EXPO_PUBLIC_API_URL` |
 |---|---|---|
-| `development` | `local-devclient`, `development` | `https://dev.chatmap.hotosm.org/` |
+| `development` | `local-devclient`, `development` | `https://dev.chatmap.hotosm.org/api` |
 | `preview` | `local-standalone` | ngrok tunnel URL (not in the repo) |
-| `production` | `production-store`, `production-direct` | `https://chatmap.hotosm.org/` |
+| `production` | `production-store`, `production-direct` | `https://chatmap.hotosm.org/api` |
 
 The `local-devclient` profile declares the `development` environment, but the
 dev client doesn't carry the JavaScript, so that URL isn't used: the app takes
