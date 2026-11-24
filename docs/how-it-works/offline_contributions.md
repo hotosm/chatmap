@@ -497,6 +497,11 @@ Retry:          the server computes the same X, the primary key already exists â
     user defined: the location creates the Point and gets its mark, and the
     photo is a second step), and storing the "open" mark in the database (it
     adds nothing: when the app reopens, nobody is waiting for a photo).
+
+    **Revisited by [app_survey.md](app_survey.md).** On a map with a survey,
+    the Point in progress (waiting for its media or its answers) is stored on
+    the phone, so the user resumes it after leaving the screen or closing the
+    app.
 19. **The app builds the media URL with its own server.** It uses
     `<app's server>/v2/media/<id>` and not the `url` field of the response,
     because that field depends on the public address configured on the server
