@@ -236,6 +236,16 @@ def _patch_history(**kwargs):
     return patch("api.v2.routes.points.PointStore.contributor_points", AsyncMock(**kwargs))
 
 
+def _patch_answers(**kwargs):
+    return patch("api.v2.routes.points.SurveyResponsesStore.responses_for_points", AsyncMock(**kwargs))
+
+
+@pytest.fixture(autouse=True)
+def no_answers():
+    with _patch_answers(return_value={}) as answers:
+        yield answers
+
+
 def _history_point(point_id="p-1", media=None):
     return HistoryPoint(
         id=point_id,
@@ -274,6 +284,7 @@ async def test_list_points_returns_each_point_with_its_media_link():
                     "size": 482113,
                     "captured_at": "2026-10-20T14:05:40Z",
                 },
+                "survey_answers": [],
             },
             {
                 "id": "p-2",
@@ -282,10 +293,41 @@ async def test_list_points_returns_each_point_with_its_media_link():
                 "longitude": -58.3816,
                 "message": "Esquina con la escuela",
                 "media": None,
+                "survey_answers": [],
             },
         ],
         "next": "abc",
     }
+
+
+async def test_list_points_adds_to_each_point_its_survey_answers(no_answers):
+    page = HistoryPage(points=[_history_point("p-1"), _history_point("p-2")], next=None)
+    no_answers.return_value = {"p-1": [
+        {"question": "Condition of the place?", "answer": "Good"},
+        {"question": "Any comment?", "answer": "There is a pothole"},
+    ]}
+
+    with _patch_history(return_value=page):
+        result = await list_points(map_id="map-1", contributor=_CONTRIBUTOR, cursor=None)
+
+    no_answers.assert_awaited_once_with("map-1", ["p-1", "p-2"])
+    assert [point.model_dump()["survey_answers"] for point in result.points] == [
+        [
+            {"question": "Condition of the place?", "answer": "Good"},
+            {"question": "Any comment?", "answer": "There is a pothole"},
+        ],
+        [],
+    ]
+
+
+async def test_list_points_answers_unavailable_when_the_answers_cannot_be_read(no_answers):
+    no_answers.side_effect = StoreUnavailable()
+
+    with _patch_history(return_value=HistoryPage(points=[_history_point()], next=None)):
+        with pytest.raises(HTTPException) as raised:
+            await list_points(map_id="map-1", contributor=_CONTRIBUTOR, cursor=None)
+
+    assert raised.value.status_code == 503
 
 
 async def test_list_points_asks_the_store_with_the_map_the_contributor_and_the_cursor():

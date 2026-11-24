@@ -163,3 +163,12 @@ class PlaceNameTaken(Exception):
 class TooManyPlaces(Exception):
     def __init__(self, max_places):
         self.max_places = max_places
+
+
+class InvalidBotSetup(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+
+
+class SurveyClosed(Exception):
+    ...

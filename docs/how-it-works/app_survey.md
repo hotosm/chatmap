@@ -151,9 +151,10 @@ only offers its valid options, and a free text question has no wrong answer.
 - Applying a template copies the messages and the questions, but neither the
   channels nor `bot_active` (as in Decision 12 of [bot_setup.md](bot_setup.md)).
 - A map is a template candidate if its stored configuration passes the rules for
-  turning the bot on with its own effective channels. A map with only survey
-  questions and App counts. The page leaves out the map being configured, as
-  today.
+  turning the bot on with its own channels (only WhatsApp if it has no rows),
+  whether or not the map is still linked: the bot of an unlinked map is the
+  usual start for the next one. A map with only survey questions and App
+  counts. The page leaves out the map being configured, as today.
 
 ### Unlinking a map
 
@@ -332,10 +333,10 @@ survey of their maps and uploading answers to their own Points.
 |---|---|---|---|
 | `GET /v2/maps` (modified) | `api/v2/routes/maps.py` | As today | Each map adds `survey_questions`: its survey, in order, each with `id`, `kind` (`single_choice` or `free_text`), `prompt` and `options` (empty for free text). It never includes the incorrect answer message. The list is empty if the bot is off, `app` isn't among the effective channels, or there is no survey |
 | `GET /v2/maps/{map_id}/points` (modified) | `api/v2/routes/points.py` | As today (contributor) | Each Point adds `survey_answers`: a list of `{question, answer}`, empty if it has none. The order isn't guaranteed |
-| `POST /v2/points/{point_id}/survey-answers` (new) | `api/v2/routes/survey.py` | Owner or contributor, only on their own Points (the same rule as the media route) | Body `{question_id, question, answer}`: the question's id, the text the user saw, and the chosen option's label or the typed text. Stores it in `survey_responses` for the Point's map. It doesn't check the question against the current configuration. **201** stored; it replaces an earlier answer to the same question id, which only happens on a retry, since the app doesn't edit. **403** the Point doesn't exist or isn't the sender's. **409** the survey is closed: the bot is off or `app` isn't among the map's effective channels; nothing is stored. **422** a field is missing or empty. **503** the storage doesn't answer |
+| `POST /v2/points/{point_id}/survey-answers` (new) | `api/v2/routes/survey.py` | Owner or contributor, only on their own Points (the same rule as the media route) | Body `{question_id, question, answer}`: the question's id, the text the user saw, and the chosen option's label or the typed text. Stores it in `survey_responses` for the Point's map. It doesn't check the question against the current configuration. **201** stored, returning `{point_id, question_id, question, answer}`; it replaces an earlier answer to the same question id, which only happens on a retry, since the app doesn't edit. **403** the Point doesn't exist or isn't the sender's. **409** the survey is closed: the bot is off or `app` isn't among the map's effective channels; nothing is stored. **422** a field is missing or empty. **503** the storage doesn't answer |
 | `GET /v2/maps/{map_id}/bot` (new) | `api/v2/routes/bot.py` | Owner (session) | `{is_live, bot_active, channels, messages, max_attempts_messages}`. `is_live` tells the page whether the map is linked to WhatsApp, to lock the ticks. `channels` are the map's effective channels; if that leaves none, `["app"]`, which is what saving will store. **401** without a session. **403** the caller isn't the owner. **404** the map doesn't exist. **503** the database doesn't answer |
 | `PUT /v2/maps/{map_id}/bot` (new) | `api/v2/routes/bot.py` | Owner (session) | Body `{bot_active, channels, messages, max_attempts_messages}`. Applies the rules above. Replaces the messages as the v1 route does, writes the channel rows, and returns the same shape as `GET`. **422** a rule fails. The other codes as `GET` |
-| `GET /v2/bot/templates` (new) | `api/v2/routes/bot.py` | Owner (session) | `[{id, name}]`: the owner's maps that are template candidates (see The setup page). **401** without a session. **503** the database doesn't answer |
+| `GET /v2/bot/templates` (new) | `api/v2/routes/bot.py` | Owner (session) | `{templates: [{id, name}]}`: the owner's maps that are template candidates (see The setup page), wrapped like the other v2 lists. **401** without a session. **503** the database doesn't answer |
 | `GET`/`PUT /map/{map_id}/bot/` and `GET /bot/templates` (v1) | `main.py` | Unchanged | They keep working as today for whoever uses them. They don't read or write the channels |
 | `PUT /map/{map_id}/unlink/` (v1, modified) | `main.py` | Owner (session) | Applies the unlinking table instead of always turning the bot off |
 

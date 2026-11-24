@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from api.v2.credentials import RequestCredentials, require_contributor_secret, require_credential
 from api.v2.schemas.media import MediaResponse
 from api.v2.schemas.point import CreatePointRequest, CreatePointResponse, HistoryPointResponse, HistoryResponse
+from api.v2.schemas.survey import SurveyAnswerItem
 from results.error import InvalidCursor, MapNotFound, NotAuthorized, PlaceNameTaken, StoreUnavailable
 from settings import API_URL
 from store.contributors.authorization import Owner
@@ -12,6 +13,7 @@ from store.contributors.model import Contributor
 from store.contributors.store import ContributorStore
 from store.maps.store import MapStore
 from store.points.store import HistoryMedia, HistoryPoint, PointStore
+from store.survey_responses_store import SurveyResponsesStore
 
 router = APIRouter()
 
@@ -80,7 +82,7 @@ def _media_response(media: HistoryMedia | None) -> MediaResponse | None:
     )
 
 
-def _point_response(point: HistoryPoint) -> HistoryPointResponse:
+def _point_response(point: HistoryPoint, answers: list[dict]) -> HistoryPointResponse:
     return HistoryPointResponse(
         id=point.id,
         time=point.time,
@@ -88,6 +90,7 @@ def _point_response(point: HistoryPoint) -> HistoryPointResponse:
         longitude=point.longitude,
         message=point.message,
         media=_media_response(point.media),
+        survey_answers=[SurveyAnswerItem(**answer) for answer in answers],
     )
 
 
@@ -99,9 +102,13 @@ async def list_points(
 ) -> HistoryResponse:
     try:
         page = await PointStore.contributor_points(map_id, contributor, cursor)
+        answers = await SurveyResponsesStore.responses_for_points(map_id, [point.id for point in page.points])
     except InvalidCursor:
         raise HTTPException(status_code=422, detail="Invalid cursor.")
     except StoreUnavailable:
         raise HTTPException(status_code=503, detail="Point storage unavailable.")
 
-    return HistoryResponse(points=[_point_response(point) for point in page.points], next=page.next)
+    return HistoryResponse(
+        points=[_point_response(point, answers.get(point.id, [])) for point in page.points],
+        next=page.next,
+    )

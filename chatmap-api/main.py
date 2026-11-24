@@ -32,6 +32,7 @@ from bot.configured_messages import BotStep
 from store.bot_configured_messages_store import (
     BotMessage, get_configured_messages, update_configured_messages,
 )
+from store.bot_setup.store import bot_active_after_unlinking
 from store.point_tags_store import PointTagsStore
 from store.survey_responses_store import SurveyResponsesStore
 from schemas import (
@@ -633,10 +634,9 @@ async def unlink_map(
     """
     Stop the map from receiving data from a linked device.
 
-    Clears bot_active alongside is_live: an unlinked map keeps its points as a
-    static archive, and the owner starts a fresh live map (bot off by default)
-    for the next campaign. Leaving bot_active set would strand it on a map that
-    no longer receives anything.
+    The bot stays on only if it also works on the app and has survey
+    questions: the map no longer receives anything from WhatsApp, but its
+    contributors keep mapping with the app.
 
     Args:
         map_id (str): Unique identifier of the map.
@@ -649,7 +649,7 @@ async def unlink_map(
     map_obj: Map = db.get(Map, map_id)
     if map_obj and user and map_obj.owner_id == user.id:
         map_obj.is_live = False
-        map_obj.bot_active = False
+        map_obj.bot_active = bot_active_after_unlinking(db, map_id, map_obj.bot_active)
         db.commit()
         await clean_user_stream(user.id)
         return {"is_live": map_obj.is_live}
