@@ -170,12 +170,10 @@ export default function MapList() {
                       <SlIcon name="qr-code-scan" slot="prefix" />
                     </SlButton>
                     }
-                    { map.is_live &&
                     <SlButton outline className={map.bot_active ? "" : "dashed"} onClick={() => navigate("/bot-setup/" + map.id)}>
                       <SlIcon name="robot" slot="prefix" />
                       <SlBadge slot="prefix" pill variant="danger">Beta</SlBadge>
                     </SlButton>
-                    }
                     { map.sharing === 'public' &&
                     <SlButton
                       outline

@@ -3,6 +3,7 @@ import { useConfigContext } from '../../context/ConfigContext.jsx'
 import { withMapTags } from '../Tags';
 import { withMapMedia } from '../Media';
 import { unavailable } from '../MapUnavailable/unavailable.js';
+import { apiV2 } from '../../utils/apiV2.js';
 
 /**
  *  ChatMap API
@@ -125,12 +126,12 @@ const useApi = (params = {}) => {
       });
     }, []);
 
-    // Fetch the bot configuration of a map: whether it is enabled and every
-    // message it is set up to send
+    // Fetch the bot configuration of a map: whether it is enabled, the channels
+    // it works on and every message it is set up to send
     const fetchBotSetup = useCallback(async (id) => {
       let setup = null;
       await wrapper(async () => {
-            const response = await fetch(`${config.API_URL}/map/${id}/bot/`, {
+            const response = await fetch(`${apiV2(config.API_URL)}/maps/${id}/bot`, {
                 method: 'GET',
                 credentials: 'include',
             });
@@ -147,14 +148,14 @@ const useApi = (params = {}) => {
     const fetchBotTemplates = useCallback(async () => {
       let templates = [];
       await wrapper(async () => {
-            const response = await fetch(`${config.API_URL}/bot/templates`, {
+            const response = await fetch(`${apiV2(config.API_URL)}/bot/templates`, {
                 method: 'GET',
                 credentials: 'include',
             });
             if (!response.ok) {
                 throw new Error('Failed to fetch the bot templates');
             }
-            templates = await response.json();
+            templates = (await response.json()).templates;
       });
       return templates;
     }, []);
@@ -164,7 +165,7 @@ const useApi = (params = {}) => {
     const updateBotSetup = useCallback(async (id, setup) => {
       let saved = null;
       await wrapper(async () => {
-            const response = await fetch(`${config.API_URL}/map/${id}/bot/`, {
+            const response = await fetch(`${apiV2(config.API_URL)}/maps/${id}/bot`, {
                 method: 'PUT',
                 body: JSON.stringify(setup),
                 headers: {"Content-Type": "application/json"},

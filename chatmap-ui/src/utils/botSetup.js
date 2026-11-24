@@ -12,6 +12,14 @@ export const END_STEP = {bot_step: "end", icon: "chat-square-text", answers: fal
 export const QUESTION_ICON = "list-ul";
 export const FREE_TEXT_ICON = "chat-square-dots";
 
+// Where the bot talks to mappers, in the order the API reads them
+export const WHATSAPP = "whatsapp";
+export const APP = "app";
+export const CHANNELS = [WHATSAPP, APP];
+
+// The problem of turning the bot on without WhatsApp nor a question to ask in the app
+export const NO_QUESTIONS = "no-questions";
+
 // The kinds the owner can add any number of, asked in order while mapping.
 export const QUESTION_STEPS = ["single_choice", "free_text"];
 
@@ -60,12 +68,15 @@ export function questionsOf(messages) {
     return messages.filter((message) => isQuestion(message.bot_step));
 }
 
-export function problemsIn(messages, botActive) {
+export function problemsIn(messages, botActive, channels) {
+    const onWhatsapp = channels.includes(WHATSAPP);
     const problems = new Set();
+    const questions = questionsOf(messages);
 
-    questionsOf(messages).forEach((question, index) => {
+    questions.forEach((question, index) => {
         const key = question.id || `new-question-${index}`;
-        if (!filled(question.prompt) || !filled(question.error_message)) {
+        // Only WhatsApp can get a wrong answer; the app offers nothing else to pick
+        if (!filled(question.prompt) || (onWhatsapp && !filled(question.error_message))) {
             problems.add(key);
             return;
         }
@@ -76,6 +87,11 @@ export function problemsIn(messages, botActive) {
     });
 
     if (!botActive) return problems;
+
+    if (!onWhatsapp) {
+        if (questions.length === 0) problems.add(NO_QUESTIONS);
+        return problems;
+    }
 
     REQUIRED_STEPS.forEach((botStep) => {
         const message = messageOf(messages, botStep);
@@ -90,8 +106,8 @@ export function problemsIn(messages, botActive) {
     return problems;
 }
 
-export function maxAttemptsHasProblems(maxAttempts, botActive) {
-    if (!botActive) return false;
+export function maxAttemptsHasProblems(maxAttempts, botActive, channels) {
+    if (!botActive || !channels.includes(WHATSAPP)) return false;
     return !filled(maxAttempts.notify_message)
         || !filled(maxAttempts.to_restart)
         || !filled(maxAttempts.to_cancel)
@@ -114,6 +130,20 @@ export function maxAttemptsFromSetup(setup) {
     return setup?.max_attempts_messages
         ? {...emptyMaxAttemptsMessages(), ...setup.max_attempts_messages}
         : emptyMaxAttemptsMessages();
+}
+
+// Before the setup arrives, the page shows what a linked map without channels has: only WhatsApp
+export function channelsFromSetup(setup) {
+    return setup?.channels || [WHATSAPP];
+}
+
+export function withChannel(channels, channel, on) {
+    return CHANNELS.filter((candidate) => (candidate === channel ? on : channels.includes(candidate)));
+}
+
+// An unlinked map can't change its channels, and the last channel left can't be taken away
+export function channelLocked(channels, channel, isLive) {
+    return !isLive || (channels.length === 1 && channels.includes(channel));
 }
 
 export function messagesFromTemplate(setup) {
