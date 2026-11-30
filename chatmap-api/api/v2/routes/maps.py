@@ -4,18 +4,12 @@ from api.v2.credentials import RequestCredentials, require_credential
 from api.v2.schemas.map import MapResponse, MapsResponse
 from api.v2.schemas.survey import SurveyQuestionItem
 from results.error import StoreUnavailable
-from store.bot_setup.model import SurveyQuestion
 from store.bot_setup.store import BotSetupStore
 from store.contributors.store import ContributorStore
 from store.credentials import Credentials
 from store.maps.store import MapStore
 
 router = APIRouter()
-
-
-def _question(question: SurveyQuestion) -> SurveyQuestionItem:
-    return SurveyQuestionItem(id=question.id, kind=question.kind.value, prompt=question.prompt,
-                              options=question.options)
 
 
 async def _contributor_maps(credentials: Credentials) -> list[MapResponse]:
@@ -47,7 +41,8 @@ async def list_maps(credentials: RequestCredentials) -> MapsResponse:
     except StoreUnavailable:
         raise HTTPException(status_code=503, detail="Map storage unavailable.")
 
-    return MapsResponse(maps=[
-        item.model_copy(update={"survey_questions": [_question(question) for question in surveys.get(item.map_id, [])]})
-        for item in maps
-    ])
+    for item in maps:
+        map_questions = surveys.get(item.map_id, [])
+        item.survey_questions = [SurveyQuestionItem.model_validate(question) for question in map_questions]
+
+    return MapsResponse(maps=maps)
