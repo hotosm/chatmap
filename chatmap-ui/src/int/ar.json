@@ -88,7 +88,7 @@
   "app.map.linkedMap": "هذه الخريطة مرتبطة بجهاز",
   "app.maps.areYouSure": "هل أنت متأكد؟",
   "app.maps.unlinkActionInformation": "ستتوقف عن استقبال البيانات من الجهاز المرتبط.",
-  "app.maps.unlinkOption2": "أو، إن أردت بدء خريطة مباشرة جديدة",
+  "app.map.unlinkOption2": "أو، إن أردت بدء خريطة مباشرة جديدة",
   "app.map.unlinkDevice": "إلغاء ربط الجهاز",
   "app.map.unlinkThisMap": "إلغاء ربط هذه الخريطة",
   "app.map.discard": "تجاهل",
