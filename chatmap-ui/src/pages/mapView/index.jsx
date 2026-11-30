@@ -28,6 +28,7 @@ import Progress from "../../components/Progress/index.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog/index.jsx";
 import DownloadButton from '../../components/DownloadButton';
 import { useConfigContext } from "../../context/ConfigContext.jsx"
+import MapUnavailable from "../../components/MapUnavailable";
 
 function MapView() {
   const { config } = useConfigContext();
@@ -40,6 +41,7 @@ function MapView() {
   const {
     fetchMapData,
     mapData,
+    mapUnavailable,
     unlinkMap,
     unlinkDevice
   } = useAPI();
@@ -157,6 +159,17 @@ function MapView() {
   // There's data for the map!
   const dataAvailable = data && data.features && data.features.length > 0;
   const hasNewData = data && data.features.filter((f) => f._temporary).length > 0;
+
+  // Private, not there, or not for this account: say so, instead of an empty page
+  if (mapUnavailable) {
+    return (
+      <div className="app">
+        {/* To log in, the button in the middle: one, not two */}
+        <Header noAuth={mapUnavailable === "login"} />
+        <MapUnavailable reason={mapUnavailable} />
+      </div>
+    );
+  }
 
   return (
     <>
