@@ -18,14 +18,15 @@ export default function PlaceNames({ pointId }) {
     const intl = useIntl();
     const { readPlaceNames, updatePlaceNames } = useMessagesApi();
     const [names, setNames] = useState(null);
-    const [failed, setFailed] = useState(false);
+    // What failed last, to say it: reading the names or saving them
+    const [failed, setFailed] = useState(null);
 
     useEffect(() => {
         const current = { on: true };
         setNames(null);
         readPlaceNames(pointId).then((read) => {
             if (!current.on) return;
-            setFailed(!read);
+            setFailed(read ? null : "read");
             setNames(read ? read.names : []);
         });
         return () => { current.on = false; };
@@ -37,7 +38,7 @@ export default function PlaceNames({ pointId }) {
         const before = names;
         setNames(changed);
         const saved = await updatePlaceNames(pointId, changed);
-        setFailed(!saved);
+        setFailed(saved ? null : "save");
         setNames(saved ? saved.names : before);
     };
 
@@ -57,12 +58,15 @@ export default function PlaceNames({ pointId }) {
             <p className="placeNames__help">
                 <FormattedMessage
                     id="app.placeNames.help"
-                    defaultMessage="As the chats write it, in any language. A line that says one of them speaks of this place."
+                    defaultMessage="What else the chats call it, in any language. They help recognise the place in the messages."
                 />
             </p>
             { failed &&
                 <p className="messageLinker__notice messageLinker__notice--error" role="alert">
-                    <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                    { failed === "read" ?
+                        <FormattedMessage id="app.placeNames.notRead" defaultMessage="The other names could not be read. Try again later." /> :
+                        <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                    }
                 </p>
             }
         </section>
