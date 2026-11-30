@@ -113,17 +113,20 @@ function Entry({ entry, now, busy, onUndo }) {
                 <span className="pointMessages__muted">{change.key}</span>
                 <ValueChip value={value} className={state === TAKEN_OUT ? "placeHistory__takenOut" : ""} />
                 { state === ON_MAP &&
-                    <span className="pill placeHistory__state">
-                        <FormattedMessage id="app.placeHistory.onMap" defaultMessage="On the map" />
+                    <span className="placeHistory__state placeHistory__state--inForce">
+                        <SlIcon name="check" aria-hidden="true" />
+                        <FormattedMessage id="app.placeHistory.onMap" defaultMessage="In force" />
                     </span>
                 }
                 { state === EXPIRED &&
-                    <span className="pill pill--outline placeHistory__state">
+                    <span className="placeHistory__state">
+                        <SlIcon name="clock" aria-hidden="true" />
                         <FormattedMessage id="app.placeHistory.expired" defaultMessage="Expired" />
                     </span>
                 }
                 { state === TAKEN_OUT &&
-                    <span className="pill pill--outline placeHistory__state">
+                    <span className="placeHistory__state">
+                        <SlIcon name="dash-circle" aria-hidden="true" />
                         <FormattedMessage id="app.placeHistory.takenOut" defaultMessage="Taken out" />
                     </span>
                 }
@@ -248,7 +251,8 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
                 { inForce.length > 0 && <InForce rows={inForce} now={now} /> }
             </header>
 
-            <PlaceNames pointId={pointId} />
+            {/* Only places have other names: a report gets them once it is named and becomes one */}
+            { feature.properties.place && <PlaceNames pointId={pointId} /> }
 
             { entries === null && <SlSpinner className="pointMessages__loading" /> }
             { empty &&

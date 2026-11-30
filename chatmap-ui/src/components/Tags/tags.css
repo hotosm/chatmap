@@ -510,6 +510,12 @@ sl-dialog.tags__dialog::part(body) {
     gap: var(--hot-spacing-2x-small);
 }
 
+/* In a popup of the map its close button sits at the top right: the name, and the field to rename it, leave it room */
+.maplibregl-popup-content .placeTitle__row,
+.maplibregl-popup-content .placeTitle__input {
+    margin-right: 2.25rem;
+}
+
 .placeTitle__name {
     flex: 1;
     margin: 0;
