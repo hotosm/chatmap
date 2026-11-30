@@ -11,20 +11,7 @@ from store.bot_setup.store import BotSetupStore
 router = APIRouter()
 
 
-async def _call_store(store_call):
-    try:
-        return await store_call
-    except MapNotFound:
-        raise HTTPException(status_code=404, detail="Map not found.")
-    except NotAuthorized:
-        raise HTTPException(status_code=403, detail="Not authorized.")
-    except InvalidBotSetup as error:
-        raise HTTPException(status_code=422, detail=error.reason)
-    except StoreUnavailable:
-        raise HTTPException(status_code=503, detail="Bot storage unavailable.")
-
-
-def _setup(request: BotSetupRequest) -> Setup:
+def _setup_from_request(request: BotSetupRequest) -> Setup:
     attempts = request.max_attempts_messages
 
     return Setup(
@@ -45,7 +32,7 @@ def _setup(request: BotSetupRequest) -> Setup:
     )
 
 
-def _response(map_setup: MapSetup) -> BotSetupResponse:
+def _bot_setup_response(map_setup: MapSetup) -> BotSetupResponse:
     setup = map_setup.setup
 
     return BotSetupResponse(
@@ -76,16 +63,43 @@ def _response(map_setup: MapSetup) -> BotSetupResponse:
 
 @router.get("/maps/{map_id}/bot")
 async def read_bot(map_id: str, user: CurrentUser) -> BotSetupResponse:
-    return _response(await _call_store(BotSetupStore.setup_of(map_id, user.id)))
+    try:
+        map_setup = await BotSetupStore.setup_of(map_id, user.id)
+    except MapNotFound:
+        raise HTTPException(status_code=404, detail="Map not found.")
+    except NotAuthorized:
+        raise HTTPException(status_code=403, detail="Not authorized.")
+    except StoreUnavailable:
+        raise HTTPException(status_code=503, detail="Bot storage unavailable.")
+
+    return _bot_setup_response(map_setup)
 
 
 @router.put("/maps/{map_id}/bot")
 async def save_bot(map_id: str, request: BotSetupRequest, user: CurrentUser) -> BotSetupResponse:
-    return _response(await _call_store(BotSetupStore.save(map_id, user.id, _setup(request))))
+    setup = _setup_from_request(request)
+
+    try:
+        saved = await BotSetupStore.save(map_id, user.id, setup)
+    except MapNotFound:
+        raise HTTPException(status_code=404, detail="Map not found.")
+    except NotAuthorized:
+        raise HTTPException(status_code=403, detail="Not authorized.")
+    except InvalidBotSetup as error:
+        raise HTTPException(status_code=422, detail=error.reason)
+    except StoreUnavailable:
+        raise HTTPException(status_code=503, detail="Bot storage unavailable.")
+
+    return _bot_setup_response(saved)
 
 
 @router.get("/bot/templates")
 async def read_templates(user: CurrentUser) -> BotTemplatesResponse:
-    templates = await _call_store(BotSetupStore.templates_of(user.id))
+    try:
+        templates = await BotSetupStore.templates_of(user.id)
+    except StoreUnavailable:
+        raise HTTPException(status_code=503, detail="Bot storage unavailable.")
 
-    return BotTemplatesResponse(templates=[BotTemplateItem(id=item.id, name=item.name) for item in templates])
+    items = [BotTemplateItem(id=template.id, name=template.name) for template in templates]
+
+    return BotTemplatesResponse(templates=items)
