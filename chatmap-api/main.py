@@ -575,16 +575,17 @@ async def get_public_map(
         FeatureCollection: GeoJSON FeatureCollection of points.
     """
     map_obj: Map = db.get(Map, map_id)
+    if not map_obj:
+        raise HTTPException(status_code=404, detail="Map not found.")
 
-    owner = (user and map_obj.owner_id == user.id) or False
-    if map_obj and (map_obj.sharing == SharePermission.PUBLIC or owner):
+    owner = bool(user and map_obj.owner_id == user.id)
+    if map_obj.sharing == SharePermission.PUBLIC or owner:
         return await map_response(db, map_obj, owner)
-    else:
-        # Map is not public – reject the request
-        raise HTTPException(
-            status_code=401,
-            detail="Unauthorized: the requested map is not publicly shared."
-        )
+    # The map is private: who is not logged in may log in to see it, who is cannot
+    raise HTTPException(
+        status_code=403 if user else 401,
+        detail="Unauthorized: the requested map is not publicly shared."
+    )
 
 
 # Toggle Map Sharing Permission

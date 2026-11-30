@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { useConfigContext } from '../../context/ConfigContext.jsx'
 import { withMapTags } from '../Tags';
 import { withMapMedia } from '../Media';
+import { unavailable } from '../MapUnavailable/unavailable.js';
 
 /**
  *  ChatMap API
@@ -20,6 +21,8 @@ const useApi = (params = {}) => {
     const [QRImgSrc, setQRImgSrc] = useState();
     const [status, setStatus] = useState();
     const [mapShare, setMapShare] = useState({});
+    // Why the map asked for cannot be shown (see MapUnavailable), or null
+    const [mapUnavailable, setMapUnavailable] = useState(null);
 
     /**
      * Common pattern for all requests
@@ -70,9 +73,8 @@ const useApi = (params = {}) => {
                 method: 'GET',
                 credentials: 'include',
             });
-            if (response.status === 401) {
-                console.log("Not authorized")
-            }
+            setMapUnavailable(unavailable(response.status));
+            if (unavailable(response.status)) return;
             if (!response.ok) throw new Error('Failed to fetch data');
             const result = await response.json();
             setMapData(await withMapMedia(config.API_URL, await withMapTags(config.API_URL, result)));
@@ -208,6 +210,7 @@ const useApi = (params = {}) => {
 
     return {
         mapData,
+        mapUnavailable,
         QRImgSrc,
         status,
         isLoading,
