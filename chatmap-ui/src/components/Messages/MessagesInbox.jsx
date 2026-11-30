@@ -15,6 +15,7 @@ import useAddedPlaces from "./useAddedPlaces.js";
 import useGroupName from "./useGroupName.js";
 import useMessageActions from "./useMessageActions.js";
 import useMessages from "./useMessages.js";
+import { CONFIGURE, OWN, can } from "../../permissions.js";
 
 // The messages to read: all the ones not dismissed, or only some
 const STATES = [
@@ -162,7 +163,7 @@ export default function MessagesInbox({ mapData: read }) {
                         { group(null, <FormattedMessage id="app.messages.allGroups" defaultMessage="All groups" />) }
                         { enabled.map((item) => group(item.id, nameOf(item.id))) }
                     </ul>
-                    { mapData.is_live && phone && <GroupsPicker mapId={mapId} phone={phone} places={places} onChange={changed} /> }
+                    { mapData.is_live && phone && can(mapData, OWN) && <GroupsPicker mapId={mapId} phone={phone} places={places} onChange={changed} /> }
                 </div>
             </nav>
 
@@ -172,9 +173,12 @@ export default function MessagesInbox({ mapData: read }) {
                     <>
                         <div className="messagesInbox__toolbar">
                             <div className="messagesInbox__tabs" role="tablist">{ STATES.map(tab) }</div>
-                            <button type="button" className="pill pill--outline" onClick={() => setShowRules(true)}>
-                                <FormattedMessage id="app.rules.title" defaultMessage="Rules" />
-                            </button>
+                            {/* The rules are set up by who configures the map */}
+                            { can(mapData, CONFIGURE) &&
+                                <button type="button" className="pill pill--outline" onClick={() => setShowRules(true)}>
+                                    <FormattedMessage id="app.rules.title" defaultMessage="Rules" />
+                                </button>
+                            }
                         </div>
 
                         <section className="messagesInbox__messages" aria-busy={loading} onScroll={backAtTop}>

@@ -21,6 +21,7 @@ import UpdateButton from "../../components/UpdateButton/index.jsx";
 import EditMapDialog from '../../components/EditMapDialog/index.jsx';
 import { MapTagsOptions } from '../../components/Tags';
 import { MessagesLink, PointMessages, groupMessagesOn, messagesOn, pointPanelCover } from '../../components/Messages';
+import { MANAGE_PEOPLE, OWN, SEE, can } from '../../permissions.js';
 import TabBar from '../../components/TabBar';
 import { usesKeys } from '../../components/Tags';
 import InfoMapDialog from '../../components/InfoMapDialog/index.jsx';
@@ -189,10 +190,10 @@ function MapView() {
             />
           }
           <MessagesLink mapData={mapData} data={data} />
-          { dataAvailable && mapData.owner && <>
+          { dataAvailable && (can(mapData, OWN) || can(mapData, MANAGE_PEOPLE)) && <>
             <ShareButton
               sharing={data.sharing}
-              id={mapData.id}
+              mapData={mapData}
             />
           </>}
 
@@ -218,7 +219,7 @@ function MapView() {
                     <div className="map__options_data">
                     <h3>Data</h3>
 
-                    { dataAvailable && mapData.owner && !mapData.is_live && <>
+                    { dataAvailable && can(mapData, OWN) && !mapData.is_live && <>
                       {/* Add new data to the map */}
                       { !hasNewData &&
                       <FileUpload
@@ -233,7 +234,7 @@ function MapView() {
                     </>}
 
                     {/* Data access */}
-                    { mapData.owner && <>
+                    { can(mapData, SEE) && <>
                       <DownloadButton
                         disabled={hasNewData && newMapData.features.length > 0}
                         url={`${config.API_URL}/export/${mapData.id}`}
@@ -269,7 +270,7 @@ function MapView() {
                     />
 
                     {/* Live options */}
-                    { mapData.is_live && mapData.owner && <>
+                    { mapData.is_live && can(mapData, OWN) && <>
                       <div className="map__options_live">
                         <h3>Live</h3>
                         <p>
@@ -294,7 +295,7 @@ function MapView() {
         {dataAvailable &&
           <>
             <Map
-              showMessageOptions={mapData.owner}
+              can={(action) => can(mapData, action)}
               dataFiles={dataFiles}
               onSelect={setPoint}
               cover={panelCover}

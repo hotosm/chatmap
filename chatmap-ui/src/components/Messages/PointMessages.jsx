@@ -11,6 +11,7 @@ import { timeAgo } from "../TimeAgo";
 import { PlaceTitle, ValueChip, placeName, usesKeys } from "../Tags";
 import useTagsApi from "../Tags/useTagsApi.js";
 import { groupMessagesOn, messagesOn, pageOf } from "./messages.js";
+import { EDIT_PLACES, OWN, REVIEW, can } from "../../permissions.js";
 import { EXPIRED, ON_MAP, TAKEN_OUT, UNDONE, noteOf, placeHistory, valuesInForce } from "./placeHistory.js";
 import PlaceNames from "./PlaceNames.jsx";
 import useGroupName from "./useGroupName.js";
@@ -147,20 +148,23 @@ function Entry({ entry, now, busy, onUndo }) {
                 <span className="pointMessages__muted placeHistory__note">
                     <FormattedMessage {...NOTES[noteOf(entry)]} />
                 </span>
-                <button
-                    type="button"
-                    className="messageLinks__undo placeHistory__action"
-                    disabled={busy}
-                    onClick={() => onUndo(change, !undone)}
-                >
-                    { undone ?
-                        <>
-                            <SlIcon name="arrow-clockwise" />
-                            <FormattedMessage id="app.placeHistory.bringBack" defaultMessage="Bring back" />
-                        </> :
-                        <FormattedMessage id="app.messages.undo" defaultMessage="Undo" />
-                    }
-                </button>
+                {/* Without onUndo (a role that does not review) the history is only read */}
+                { onUndo &&
+                    <button
+                        type="button"
+                        className="messageLinks__undo placeHistory__action"
+                        disabled={busy}
+                        onClick={() => onUndo(change, !undone)}
+                    >
+                        { undone ?
+                            <>
+                                <SlIcon name="arrow-clockwise" />
+                                <FormattedMessage id="app.placeHistory.bringBack" defaultMessage="Bring back" />
+                            </> :
+                            <FormattedMessage id="app.messages.undo" defaultMessage="Undo" />
+                        }
+                    </button>
+                }
             </div>
         </li>
     );
@@ -242,7 +246,7 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
                     key={pointId}
                     properties={feature.properties}
                     features={data.features}
-                    canEdit={Boolean(mapData.owner)}
+                    canEdit={can(mapData, OWN)}
                     namePoint={namePoint}
                     withName={!phone}
                     heading="h2"
@@ -251,8 +255,8 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
                 { inForce.length > 0 && <InForce rows={inForce} now={now} /> }
             </header>
 
-            {/* Only places have other names: a report gets them once it is named and becomes one */}
-            { feature.properties.place && <PlaceNames pointId={pointId} /> }
+            {/* Only places have other names (a report gets them once it is named and becomes one), and only who edits places changes them */}
+            { feature.properties.place && can(mapData, EDIT_PLACES) && <PlaceNames pointId={pointId} /> }
 
             { entries === null && <SlSpinner className="pointMessages__loading" /> }
             { empty &&
@@ -279,7 +283,7 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
                                 entry={entry}
                                 now={now}
                                 busy={busy === entry.change.id}
-                                onUndo={setUndone}
+                                onUndo={can(mapData, REVIEW) ? setUndone : null}
                             />
                         )}
                     </ul>

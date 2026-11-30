@@ -1,4 +1,5 @@
 import React, {useRef, useEffect, useState} from 'react';
+import { CREATE_PLACES } from "../../permissions.js";
 import {Map as MapGL, GeolocateControl} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {osm} from './source';
@@ -19,7 +20,8 @@ const POPUP_ROOM = { width: 330, height: 160, margin: 16 };
  * @param {object} cover Pixels a panel covers over the map, { right, bottom }: the point chosen is kept out of them
  * @returns {React.ReactElement} Map component
  */
-export default function Map({dataFiles, center, zoom, className, onInteract, showMessageOptions, onSelect, cover}) {
+// can: what the person can do in the map (an action of permissions.js → true or false); by default nothing
+export default function Map({dataFiles, center, zoom, className, onInteract, can = () => false, onSelect, cover}) {
     // A div for the map
     const mapContainer = useRef(null);
     // The Map obejct
@@ -290,7 +292,7 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
         <div className="map-wrap">
             {/* The map and its controls are not mirrored in right to left languages */}
             <div ref={mapContainer} dir="ltr" className={["map", className].join(" ")}/>
-            <MapTools map={map} adding={addingPoint} show={showMessageOptions} onAdd={handleAddPoint}/>
+            <MapTools map={map} adding={addingPoint} show={can(CREATE_PLACES)} onAdd={handleAddPoint}/>
             {map.current && activePopupFeature &&
                 <Popup
                     popupRef={popupRef}
@@ -303,7 +305,7 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
                     allTags={Object.keys(tags)}
                     pointTags={mapTags.point}
                     onChange={handleChange}
-                    showMessageOptions={showMessageOptions}
+                    can={can}
                 />
             }
         </div>
