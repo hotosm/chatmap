@@ -1,6 +1,6 @@
 import {useEffect, useState} from 'react';
 import {useAudioPlayer, useAudioPlayerStatus} from 'expo-audio';
-import {Image} from 'expo-image';
+import {Image, type ImageSource} from 'expo-image';
 import {useVideoPlayer, VideoView} from 'expo-video';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
@@ -36,6 +36,11 @@ const tileHeaders = process.env.EXPO_OS === 'web' ? undefined : {'User-Agent': '
 const icons = {
     play: require('@/assets/icons/play-fill.svg'),
     pause: require('@/assets/icons/pause-fill.svg'),
+    // The marks of a message are quiet, as in a chat: gray, and red only for a failure. Their color is
+    // written in the SVG, because tintColor does not recolor these icons on Android
+    clock: require('@/assets/icons/clock.svg'),
+    check: require('@/assets/icons/check2.svg'),
+    alert: require('@/assets/icons/exclamation-circle.svg'),
 };
 
 const CAPTURE_TIME_FORMAT: Intl.DateTimeFormatOptions = {
@@ -71,29 +76,33 @@ function CaptureTime({time}: {time: number}) {
     return <Text style={styles.time}>{new Date(time).toLocaleString(undefined, CAPTURE_TIME_FORMAT)}</Text>;
 }
 
-function Mark({symbol, color, label}: {symbol: string; color: string; label: string}) {
-    return <Text accessibilityLabel={label} style={[styles.mark, {color}]}>{symbol}</Text>;
+function Mark({icon, label}: {icon: ImageSource; label: string}) {
+    return (
+        <View accessible accessibilityLabel={label}>
+            <Image source={icon} contentFit="contain" style={styles.mark}/>
+        </View>
+    );
 }
 
 function PointMark({state}: {state: PointState}) {
     switch (state) {
         case 'unconfirmed':
-            return <Mark symbol="⏳" color="#71829E" label="Sending"/>;
+            return <Mark icon={icons.clock} label="Sending"/>;
         case 'created':
-            return <Mark symbol="✓" color="#2E7D32" label="Sent"/>;
+            return <Mark icon={icons.check} label="Sent"/>;
         case 'rejected':
-            return <Mark symbol="✗" color="#B00020" label="Rejected"/>;
+            return <Mark icon={icons.alert} label="Rejected"/>;
     }
 }
 
 function MediaMark({state}: {state: MediaState}) {
     switch (state) {
         case 'waiting':
-            return <Mark symbol="⏳" color="#71829E" label="Media sending"/>;
+            return <Mark icon={icons.clock} label="Media sending"/>;
         case 'uploaded':
-            return <Mark symbol="✓" color="#2E7D32" label="Media sent"/>;
+            return <Mark icon={icons.check} label="Media sent"/>;
         case 'rejected':
-            return <Mark symbol="✗" color="#B00020" label="Media rejected"/>;
+            return <Mark icon={icons.alert} label="Media rejected"/>;
     }
 }
 
@@ -334,8 +343,8 @@ const styles = StyleSheet.create({
         fontSize: 12,
     },
     mark: {
-        fontSize: 13,
-        fontWeight: '600',
+        width: 14,
+        height: 14,
     },
     rejection: {
         width: 204,

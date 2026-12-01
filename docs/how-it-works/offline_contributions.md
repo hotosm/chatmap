@@ -245,6 +245,11 @@ stateDiagram-v2
 | **Media uploaded** (second mark ✓) | The server has the Point's media | It responds 201, or 409 if the Point already had one |
 | **Media rejected** (second mark ✗) | The media won't be uploaded | The server responds 403 (the Point doesn't exist or isn't yours), 415 (unsupported file type) or 422 (the media time is invalid) |
 
+**Revisited by [app_survey.md](app_survey.md).** The symbols written here are
+the notation of this document. The app draws the marks as Bootstrap Icons: a
+clock for ⏳, a check for ✓ and a red exclamation for ✗, in the quiet gray of the
+time.
+
 Combinations the user sees:
 
 | Point without media | Point with media |
