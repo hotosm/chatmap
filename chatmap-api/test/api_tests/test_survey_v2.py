@@ -1,3 +1,4 @@
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
@@ -16,6 +17,7 @@ from store.credentials import Credentials
 _SECRET = "A" * 43
 _AS_CONTRIBUTOR = Credentials(contributor_secret=_SECRET)
 _BODY = {"question_id": "q-1", "question": "Condition of the place?", "answer": "Good"}
+_ANSWERED_AT = datetime(2026, 11, 24, 12, 22, 5, tzinfo=timezone(timedelta(hours=-3)))
 
 
 def _patch_store(**kwargs):
@@ -37,8 +39,46 @@ async def test_add_passes_the_answer_to_the_store_and_returns_it():
             point_id="p-1", request=SurveyAnswerRequest(**_BODY), credentials=_AS_CONTRIBUTOR,
         )
 
-    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good")
-    assert result.model_dump() == {"point_id": "p-1", **_BODY}
+    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", None, None, None)
+    assert result.model_dump() == {
+        "point_id": "p-1", **_BODY, "answered_at": None, "option_number": None, "options": None,
+    }
+
+
+async def test_add_passes_the_time_the_phone_answered_to_the_store_and_returns_it():
+    with _patch_store() as store:
+        result = await add_survey_answer(
+            point_id="p-1", request=SurveyAnswerRequest(**_BODY, answered_at=_ANSWERED_AT),
+            credentials=_AS_CONTRIBUTOR,
+        )
+
+    store.assert_awaited_once_with(
+        "p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", _ANSWERED_AT, None, None,
+    )
+    assert result.answered_at == _ANSWERED_AT
+
+
+async def test_add_passes_the_number_of_the_chosen_option_to_the_store_and_returns_it():
+    with _patch_store() as store:
+        result = await add_survey_answer(
+            point_id="p-1", request=SurveyAnswerRequest(**_BODY, option_number=2), credentials=_AS_CONTRIBUTOR,
+        )
+
+    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", None, 2, None)
+    assert result.option_number == 2
+
+
+async def test_add_passes_the_options_the_mapper_saw_to_the_store_and_returns_them():
+    options = ["Good", "Fair", "Bad"]
+
+    with _patch_store() as store:
+        result = await add_survey_answer(
+            point_id="p-1", request=SurveyAnswerRequest(**_BODY, option_number=1, options=options),
+            credentials=_AS_CONTRIBUTOR,
+        )
+
+    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", None, 1, options)
+    assert result.options == options
 
 
 @pytest.mark.parametrize("error, status_code", [
@@ -76,8 +116,80 @@ def test_http_with_a_contributor_secret_stores_the_answer():
         )
 
     assert response.status_code == 201
-    assert response.json() == {"point_id": "p-1", **_BODY}
-    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good")
+    assert response.json() == {
+        "point_id": "p-1", **_BODY, "answered_at": None, "option_number": None, "options": None,
+    }
+    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", None, None, None)
+
+
+def test_http_with_the_time_the_phone_answered_stores_it_as_that_instant():
+    with _patch_store() as store:
+        response = _client().post(
+            "/v2/points/p-1/survey-answers", json={**_BODY, "answered_at": "2026-11-24T12:22:05-03:00"},
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 201
+    assert response.json()["answered_at"] == "2026-11-24T12:22:05-03:00"
+    assert store.await_args.args[5] == _ANSWERED_AT
+
+
+def test_http_with_the_number_of_the_chosen_option_stores_it():
+    with _patch_store() as store:
+        response = _client().post(
+            "/v2/points/p-1/survey-answers", json={**_BODY, "option_number": 3},
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 201
+    assert response.json()["option_number"] == 3
+    assert store.await_args.args[6] == 3
+
+
+@pytest.mark.parametrize("number", [0, -1, "first"])
+def test_http_with_an_option_number_that_is_not_a_position_is_unprocessable(number):
+    with _patch_store() as store:
+        response = _client().post(
+            "/v2/points/p-1/survey-answers", json={**_BODY, "option_number": number},
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 422
+    store.assert_not_awaited()
+
+
+def test_http_with_the_options_the_mapper_saw_stores_them():
+    with _patch_store() as store:
+        response = _client().post(
+            "/v2/points/p-1/survey-answers", json={**_BODY, "option_number": 2, "options": ["Good", "Fair"]},
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 201
+    assert response.json()["options"] == ["Good", "Fair"]
+    assert store.await_args.args[7] == ["Good", "Fair"]
+
+
+def test_http_with_more_options_than_a_question_can_have_is_unprocessable():
+    with _patch_store() as store:
+        response = _client().post(
+            "/v2/points/p-1/survey-answers", json={**_BODY, "options": [str(n) for n in range(11)]},
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 422
+    store.assert_not_awaited()
+
+
+def test_http_with_a_time_without_zone_is_unprocessable():
+    with _patch_store() as store:
+        response = _client().post(
+            "/v2/points/p-1/survey-answers", json={**_BODY, "answered_at": "2026-11-24T12:22:05"},
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 422
+    store.assert_not_awaited()
 
 
 def test_http_with_a_session_answers_as_the_owner():
@@ -88,7 +200,8 @@ def test_http_with_a_session_answers_as_the_owner():
 
     assert response.status_code == 201
     store.assert_awaited_once_with(
-        "p-1", Credentials(user_id="user-1", username="joaco"), "q-1", "Condition of the place?", "Good",
+        "p-1", Credentials(user_id="user-1", username="joaco"), "q-1", "Condition of the place?", "Good", None, None,
+        None,
     )
 
 

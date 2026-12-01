@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime
 
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -16,7 +17,8 @@ class SurveyAnswerStore:
 
     @classmethod
     async def answer(cls, point_id: str, credentials: Credentials, question_id: str, question: str,
-                     answer: str) -> None:
+                     answer: str, answered_at: datetime | None = None, option_number: int | None = None,
+                     options: list[str] | None = None) -> None:
         with session_scope() as db:
             try:
                 target = answer_target(db, point_id)
@@ -42,4 +44,5 @@ class SurveyAnswerStore:
 
         await SurveyResponsesStore.add_response(
             map_id=target.map_id, point_id=point_id, question_id=question_id, question=question, answer=answer,
+            answered_at=answered_at, option_number=option_number, options=options,
         )
