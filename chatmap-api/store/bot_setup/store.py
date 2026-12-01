@@ -35,7 +35,7 @@ def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> 
         bot_active=bot_active,
         channels=frozenset(channels),
         messages=[_message(row) for row in rows if row.bot_step != BotStep.MAX_ATTEMPTS],
-        max_attempts=MaxAttempts(
+        max_attempts_messages=MaxAttempts(
             id=attempts.id,
             max_attempts_quantity=attempts.max_attempts_quantity,
             notify_message=attempts.content,
@@ -47,7 +47,7 @@ def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> 
 
 def _stored_messages(setup: Setup) -> list[dict]:
     # The max attempts message is stored as one more row, as the v1 route does
-    attempts = setup.max_attempts
+    attempts = setup.max_attempts_messages
 
     return [
         {
@@ -154,11 +154,15 @@ class BotSetupStore:
 
                 # Judged by its content, as if turned on with its own channels: whether the map is still
                 # linked doesn't matter, since the bot of an unlinked map is the usual start for the next one
-                return [
-                    Template(id=row.id, name=row.name)
-                    for row in maps
-                    if setup_problem(_setup(True, channels[row.id] or {Channel.WHATSAPP}, messages[row.id])) is None
-                ]
+                templates = []
+                for row in maps:
+                    map_channels = channels[row.id] or {Channel.WHATSAPP}
+                    setup = _setup(True, map_channels, messages[row.id])
+
+                    if setup_problem(setup) is None:
+                        templates.append(Template(id=row.id, name=row.name))
+
+                return templates
             except SQLAlchemyError as error:
                 logger.error(f"Fetch the bot templates of owner '{user_id}' failed with: '{error}'")
                 raise StoreUnavailable

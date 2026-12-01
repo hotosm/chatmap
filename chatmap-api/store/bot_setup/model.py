@@ -11,9 +11,6 @@ class Channel(str, Enum):
     WHATSAPP = "whatsapp"
     APP = "app"
 
-    def __repr__(self) -> str:
-        return f"<{self.value!r}>"
-
 
 # One row per channel the bot of a map works on. A map without rows has only
 # WhatsApp, which is how every bot worked before channels existed.
@@ -50,7 +47,7 @@ class Setup:
     bot_active: bool
     channels: frozenset[Channel]
     messages: list[SetupMessage]
-    max_attempts: MaxAttempts
+    max_attempts_messages: MaxAttempts
 
 
 @dataclass(frozen=True)

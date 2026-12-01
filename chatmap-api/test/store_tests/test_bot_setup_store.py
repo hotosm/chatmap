@@ -56,7 +56,7 @@ def _patch(name, **kwargs):
     return patch(f"{_STORE}.{name}", MagicMock(**kwargs))
 
 
-def _setup(bot_active=True, channels=frozenset({Channel.APP}), messages=None, max_attempts=None):
+def _setup(bot_active=True, channels=frozenset({Channel.APP}), messages=None, max_attempts_messages=None):
     return Setup(
         bot_active=bot_active,
         channels=channels,
@@ -64,7 +64,7 @@ def _setup(bot_active=True, channels=frozenset({Channel.APP}), messages=None, ma
             SetupMessage(id=None, bot_step=BotStep.FREE_TEXT, position=0, prompt="Any comment?", error_message=None,
                          options=[]),
         ],
-        max_attempts=max_attempts or MaxAttempts(),
+        max_attempts_messages=max_attempts_messages or MaxAttempts(),
     )
 
 
@@ -96,7 +96,7 @@ async def test_setup_of_returns_the_messages_the_max_attempts_and_the_channels()
         id="q", bot_step=BotStep.SINGLE_CHOICE, position=0, prompt="Condition?", error_message="Pick a number",
         options=["Good", "Bad"],
     )
-    assert result.setup.max_attempts == MaxAttempts(
+    assert result.setup.max_attempts_messages == MaxAttempts(
         id="a", max_attempts_quantity=3, notify_message="Too many tries", to_restart="Restart", to_cancel="Cancel",
     )
 
@@ -107,7 +107,7 @@ async def test_setup_of_a_map_without_max_attempts_row_returns_the_defaults():
         result = await BotSetupStore.setup_of("map-1", "user-1")
 
     assert result.setup.messages == []
-    assert result.setup.max_attempts == MaxAttempts()
+    assert result.setup.max_attempts_messages == MaxAttempts()
 
 
 @pytest.mark.parametrize("stored, is_live, expected", [
@@ -135,7 +135,7 @@ async def test_setup_of_reports_the_store_unavailable_when_the_lookup_fails():
 
 async def test_save_stores_the_messages_the_channels_and_the_switch_in_one_transaction():
     db = MagicMock()
-    setup = _setup(max_attempts=MaxAttempts(id="a", notify_message="Too many tries"))
+    setup = _setup(max_attempts_messages=MaxAttempts(id="a", notify_message="Too many tries"))
 
     with _patch_scope(db), _patch("map_state", return_value=_state(is_live=False)), \
             _patch("replace_messages") as replace_messages, _patch("replace_channels") as replace_channels, \

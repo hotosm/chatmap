@@ -13,7 +13,7 @@ from store.bot_setup.model import Channel, MapSetup, MaxAttempts, Setup, SetupMe
 
 _QUESTION = SetupMessage(id="q-1", bot_step=BotStep.SINGLE_CHOICE, position=0, prompt="Condition?",
                          error_message="Pick a number", options=["Good", "Bad"])
-_ATTEMPTS = MaxAttempts(id="a-1", max_attempts_quantity=3, notify_message="Too many tries", to_restart="Restart",
+_ATTEMPTS = MaxAttempts(id="a-1", max_attempts_quantity=5, notify_message="Too many tries", to_restart="Restart",
                         to_cancel="Cancel")
 
 
@@ -24,7 +24,7 @@ def _user(user_id="user-1"):
 def _map_setup(is_live=True, channels=frozenset({Channel.APP, Channel.WHATSAPP})):
     return MapSetup(
         is_live=is_live,
-        setup=Setup(bot_active=True, channels=channels, messages=[_QUESTION], max_attempts=_ATTEMPTS),
+        setup=Setup(bot_active=True, channels=channels, messages=[_QUESTION], max_attempts_messages=_ATTEMPTS),
     )
 
 
@@ -48,7 +48,7 @@ _RESPONSE = {
     "channels": ["whatsapp", "app"],
     "messages": [{"id": "q-1", "bot_step": "single_choice", "position": 0, "prompt": "Condition?",
                   "error_message": "Pick a number", "options": ["Good", "Bad"]}],
-    "max_attempts_messages": {"id": "a-1", "max_attempts_quantity": 3, "notify_message": "Too many tries",
+    "max_attempts_messages": {"id": "a-1", "max_attempts_quantity": 5, "notify_message": "Too many tries",
                               "to_restart": "Restart", "to_cancel": "Cancel"},
 }
 
@@ -87,7 +87,7 @@ async def test_save_bot_passes_the_setup_to_the_store_and_returns_what_was_saved
         channels=frozenset({Channel.APP}),
         messages=[SetupMessage(id=None, bot_step=BotStep.FREE_TEXT, position=0, prompt="Any comment?",
                                error_message=None, options=[])],
-        max_attempts=MaxAttempts(notify_message="Too many tries"),
+        max_attempts_messages=MaxAttempts(notify_message="Too many tries"),
     ))
     assert result.model_dump(mode="json") == _RESPONSE
 

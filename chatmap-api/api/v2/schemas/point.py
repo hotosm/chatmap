@@ -1,6 +1,6 @@
 from datetime import datetime
 
-from pydantic import AwareDatetime, BaseModel, Field
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from api.v2.schemas.media import MediaResponse
 from api.v2.schemas.survey import SurveyAnswerItem
@@ -19,6 +19,8 @@ class CreatePointResponse(BaseModel):
 
 
 class HistoryPointResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: str
     time: datetime
     latitude: float

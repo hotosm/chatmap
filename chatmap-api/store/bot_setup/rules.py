@@ -70,7 +70,7 @@ def setup_problem(setup: Setup) -> str | None:
         if not _filled(fixed[step].error_message):
             return f"the bot cannot be enabled without an incorrect answer for '{step.value}'"
 
-    attempts = setup.max_attempts
+    attempts = setup.max_attempts_messages
     if not (_filled(attempts.notify_message) and _filled(attempts.to_restart) and _filled(attempts.to_cancel)):
         return "the bot cannot be enabled without the max attempts message and its two options"
     if attempts.max_attempts_quantity < 1:

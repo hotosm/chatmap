@@ -6,34 +6,20 @@ from api.v2.schemas.survey import SurveyQuestionItem
 from results.error import StoreUnavailable
 from store.bot_setup.store import BotSetupStore
 from store.contributors.store import ContributorStore
-from store.credentials import Credentials
 from store.maps.store import MapStore
 
 router = APIRouter()
-
-
-async def _contributor_maps(credentials: Credentials) -> list[MapResponse]:
-    maps = await ContributorStore.maps_of(credentials)
-
-    return [
-        MapResponse(map_id=item.map_id, map_name=item.map_name, role="contributor", nickname=item.nickname)
-        for item in maps
-    ]
-
-
-async def _owner_maps(user_id: str) -> list[MapResponse]:
-    maps = await MapStore.owned_by(user_id)
-
-    return [MapResponse(map_id=item.map_id, map_name=item.map_name, role="owner", nickname=None) for item in maps]
 
 
 @router.get("/maps", dependencies=[Depends(require_credential)])
 async def list_maps(credentials: RequestCredentials) -> MapsResponse:
     try:
         if credentials.contributor_secret is not None:
-            maps = await _contributor_maps(credentials)
+            contributed_maps = await ContributorStore.maps_of(credentials)
+            maps = [MapResponse.from_contributed_map(contributed_map) for contributed_map in contributed_maps]
         elif credentials.user_id is not None:
-            maps = await _owner_maps(credentials.user_id)
+            owned_maps = await MapStore.owned_by(credentials.user_id)
+            maps = [MapResponse.from_owned_map(owned_map) for owned_map in owned_maps]
         else:
             raise HTTPException(status_code=401, detail="Not authenticated", headers={"WWW-Authenticate": "Bearer"})
 

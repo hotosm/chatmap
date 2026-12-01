@@ -38,12 +38,12 @@ def _attempts(**overrides):
                           "to_cancel": "Cancel", **overrides})
 
 
-def _setup(bot_active=True, channels=_BOTH, messages=None, max_attempts=None):
+def _setup(bot_active=True, channels=_BOTH, messages=None, max_attempts_messages=None):
     return Setup(
         bot_active=bot_active,
         channels=channels,
         messages=_steps() + [_single_choice()] if messages is None else messages,
-        max_attempts=_attempts() if max_attempts is None else max_attempts,
+        max_attempts_messages=_attempts() if max_attempts_messages is None else max_attempts_messages,
     )
 
 
@@ -146,7 +146,7 @@ def test_with_whatsapp_the_bot_cannot_be_turned_on_without_the_incorrect_answer_
 
 @pytest.mark.parametrize("field", ["notify_message", "to_restart", "to_cancel"])
 def test_with_whatsapp_the_bot_cannot_be_turned_on_without_the_max_attempts_message(field):
-    setup = _setup(channels=_WHATSAPP, max_attempts=_attempts(**{field: ""}))
+    setup = _setup(channels=_WHATSAPP, max_attempts_messages=_attempts(**{field: ""}))
 
     assert setup_problem(setup) == (
         "the bot cannot be enabled without the max attempts message and its two options"
@@ -154,7 +154,7 @@ def test_with_whatsapp_the_bot_cannot_be_turned_on_without_the_max_attempts_mess
 
 
 def test_with_whatsapp_the_max_attempts_quantity_must_be_at_least_one():
-    setup = _setup(channels=_WHATSAPP, max_attempts=_attempts(max_attempts_quantity=0))
+    setup = _setup(channels=_WHATSAPP, max_attempts_messages=_attempts(max_attempts_quantity=0))
 
     assert setup_problem(setup) == "the max attempts quantity must be at least 1"
 
@@ -164,20 +164,22 @@ def test_with_whatsapp_the_bot_can_be_turned_on_without_survey_questions():
 
 
 def test_only_on_the_app_the_bot_cannot_be_turned_on_without_survey_questions():
-    setup = _setup(channels=_APP, messages=_steps(), max_attempts=MaxAttempts())
+    setup = _setup(channels=_APP, messages=_steps(), max_attempts_messages=MaxAttempts())
 
     assert setup_problem(setup) == "the bot cannot be enabled on the app without survey questions"
 
 
 def test_only_on_the_app_the_bot_can_be_turned_on_without_the_steps_nor_the_max_attempts_message():
-    setup = _setup(channels=_APP, messages=[_free_text(error_message=None)], max_attempts=MaxAttempts())
+    setup = _setup(channels=_APP, messages=[_free_text(error_message=None)], max_attempts_messages=MaxAttempts())
 
     assert setup_problem(setup) is None
 
 
 @pytest.mark.parametrize("channels", [_WHATSAPP, _APP])
 def test_with_the_bot_off_a_setup_without_steps_nor_questions_has_no_problem(channels):
-    assert setup_problem(_setup(bot_active=False, channels=channels, messages=[], max_attempts=MaxAttempts())) is None
+    setup = _setup(bot_active=False, channels=channels, messages=[], max_attempts_messages=MaxAttempts())
+
+    assert setup_problem(setup) is None
 
 
 # ---- unlinking ----
