@@ -4,12 +4,14 @@ const HOUR_PATTERN = /(\d{1,2})[:.](\d{1,2})(:\d{1,2})?(\s+[pP])?/;
 
 // Parse time strings
 export const parseTimeString = (dateStr) => {
+    console.log("***")
+    console.log(dateStr)
     let dateTimeStr = dateStr.replace("a. m.", "AM").replace("p. m.", "PM")
     dateTimeStr = dateTimeStr.replace("a.m.", "AM").replace("p.m.", "PM")
     let dateTime = dateTimeStr.split(" ");
     const now = new Date();
     let fmtDate = [[now.getFullYear(), now.getMonth() + 1, now.getDate()].join("/"), dateTime[1]].join(" ").replaceAll(".", ":")
-
+    console.log(new Date(fmtDate));
     return new Date(fmtDate);
 }
 
@@ -34,7 +36,7 @@ export function howManyChanged(parts1, parts2) {
  */
 function getDateParts(match) {
   return match
-    .split(' ')[0].replace(',', '')
+    .split(' ')[0].replace(',', '').replaceAll(".","/")
     .split('/').map(Number);
 }
 
