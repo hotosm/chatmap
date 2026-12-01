@@ -49,6 +49,23 @@
   gap: var(--hot-spacing-medium);
 }
 
+/* Where the bot works: WhatsApp, the app, or both */
+.botSetup__channels {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--hot-spacing-medium);
+}
+
+.botSetup__channels-note,
+.botSetup__asked-on {
+  color: var(--hot-color-gray-500, #777);
+}
+
+.botSetup__asked-on {
+  margin-top: var(--hot-spacing-small);
+}
+
 .botSetup__divider {
   border-top: 1px solid var(--hot-color-gray-200);
   margin: var(--hot-spacing-large) var(--hot-spacing-medium);
