@@ -1,20 +1,24 @@
 import {getDatabase} from '../storage/database';
+import {surveyOf} from '../storage/maps';
 import {requestSync} from '../sync';
 import {emitQueueChanged} from './events';
 import {deleteMedia, exclusiveMedia, persistMedia} from './media';
-import {closeItem, closeMap, openPoint} from './open';
-import {attachMedia, deleteItem, enqueuePoint} from './store';
+import {attachMedia, deleteItem, enqueuePoint, skipMedia} from './store';
 
 export async function capturePoint(mapId: string, latitude: number, longitude: number): Promise<number> {
-    const id = await enqueuePoint(await getDatabase(), {
+    const db = await getDatabase();
+    // The point keeps the questions the map has now, even if a refresh brings others before it is answered
+    const survey = await surveyOf(db, mapId);
+
+    const id = await enqueuePoint(db, {
         mapId,
         capturedAt: new Date().toISOString(),
         latitude,
         longitude,
         message: null,
+        survey: survey.length > 0 ? survey : null,
     });
 
-    openPoint(mapId, id);
     emitQueueChanged();
     requestSync();
 
@@ -36,15 +40,15 @@ export async function addMedia(itemId: number, temporaryUri: string): Promise<bo
     });
 
     deleteMedia(temporaryUri);
-    closeItem(itemId);
     emitQueueChanged();
     requestSync();
 
     return attached;
 }
 
-export function leaveMap(mapId: string): void {
-    closeMap(mapId);
+export async function continueWithoutMedia(itemId: number): Promise<void> {
+    await skipMedia(await getDatabase(), itemId);
+    emitQueueChanged();
     requestSync();
 }
 
@@ -55,6 +59,5 @@ export async function dismissItem(itemId: number): Promise<void> {
         deleteMedia(uri);
     }
 
-    closeItem(itemId);
     emitQueueChanged();
 }

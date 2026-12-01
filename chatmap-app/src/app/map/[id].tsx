@@ -1,5 +1,5 @@
 import {useEffect, useRef, useState} from 'react';
-import {Alert, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {Alert, KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {router, Stack, useLocalSearchParams} from 'expo-router';
 import {useCameraPermissions} from 'expo-camera';
 import {RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder} from 'expo-audio';
@@ -7,15 +7,18 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {Button} from '../../components/Button';
 import {CameraModal} from '../../components/map/CameraModal';
-import {MessageInputBar, RecordingBar} from '../../components/map/InputBar';
+import {MessageInputBar, RecordingBar, SkipMediaButton} from '../../components/map/InputBar';
 import {LocationPicker} from '../../components/map/LocationPicker';
 import {MapHeader} from '../../components/map/MapHeader';
 import {PointEntry} from '../../components/map/PointEntry';
 import {setRecordingMode} from '../../components/map/recordingMode';
+import {TextBar} from '../../components/map/SurveyBar';
 import {useEntries} from '../../hooks/useEntries';
 import {onMapsRemoved} from '../../contributor/refreshMaps';
 import {useMapLookup} from '../../hooks/useMapLookup';
-import {addMedia, capturePoint, dismissItem, leaveMap} from '../../queue/service';
+import {addMedia, capturePoint, continueWithoutMedia, dismissItem} from '../../queue/service';
+import {nextQuestion} from '../../survey/model';
+import {answerQuestion} from '../../survey/service';
 
 function goHome() {
     if (router.canGoBack()) {
@@ -42,16 +45,21 @@ export default function MapperScreen() {
     // several steps as it loads, and the end the native view computes can be one step behind
     const contentHeight = useRef(0);
     const viewHeight = useRef(0);
-    const [awaitingMedia, setAwaitingMedia] = useState<number | null>(null);
     const [cameraOpen, setCameraOpen] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
     const [recordingAudio, setRecordingAudio] = useState(false);
     const [, requestCameraPermission] = useCameraPermissions();
     const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
     const map = useMapLookup(id);
-    const {entries, hasOlder, status, loadingOlder, loadOlder, reload, online} = useEntries(id);
+    const {entries, inProgress, hasOlder, status, loadingOlder, loadOlder, reload, online} = useEntries(id);
 
-    useEffect(() => () => leaveMap(id), [id]);
+    // A point is kept on the phone with the step it reached until it is done, so it is picked up again
+    // where it was left after leaving the screen or closing the app
+    const question = inProgress?.survey && inProgress.step === 'answering'
+        ? nextQuestion(inProgress.survey, inProgress.answers)
+        : null;
+    // The point that has its location and can still get its media, or go on without it
+    const mediaTarget = inProgress?.step === 'located' ? inProgress.id : null;
 
     useEffect(
         () => onMapsRemoved((removed) => {
@@ -71,7 +79,7 @@ export default function MapperScreen() {
 
         try {
             stickToBottom.current = true;
-            setAwaitingMedia(await capturePoint(id, latitude, longitude));
+            await capturePoint(id, latitude, longitude);
         } catch (error) {
             console.error('Failed to save the location:', error);
         }
@@ -107,21 +115,19 @@ export default function MapperScreen() {
     const saveMedia = async (uri: string) => {
         setCameraOpen(false);
 
-        if (awaitingMedia === null) {
+        if (mediaTarget === null) {
             return;
         }
 
         try {
             stickToBottom.current = true;
 
-            if (!(await addMedia(awaitingMedia, uri))) {
+            if (!(await addMedia(mediaTarget, uri))) {
                 Alert.alert('Media not attached', 'The point was not accepted, so the media was discarded.');
             }
         } catch (error) {
             console.error('Failed to save the media:', error);
             Alert.alert('Media not saved', 'The media could not be saved on this device.');
-        } finally {
-            setAwaitingMedia(null);
         }
     };
 
@@ -130,6 +136,40 @@ export default function MapperScreen() {
 
         if (uri) {
             void saveMedia(uri);
+        }
+    };
+
+    const skipMedia = async () => {
+        if (mediaTarget === null) {
+            return;
+        }
+
+        try {
+            stickToBottom.current = true;
+            await continueWithoutMedia(mediaTarget);
+        } catch (error) {
+            console.error('Failed to go on without media:', error);
+        }
+    };
+
+    const answer = async (text: string, optionNumber: number | null = null) => {
+        if (inProgress === null || question === null) {
+            return;
+        }
+
+        try {
+            stickToBottom.current = true;
+            await answerQuestion(inProgress.id, question, text, optionNumber);
+        } catch (error) {
+            console.error('Failed to save the answer:', error);
+            Alert.alert('Answer not saved', 'The answer could not be saved on this device.');
+        }
+    };
+
+    // The options are numbered from 1, as the bot numbers them on WhatsApp
+    const choose = (index: number) => {
+        if (question?.kind === 'single_choice' && index < question.options.length) {
+            void answer(question.options[index], index + 1);
         }
     };
 
@@ -162,7 +202,8 @@ export default function MapperScreen() {
     }
 
     return (
-        <View style={styles.mapper}>
+        // The window no longer resizes for the keyboard on Android, so the answer field would stay under it
+        <KeyboardAvoidingView behavior="padding" style={styles.mapper}>
             <Stack.Screen options={{headerShown: false}} />
             <ScrollView
                 ref={scrollRef}
@@ -183,19 +224,31 @@ export default function MapperScreen() {
                 {status === 'error' && <Notice text="Could not load your history. Tap to retry." onPress={() => void reload()} />}
                 {status === 'forbidden' && <Notice text="You no longer have access to this map." />}
                 {entries.map((entry) => (
-                    <PointEntry key={entry.key} entry={entry} onDismiss={(queueId) => void dismissItem(queueId)} />
+                    <PointEntry
+                        key={entry.key}
+                        entry={entry}
+                        onDismiss={(queueId) => void dismissItem(queueId)}
+                        onChoose={choose}
+                    />
                 ))}
             </ScrollView>
             <MapHeader onLogoPress={goHome} />
             {recordingAudio ? (
                 <RecordingBar recorder={recorder} onFinish={finishAudio} />
+            ) : question?.kind === 'free_text' ? (
+                <TextBar key={question.id} onAnswer={(text) => void answer(text)} />
             ) : (
-                <MessageInputBar
-                    locationShared={awaitingMedia !== null}
-                    onLocationPress={() => setPickerOpen(true)}
-                    onCameraPress={openCamera}
-                    onMicrophonePress={startAudio}
-                />
+                <>
+                    {mediaTarget !== null && <SkipMediaButton onPress={() => void skipMedia()} />}
+                    {/* A single choice question is answered in its own message, so the bar waits meanwhile */}
+                    <MessageInputBar
+                        waitingForAnswer={question !== null}
+                        locationShared={mediaTarget !== null}
+                        onLocationPress={() => setPickerOpen(true)}
+                        onCameraPress={openCamera}
+                        onMicrophonePress={startAudio}
+                    />
+                </>
             )}
             {cameraOpen && <CameraModal onClose={() => setCameraOpen(false)} onCapture={saveMedia} />}
             {pickerOpen && (
@@ -205,7 +258,7 @@ export default function MapperScreen() {
                     onPick={(latitude, longitude) => void sendLocation(latitude, longitude)}
                 />
             )}
-        </View>
+        </KeyboardAvoidingView>
     );
 }
 
@@ -217,7 +270,7 @@ const styles = StyleSheet.create({
     messages: {
         paddingHorizontal: 20,
         paddingBottom: 10,
-        gap: 10,
+        gap: 24,
     },
     notice: {
         paddingVertical: 8,
