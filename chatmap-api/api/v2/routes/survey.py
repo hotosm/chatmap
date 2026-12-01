@@ -15,7 +15,10 @@ async def add_survey_answer(
         credentials: RequestCredentials,
 ) -> SurveyAnswerResponse:
     try:
-        await SurveyAnswerStore.answer(point_id, credentials, request.question_id, request.question, request.answer)
+        await SurveyAnswerStore.answer(
+            point_id, credentials, request.question_id, request.question, request.answer, request.answered_at,
+            request.option_number, request.options,
+        )
     except NotAuthorized:
         raise HTTPException(status_code=403, detail="Not authorized.")
     except SurveyClosed:
