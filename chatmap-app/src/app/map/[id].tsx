@@ -38,6 +38,10 @@ export default function MapperScreen() {
     const insets = useSafeAreaInsets();
     const scrollRef = useRef<ScrollView>(null);
     const stickToBottom = useRef(true);
+    // The sizes React Native reports for the chat, to scroll to its end by them: the history grows in
+    // several steps as it loads, and the end the native view computes can be one step behind
+    const contentHeight = useRef(0);
+    const viewHeight = useRef(0);
     const [awaitingMedia, setAwaitingMedia] = useState<number | null>(null);
     const [cameraOpen, setCameraOpen] = useState(false);
     const [pickerOpen, setPickerOpen] = useState(false);
@@ -134,6 +138,19 @@ export default function MapperScreen() {
         void loadOlder();
     };
 
+    // Opening the chat, a new message and the keyboard all leave the last messages in view
+    // On the next frame: React reports the new size before the native view has applied it, and a scroll
+    // ordered in between is cut to the old size
+    const keepAtTheEnd = () => {
+        if (!stickToBottom.current) {
+            return;
+        }
+
+        requestAnimationFrame(() => {
+            scrollRef.current?.scrollTo({y: Math.max(0, contentHeight.current - viewHeight.current), animated: false});
+        });
+    };
+
     if (map.status === 'missing') {
         return (
             <View style={styles.missing}>
@@ -150,10 +167,13 @@ export default function MapperScreen() {
             <ScrollView
                 ref={scrollRef}
                 contentContainerStyle={[styles.messages, {paddingTop: insets.top + 70}]}
-                onContentSizeChange={() => {
-                    if (stickToBottom.current) {
-                        scrollRef.current?.scrollToEnd();
-                    }
+                onLayout={(event) => {
+                    viewHeight.current = event.nativeEvent.layout.height;
+                    keepAtTheEnd();
+                }}
+                onContentSizeChange={(_, height) => {
+                    contentHeight.current = height;
+                    keepAtTheEnd();
                 }}
             >
                 {hasOlder && (
