@@ -8,7 +8,10 @@
     "scheme": "hot-chatmap",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "com.anonymous.chatmapapp"
+      "bundleIdentifier": "com.anonymous.chatmapapp",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {

@@ -9,7 +9,6 @@ from starlette.background import BackgroundTask
 from api.v2.credentials import RequestCredentials, require_credential
 from api.v2.schemas.media import MapMediaResponse, MediaResponse, PointMediaResponse
 from results.error import MapNotFound, NotAuthorized, PointAlreadyHasMedia, StoreUnavailable, UnsupportedMediaType
-from settings import API_URL
 from store.contributors.authorization import Owner
 from store.contributors.model import Contributor
 from store.media.model import Media
@@ -21,7 +20,6 @@ router = APIRouter()
 def _media_fields(media: Media) -> dict:
     return dict(
         id=media.id,
-        url=f"{API_URL}/v2/media/{media.id}",
         content_type=media.content_type,
         size=media.size,
         captured_at=media.captured_at.replace(tzinfo=timezone.utc) if media.captured_at else None,

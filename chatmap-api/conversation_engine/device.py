@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from redis import RedisError
 
 from results.error import StoreUnavailable
+from store.bot_setup.repository import works_on_whatsapp
 
 # Logs
 logger = logging.getLogger(__name__)
@@ -40,7 +41,7 @@ class Devices:
     @classmethod
     async def devices_with_active_bot(cls, db_session: Session) -> set[str]:
         try:
-            query = select(Map.owner_id).where(Map.is_live, Map.bot_active)
+            query = select(Map.owner_id).where(Map.is_live, Map.bot_active, works_on_whatsapp())
             return set(db_session.execute(query).scalars())
         except SQLAlchemyError as error:
             logger.error(f"Fetch devices with active bot failed with: '{error}'")
