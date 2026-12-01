@@ -220,6 +220,10 @@ server receives it. Without signal it starts right away.
 **No skipping.** While a Point is in progress, the user can't map another Point
 on that map. They can go to another map and map there.
 
+**Opening a map** leaves the last messages in view, not the first ones. The chat
+is kept at its end while it loads, as the history arrives in several steps, until
+the user loads older points.
+
 **Resuming.** The Point in progress is stored on the phone. If the user is
 interrupted at any step (leaves the screen, goes back to Home, closes the app,
 the phone turns off), opening that map again shows the same step: the media, or
