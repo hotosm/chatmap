@@ -1,5 +1,6 @@
 import {apiFetch} from '../api/client';
 import type {StoredMap} from '../storage/maps';
+import type {QuestionKind} from '../survey/model';
 import {getSecret} from './secret';
 
 type MapsResponse = {
@@ -8,6 +9,8 @@ type MapsResponse = {
         map_name: string | null;
         role: 'owner' | 'contributor';
         nickname: string | null;
+        // Missing from a server without surveys
+        survey_questions?: {id: string; kind: QuestionKind; prompt: string; options: string[]}[];
     }[];
 };
 
@@ -25,7 +28,17 @@ export async function fetchMaps(signal?: AbortSignal): Promise<StoredMap[]> {
 
     return body.maps.flatMap((map) =>
         map.role === 'contributor' && map.nickname !== null
-            ? [{mapId: map.map_id, mapName: map.map_name, nickname: map.nickname}]
+            ? [{
+                mapId: map.map_id,
+                mapName: map.map_name,
+                nickname: map.nickname,
+                survey: (map.survey_questions ?? []).map((question) => ({
+                    id: question.id,
+                    kind: question.kind,
+                    prompt: question.prompt,
+                    options: question.options,
+                })),
+            }]
             : [],
     );
 }

@@ -2,9 +2,11 @@ import {useEffect, useState} from 'react';
 
 import type {Entry} from '../components/map/PointEntry';
 import {API_URL} from '../config';
+import type {HistoryAnswer} from '../contributor/history';
 import {getSecret} from '../contributor/secret';
 import {kindOfContentType, kindOfUri} from '../queue/media';
 import type {QueueItem} from '../queue/store';
+import {nextQuestion, optionsOf} from '../survey/model';
 import {useHistory} from './useHistory';
 import {useQueue} from './useQueue';
 
@@ -25,7 +27,14 @@ function useAuthorization(): Record<string, string> | null {
 }
 
 function isDelivered(item: QueueItem): boolean {
-    return item.pointState === 'created' && (item.mediaState === null || item.mediaState === 'uploaded');
+    return item.pointState === 'created'
+        && (item.mediaState === null || item.mediaState === 'uploaded')
+        && item.step === 'done'
+        && item.answers.every((answer) => answer.state === 'uploaded');
+}
+
+function isInProgress(item: QueueItem): boolean {
+    return item.step !== 'done';
 }
 
 function holdDelivered(held: Held, previous: QueueItem[], current: QueueItem[]): Held {
@@ -45,7 +54,27 @@ function holdDelivered(held: Held, previous: QueueItem[], current: QueueItem[]):
     return next;
 }
 
+// Which of its questions a point is at, as "1 of 3", from the ones it kept when its location was shared
+function progressOf(item: QueueItem, questionId: string): string | null {
+    const questions = item.survey ?? [];
+    const index = questions.findIndex((question) => question.id === questionId);
+
+    return index === -1 ? null : `${index + 1} of ${questions.length}`;
+}
+
+// The answers of a point from the server, in the order they were given when every one says when, as the
+// server keeps them in an order of its own; otherwise as it gave them
+function inGivenOrder(answers: HistoryAnswer[]): HistoryAnswer[] {
+    if (answers.some((answer) => answer.answeredAt === null)) {
+        return answers;
+    }
+
+    return [...answers].sort((a, b) => Date.parse(a.answeredAt as string) - Date.parse(b.answeredAt as string));
+}
+
 function queueEntry(item: QueueItem): Entry {
+    const pending = item.step === 'answering' && item.survey ? nextQuestion(item.survey, item.answers) : null;
+
     return {
         key: `queue:${item.id}`,
         time: Date.parse(item.capturedAt),
@@ -62,6 +91,24 @@ function queueEntry(item: QueueItem): Entry {
             : null,
         rejection: item.rejection,
         queueId: item.id,
+        answers: item.answers.map((answer) => ({
+            key: `answer:${answer.id}`,
+            question: answer.question,
+            progress: progressOf(item, answer.questionId),
+            answer: answer.answer,
+            optionNumber: answer.optionNumber,
+            options: optionsOf(item.survey, answer.questionId),
+            time: answer.answeredAt ? Date.parse(answer.answeredAt) : null,
+            state: answer.state,
+            rejection: answer.rejection,
+        })),
+        question: pending
+            ? {
+                text: pending.prompt,
+                progress: progressOf(item, pending.id),
+                options: pending.kind === 'single_choice' ? pending.options : null,
+            }
+            : null,
     };
 }
 
@@ -99,6 +146,21 @@ export function useEntries(mapId: string) {
                     : null,
                 rejection: null,
                 queueId: null,
+                answers: inGivenOrder(point.surveyAnswers).map((answer, index, given) => ({
+                    key: `server:${point.id}:${index}`,
+                    question: answer.question,
+                    // The server keeps no list of the questions of a point, so its answers stand for it: how
+                    // many there are, and the place of each among them. A survey left half answered counts
+                    // only the answers that were saved
+                    progress: `${index + 1} of ${given.length}`,
+                    answer: answer.answer,
+                    optionNumber: answer.optionNumber,
+                    options: answer.options,
+                    time: answer.answeredAt ? Date.parse(answer.answeredAt) : null,
+                    state: 'uploaded' as const,
+                    rejection: null,
+                })),
+                question: null,
             }))
         : [];
 
@@ -110,8 +172,12 @@ export function useEntries(mapId: string) {
 
     const entries = [...fromServer, ...fromHeld, ...queued.map(queueEntry)].sort((a, b) => a.time - b.time);
 
+    // Another point of the map can't be mapped until the one in progress is done, so there is one at most
+    const inProgress = queued.filter(isInProgress).at(-1) ?? null;
+
     return {
         entries,
+        inProgress,
         hasOlder: history.hasOlder,
         status: history.status,
         loadingOlder: history.loadingOlder,

@@ -1,10 +1,13 @@
 import {PENDING_WORK} from '../queue/store';
+import {parseSurvey, type SurveyQuestion} from '../survey/model';
 import type {Database} from './schema';
 
 export type StoredMap = {
     mapId: string;
     mapName: string | null;
     nickname: string;
+    // Empty unless the bot of the map is on and works on the app
+    survey: SurveyQuestion[];
 };
 
 export type MapRemoval = {
@@ -16,14 +19,21 @@ type MapRow = {
     map_id: string;
     map_name: string | null;
     nickname: string;
+    survey: string;
 };
 
-const MAP_COLUMNS = 'map_id, map_name, nickname';
+const MAP_COLUMNS = 'map_id, map_name, nickname, survey';
 
 const REFRESHED_AT_KEY = 'maps_refreshed_at';
 
 function toMap(row: MapRow): StoredMap {
-    return {mapId: row.map_id, mapName: row.map_name, nickname: row.nickname};
+    return {mapId: row.map_id, mapName: row.map_name, nickname: row.nickname, survey: parseSurvey(row.survey)};
+}
+
+export async function surveyOf(db: Database, mapId: string): Promise<SurveyQuestion[]> {
+    const row = await db.getFirstAsync<{survey: string}>('SELECT survey FROM maps WHERE map_id = ?', mapId);
+
+    return row ? parseSurvey(row.survey) : [];
 }
 
 export async function listMaps(db: Database): Promise<StoredMap[]> {
@@ -61,15 +71,17 @@ export async function replaceMaps(db: Database, maps: StoredMap[], refreshedAt: 
 
         for (const [position, map] of maps.entries()) {
             await txn.runAsync(
-                `INSERT INTO maps (map_id, map_name, nickname, position) VALUES (?, ?, ?, ?)
+                `INSERT INTO maps (map_id, map_name, nickname, position, survey) VALUES (?, ?, ?, ?, ?)
                  ON CONFLICT (map_id) DO UPDATE SET
                     map_name = excluded.map_name,
                     nickname = excluded.nickname,
-                    position = excluded.position`,
+                    position = excluded.position,
+                    survey = excluded.survey`,
                 map.mapId,
                 map.mapName,
                 map.nickname,
                 position,
+                JSON.stringify(map.survey),
             );
         }
 
@@ -84,7 +96,8 @@ export async function replaceMaps(db: Database, maps: StoredMap[], refreshedAt: 
     return removed;
 }
 
-export async function addMap(db: Database, map: StoredMap): Promise<void> {
+// Joining does not bring the survey: it comes with the next refresh of the list
+export async function addMap(db: Database, map: Omit<StoredMap, 'survey'>): Promise<void> {
     await db.runAsync(
         `INSERT INTO maps (map_id, map_name, nickname, position)
          VALUES (?, ?, ?, COALESCE((SELECT MAX(position) FROM maps), -1) + 1)
