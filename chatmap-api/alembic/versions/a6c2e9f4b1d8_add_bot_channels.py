@@ -5,7 +5,7 @@ only WhatsApp, which is how every bot worked before, so no map changes until
 its owner saves the bot's configuration with its channels.
 
 Revision ID: a6c2e9f4b1d8
-Revises: e5a7c3b9d2f1
+Revises: b4d9e2f6a1c8
 Create Date: 2026-11-24 00:00:00.000000
 
 """
@@ -17,7 +17,7 @@ from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.
 revision: str = 'a6c2e9f4b1d8'
-down_revision: Union[str, Sequence[str], None] = 'e5a7c3b9d2f1'
+down_revision: Union[str, Sequence[str], None] = 'b4d9e2f6a1c8'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
