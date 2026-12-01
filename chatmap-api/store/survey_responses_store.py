@@ -1,4 +1,5 @@
 import logging
+from datetime import datetime, timezone
 
 from sqlalchemy.exc import SQLAlchemyError
 from db import session_scope, Base
@@ -16,15 +17,44 @@ class SurveyResponse(Base):
     answers = Column(JSONB, nullable=False, default=dict)
 
 
+def _answer(entry: dict, include_details: bool) -> dict:
+    answer = {"question": entry["question"], "answer": entry["answer"]}
+
+    # Only the v2 history asks for the details: the v1 routes keep their shape
+    if include_details:
+        answer["answered_at"] = entry.get("answered_at")
+        answer["option_number"] = entry.get("option_number")
+        answer["options"] = entry.get("options")
+
+    return answer
+
+
 class SurveyResponsesStore:
     @classmethod
-    async def add_response(cls, map_id: str, point_id: str, question_id: str, question: str, answer: str) -> None:
+    async def add_response(cls, map_id: str, point_id: str, question_id: str, question: str, answer: str,
+                          answered_at: datetime | None = None, option_number: int | None = None,
+                          options: list[str] | None = None) -> None:
+        entry: dict = {"question": question, "answer": answer}
+
+        # When the mapper answered, as their phone says. The bot has no such time, so it is optional
+        if answered_at is not None:
+            entry["answered_at"] = answered_at.astimezone(timezone.utc).isoformat()
+
+        # The place of the chosen option in the list the mapper saw, as the bot numbers it. Only the app sends it
+        if option_number is not None:
+            entry["option_number"] = option_number
+
+        # The options of a single choice question as the mapper saw them, kept like the text of the question:
+        # the owner may edit or delete the question afterwards
+        if options:
+            entry["options"] = options
+
         with session_scope() as db:
             try:
                 query = insert(SurveyResponse).values(
                     map_id=map_id,
                     point_id=point_id,
-                    answers={question_id: {"question": question, "answer": answer}},
+                    answers={question_id: entry},
                 )
                 # `||` merges the two JSONB objects; the incoming question_id wins.
                 query = query.on_conflict_do_update(
@@ -54,7 +84,8 @@ class SurveyResponsesStore:
                 raise StoreUnavailable
 
     @classmethod
-    async def responses_for_points(cls, map_id: str, point_ids: list[str]) -> dict[str, list[dict]]:
+    async def responses_for_points(cls, map_id: str, point_ids: list[str],
+                                   include_details: bool = False) -> dict[str, list[dict]]:
         if not point_ids:
             return {}
 
@@ -66,10 +97,7 @@ class SurveyResponsesStore:
                 )
                 rows = db.execute(query).all()
                 return {
-                    point_id: [
-                        {"question": entry["question"], "answer": entry["answer"]}
-                        for entry in (answers or {}).values()
-                    ]
+                    point_id: [_answer(entry, include_details) for entry in (answers or {}).values()]
                     for point_id, answers in rows
                 }
             except SQLAlchemyError as error:
