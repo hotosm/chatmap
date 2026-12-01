@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 from enum import Enum
 
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import Column, Enum as SqlEnum, ForeignKey, String
 
 from bot.configured_messages import BotStep
@@ -23,8 +24,9 @@ class BotChannel(Base):
     )
 
 
-@dataclass(frozen=True)
-class SetupMessage:
+class SetupMessage(BaseModel):
+    model_config = ConfigDict(frozen=True, from_attributes=True)
+
     id: str | None
     bot_step: BotStep
     position: int | None
@@ -62,8 +64,9 @@ class Template:
     name: str | None
 
 
-@dataclass(frozen=True)
-class SurveyQuestion:
+class SurveyQuestion(BaseModel):
+    model_config = ConfigDict(frozen=True, from_attributes=True)
+
     id: str
     kind: BotStep
     prompt: str

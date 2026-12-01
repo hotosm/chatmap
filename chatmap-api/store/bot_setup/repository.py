@@ -56,7 +56,13 @@ def channels_of_maps(db, map_ids: list[str]):
 def app_survey_questions(db, map_ids: list[str]):
     """The survey questions of the maps whose bot is on and works on the app, in the order they are asked."""
     query = (
-        select(BotMessage.map_id, BotMessage.id, BotMessage.bot_step, BotMessage.content, BotMessage.options)
+        select(
+            BotMessage.map_id,
+            BotMessage.id,
+            BotMessage.bot_step.label("kind"),
+            BotMessage.content.label("prompt"),
+            BotMessage.options,
+        )
         .join(Map, Map.id == BotMessage.map_id)
         .join(BotChannel, (BotChannel.map_id == BotMessage.map_id) & (BotChannel.channel == Channel.APP))
         .where(BotMessage.map_id.in_(map_ids), Map.bot_active, BotMessage.bot_step.in_(SURVEY_STEPS))

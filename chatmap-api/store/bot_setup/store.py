@@ -17,24 +17,13 @@ from store.bot_setup.rules import effective_channels, setup_problem, stays_on_af
 logger = logging.getLogger(__name__)
 
 
-def _message(row: BotMessage) -> SetupMessage:
-    return SetupMessage(
-        id=row.id,
-        bot_step=row.bot_step,
-        position=row.position,
-        prompt=row.content,
-        error_message=row.error_message,
-        options=list(row.options or []),
-    )
-
-
 def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> Setup:
     attempts = next((row for row in rows if row.bot_step == BotStep.MAX_ATTEMPTS), None)
 
     return Setup(
         bot_active=bot_active,
         channels=frozenset(channels),
-        messages=[_message(row) for row in rows if row.bot_step != BotStep.MAX_ATTEMPTS],
+        messages=[SetupMessage.model_validate(row) for row in rows if row.bot_step != BotStep.MAX_ATTEMPTS],
         max_attempts_messages=MaxAttempts(
             id=attempts.id,
             max_attempts_quantity=attempts.max_attempts_quantity,
@@ -49,17 +38,8 @@ def _stored_messages(setup: Setup) -> list[dict]:
     # The max attempts message is stored as one more row, as the v1 route does
     attempts = setup.max_attempts_messages
 
-    return [
-        {
-            "id": message.id,
-            "bot_step": message.bot_step,
-            "position": message.position,
-            "prompt": message.prompt,
-            "error_message": message.error_message,
-            "options": message.options,
-        }
-        for message in setup.messages
-    ] + [{
+    messages = [message.model_dump() for message in setup.messages]
+    max_attempts_row = {
         "id": attempts.id,
         "bot_step": BotStep.MAX_ATTEMPTS,
         "position": None,
@@ -69,7 +49,9 @@ def _stored_messages(setup: Setup) -> list[dict]:
         "max_attempts_quantity": attempts.max_attempts_quantity,
         "to_restart": attempts.to_restart,
         "to_cancel": attempts.to_cancel,
-    }]
+    }
+
+    return messages + [max_attempts_row]
 
 
 def _owned_state(db, map_id: str, user_id: str):
@@ -181,8 +163,6 @@ class BotSetupStore:
 
         surveys = defaultdict(list)
         for row in rows:
-            surveys[row.map_id].append(
-                SurveyQuestion(id=row.id, kind=row.bot_step, prompt=row.content, options=list(row.options or []))
-            )
+            surveys[row.map_id].append(SurveyQuestion.model_validate(row))
 
         return dict(surveys)

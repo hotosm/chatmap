@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from db import session_scope, Base, Map
 from results.error import StoreUnavailable
 from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import synonym
 from bot.configured_messages import (
     BotStep, BotConfiguredMessages, BotMaxAttemptsMessages,
     BotMessage as DomainBotMessage,
@@ -31,6 +32,8 @@ class BotMessage(Base):
     # Ordering among SINGLE_CHOICE questions; null for every other kind
     position = Column(Integer, nullable=True)
     content = Column(String, nullable=False, default="")
+    # The name the bot setup and the survey read the content by
+    prompt = synonym("content")
     error_message = Column(String, nullable=True)
     options = Column(JSONB, nullable=False, default=list)
     # The three below are only set on the MAX_ATTEMPTS row; null for every other kind

@@ -7,6 +7,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from bot.configured_messages import BotStep
 from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnavailable
+from store.bot_configured_messages_store import BotMessage
 from store.bot_setup.model import Channel, MaxAttempts, Setup, SetupMessage, SurveyQuestion, Template
 from store.bot_setup.repository import app_survey_questions, works_on_whatsapp
 from store.bot_setup.store import BotSetupStore, bot_active_after_unlinking
@@ -20,11 +21,16 @@ def _state(owner_id="user-1", is_live=True, bot_active=False):
 
 def _row(bot_step, item_id="item-1", map_id="map-1", position=None, prompt="a message", error_message=None,
          options=None, max_attempts_quantity=None, to_restart=None, to_cancel=None):
-    return SimpleNamespace(
+    return BotMessage(
         id=item_id, map_id=map_id, bot_step=bot_step, position=position, content=prompt,
         error_message=error_message, options=options or [], max_attempts_quantity=max_attempts_quantity,
         to_restart=to_restart, to_cancel=to_cancel,
     )
+
+
+def _survey_row(kind, item_id, map_id, prompt, options=()):
+    """A row as the app survey query returns it."""
+    return SimpleNamespace(id=item_id, map_id=map_id, kind=kind, prompt=prompt, options=list(options))
 
 
 def _whatsapp_rows(map_id="map-1"):
@@ -243,9 +249,9 @@ async def test_app_surveys_without_maps_does_not_touch_the_database():
 
 async def test_app_surveys_groups_the_questions_by_map_in_order():
     rows = [
-        _row(BotStep.SINGLE_CHOICE, "q-1", "map-1", prompt="Condition?", options=["Good", "Bad"]),
-        _row(BotStep.FREE_TEXT, "q-2", "map-1", prompt="Any comment?", options=None),
-        _row(BotStep.FREE_TEXT, "q-3", "map-2", prompt="Who lives there?"),
+        _survey_row(BotStep.SINGLE_CHOICE, "q-1", "map-1", prompt="Condition?", options=["Good", "Bad"]),
+        _survey_row(BotStep.FREE_TEXT, "q-2", "map-1", prompt="Any comment?"),
+        _survey_row(BotStep.FREE_TEXT, "q-3", "map-2", prompt="Who lives there?"),
     ]
 
     with _patch_scope(), _patch("app_survey_questions", return_value=rows):

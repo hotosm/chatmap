@@ -37,7 +37,7 @@ class BotSetupRequest(BaseModel):
     max_attempts_messages: MaxAttemptsItem = MaxAttemptsItem()
 
     def to_setup(self) -> Setup:
-        messages = [SetupMessage(**message.model_dump()) for message in self.messages]
+        messages = [SetupMessage.model_validate(message) for message in self.messages]
         max_attempts_messages = MaxAttempts(**self.max_attempts_messages.model_dump())
 
         return Setup(
