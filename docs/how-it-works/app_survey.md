@@ -271,9 +271,12 @@ stateDiagram-v2
 
 | What the user sees | Meaning |
 |---|---|
-| **Pending** (⏳) | The answer is only on the phone, or it was sent and there was no response |
-| **Uploaded** (✓) | The server has it |
-| **Rejected** (✗) | The server won't store it, with its reason. An ignored answer shows as rejected with the reason *The survey for this map was turned off.* |
+| **Pending** (clock icon) | The answer is only on the phone, or it was sent and there was no response |
+| **Uploaded** (check icon) | The server has it |
+| **Rejected** (red exclamation icon) | The server won't store it, with its reason. An ignored answer shows as rejected with the reason *The survey for this map was turned off.* |
+
+The marks are Bootstrap Icons in the quiet gray of the time, as in a chat; only
+the rejection is red. The same three icons mark the location and the media.
 
 A queue item leaves the queue when the Point is created, its media is uploaded
 or it has none, its survey is done, every answer is uploaded, rejected or
