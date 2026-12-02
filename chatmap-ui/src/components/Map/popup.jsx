@@ -114,7 +114,7 @@ export default function Popup({
                 <div dir={dirOf(lang)} className={`activePopupFeatureContent ${pointTags ? "activePopupFeatureContent--tags" : ""}`}>
                     {pointTags && !feature.properties.removed &&
                         <PlaceTitle
-                            key={feature.properties.id}
+                            key={`title-${feature.properties.id}`}
                             properties={feature.properties}
                             features={features}
                             canEdit={can(OWN)}
@@ -133,7 +133,7 @@ export default function Popup({
                     {/* When the map has keys, their values and the free tags go in one row */}
                     {pointTags && !feature.properties.removed &&
                         <PointTags
-                            key={feature.properties.id}
+                            key={`tags-${feature.properties.id}`}
                             {...pointTags}
                             properties={feature.properties}
                             allTags={allTags}
