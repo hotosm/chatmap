@@ -123,7 +123,7 @@ export default function RuleCard({ rule, nameOf, busy, onToggle, onEdit, onCopy,
         case SUGGEST_STATUS:
             return <ValueChip value={nameOf.value(item.key_id, item.value_id)} />;
         case HIDE:
-            return <span className="pill pill--outline"><SlIcon name="eye-slash" /><FormattedMessage id="app.rules.hides" defaultMessage="hide it" /></span>;
+            return <span className="pill pill--outline"><SlIcon name="eye-slash" /><FormattedMessage id="app.rules.hides" defaultMessage="hide" /></span>;
         default:
             return null;
         }
@@ -177,16 +177,16 @@ export default function RuleCard({ rule, nameOf, busy, onToggle, onEdit, onCopy,
                     { broad === "group" ?
                         <FormattedMessage
                             id="app.rules.broadGroup"
-                            defaultMessage="With “any”, every message of the group meets it, whatever it says. To ask for both, choose “all”."
+                            defaultMessage="With “any”, every message from that group matches, whatever it says. To require both, choose “all”."
                         /> :
                     broad === "time" ?
                         <FormattedMessage
                             id="app.rules.broadTime"
-                            defaultMessage="With “any”, every message sent then meets it, whatever it says. To ask for both, choose “all”."
+                            defaultMessage="With “any”, every message sent at that time matches, whatever it says. To require both, choose “all”."
                         /> :
                         <FormattedMessage
                             id="app.rules.broadNegation"
-                            defaultMessage="With “any”, almost every message meets it: most do not say what it leaves out. Choose “all”."
+                            defaultMessage="With “any”, almost every message matches, since most don't contain the excluded words. Choose “all”."
                         />
                     }
                 </p>
@@ -195,7 +195,7 @@ export default function RuleCard({ rule, nameOf, busy, onToggle, onEdit, onCopy,
             { removing &&
                 <div className="groupsPicker__stop">
                     <p>
-                        <FormattedMessage id="app.rules.removeHelp" defaultMessage="The messages it already saw keep what it did to them." />
+                        <FormattedMessage id="app.rules.removeHelp" defaultMessage="Deleting this rule won't change messages it already handled." />
                     </p>
                     <div className="groupsPicker__stopActions">
                         <button type="button" className="pill pill--outline pill--danger" disabled={busy} onClick={onRemove}>

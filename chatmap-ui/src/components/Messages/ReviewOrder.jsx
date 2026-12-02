@@ -8,7 +8,7 @@ export function BeforeReviewed() {
     return (
         <h3 className="reviewOrder__separator">
             <span>
-                <FormattedMessage id="app.messages.beforeReviewed" defaultMessage="Older than the last reviewed of its group" />
+                <FormattedMessage id="app.messages.beforeReviewed" defaultMessage="Older than the last reviewed message in this group" />
             </span>
         </h3>
     );
@@ -18,6 +18,6 @@ export function BeforeReviewed() {
 export function MarkedFirst({ message }) {
     const intl = useIntl();
     if (message.rank !== MARKED) return null;
-    const label = intl.formatMessage({ id: "app.messages.markedFirst", defaultMessage: "It suggests something: shown first" });
+    const label = intl.formatMessage({ id: "app.messages.markedFirst", defaultMessage: "Has suggestions, shown first" });
     return <span className="reviewOrder__marked" role="img" aria-label={label} title={label}>★</span>;
 }

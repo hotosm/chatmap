@@ -82,9 +82,9 @@ export default function RulesPanel({ mapData, groups, onBack }) {
         hideGreetings: text("app.rules.exampleHideGreetings", "Hide greetings"),
     }), [intl]);
     const EXAMPLE_HELP = {
-        closed: text("app.rules.exampleClosedHelp", "It names the place and says it is closed, and not that it opened again."),
-        group: text("app.rules.exampleFromGroupHelp", "Everything a group says about one place, when it says closed."),
-        greetings: text("app.rules.exampleGreetingsHelp", "Greetings and thanks go to Dismissed, so the rest stands out."),
+        closed: text("app.rules.exampleClosedHelp", "Suggests the place when it's mentioned, and “closed” when the message says so, but not when it says it reopened."),
+        group: text("app.rules.exampleFromGroupHelp", "Assigns every message from a group to one place, and suggests “closed” when it says so."),
+        greetings: text("app.rules.exampleGreetingsHelp", "Moves greetings and thanks to Dismissed, so the rest stands out."),
     };
 
     const start = (rule) => {
@@ -115,7 +115,7 @@ export default function RulesPanel({ mapData, groups, onBack }) {
                     <p className="rulesPanel__help">
                         <FormattedMessage
                             id="app.rules.help"
-                            defaultMessage="For what the words of each status and the names of each place do not cover. Every rule a message meets applies, in no order, and the messages nobody answered are read again when you save. They only suggest: a person confirms."
+                            defaultMessage="Use rules for what status words and place names don't cover. Every matching rule applies, in no particular order, and unanswered messages are checked again when you save. Rules only suggest: a person confirms."
                         />
                     </p>
                 </header>
@@ -135,7 +135,7 @@ export default function RulesPanel({ mapData, groups, onBack }) {
                             <FormattedMessage id="app.rules.none" defaultMessage="This map has no rules yet." />
                         </p>
                         <p className="rulesPanel__help">
-                            <FormattedMessage id="app.rules.startFrom" defaultMessage="Start from one of these and adjust it to your places:" />
+                            <FormattedMessage id="app.rules.startFrom" defaultMessage="Start from a template and adapt it to your places:" />
                         </p>
                         <ul className="rulesPanel__examples">
                             { examples.map((example) =>
@@ -166,7 +166,7 @@ export default function RulesPanel({ mapData, groups, onBack }) {
 
                 { notSaved &&
                     <p className="messagesInbox__error" role="alert">
-                        <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                        <FormattedMessage id="app.messages.notSaved" defaultMessage="Couldn't save. Try again." />
                     </p>
                 }
             </section>

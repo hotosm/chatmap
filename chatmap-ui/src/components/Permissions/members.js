@@ -14,15 +14,15 @@ export const DEFAULT_ROLE = "viewer";
 export const ROLE_HELP = {
     admin: {
         id: "app.permissions.help.admin",
-        defaultMessage: "Everything but the phone, the groups and deleting the map. Adds people, admins too.",
+        defaultMessage: "Can do everything except manage the phone and groups, or delete the map. Can add people, including admins.",
     },
     validator: {
         id: "app.permissions.help.validator",
-        defaultMessage: "Reads the messages, confirms what they change, creates places.",
+        defaultMessage: "Can read messages, confirm changes and create places.",
     },
     viewer: {
         id: "app.permissions.help.viewer",
-        defaultMessage: "Sees the map, its statuses and their history. Not the messages.",
+        defaultMessage: "Can view the map, statuses and history, but not messages.",
     },
 };
 

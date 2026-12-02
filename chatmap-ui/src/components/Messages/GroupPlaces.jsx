@@ -28,7 +28,7 @@ export default function GroupPlaces({ group, places, busy, onSave }) {
     if (!open && chosen.length === 0) {
         return (
             <button type="button" className="groupsPicker__cancel groupPlaces__ask" onClick={() => setOpen(true)}>
-                <FormattedMessage id="app.messages.groupPlacesAsk" defaultMessage="This group always speaks of…" />
+                <FormattedMessage id="app.messages.groupPlacesAsk" defaultMessage="This group is always about…" />
             </button>
         );
     }
@@ -38,14 +38,14 @@ export default function GroupPlaces({ group, places, busy, onSave }) {
             <p className="groupPlaces__help">
                 <FormattedMessage
                     id="app.messages.groupPlacesHelp"
-                    defaultMessage="Only if you are sure: its messages come with this place chosen, and you can change it."
+                    defaultMessage="Only if you're sure: its messages will come with this place already chosen, and you can still change it."
                 />
             </p>
             { chosen.length > 0 &&
                 <ul className="groupPlaces__chosen">
                     { chosen.map((place) =>
                         <li key={place.id} className="pill pill--outline groupPlaces__place">
-                            <span>{place.name || <FormattedMessage id="app.messages.placeWithoutName" defaultMessage="Place without name" />}</span>
+                            <span>{place.name || <FormattedMessage id="app.messages.placeWithoutName" defaultMessage="Unnamed place" />}</span>
                             <button
                                 type="button"
                                 className="groupPlaces__remove"
@@ -79,12 +79,12 @@ export default function GroupPlaces({ group, places, busy, onSave }) {
                                     disabled={busy}
                                     onClick={() => save([...chosen.map((item) => item.id), place.id])}
                                 >
-                                    {place.name || <FormattedMessage id="app.messages.placeWithoutName" defaultMessage="Place without name" />}
+                                    {place.name || <FormattedMessage id="app.messages.placeWithoutName" defaultMessage="Unnamed place" />}
                                 </button>
                             )}
                             { found.length === 0 &&
                                 <p className="groupPlaces__help">
-                                    <FormattedMessage id="app.messages.noPlaces" defaultMessage="No place of the map has that name." />
+                                    <FormattedMessage id="app.messages.noPlaces" defaultMessage="No place on this map has that name." />
                                 </p>
                             }
                         </div>
@@ -93,7 +93,7 @@ export default function GroupPlaces({ group, places, busy, onSave }) {
                 <p className="groupPlaces__help">
                     <FormattedMessage
                         id="app.messages.groupPlacesFull"
-                        defaultMessage="{max, plural, one {A group speaks of # place at most.} other {A group speaks of # places at most.}}"
+                        defaultMessage="{max, plural, one {A group can be about # place at most.} other {A group can be about up to # places.}}"
                         values={{ max: MAX_GROUP_PLACES }}
                     />
                 </p>

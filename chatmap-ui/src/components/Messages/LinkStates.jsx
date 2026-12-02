@@ -24,17 +24,17 @@ function NotTaken({ status, place }) {
     if (status === 404) {
         return <FormattedMessage
             id="app.messages.linkGone"
-            defaultMessage="It could not be linked: {place} was deleted, or this message is no longer kept."
+            defaultMessage="Couldn't link it: {place} was deleted, or this message no longer exists."
             values={{ place: <strong>{place}</strong> }}
         />;
     }
     if (status === 409) {
         return <FormattedMessage
             id="app.messages.linkConflict"
-            defaultMessage="It could not be linked: it is already linked that way, or the message was dismissed."
+            defaultMessage="Couldn't link it: it's already linked this way, or the message was dismissed."
         />;
     }
-    return <FormattedMessage id="app.messages.notLinked" defaultMessage="It could not be linked. Try again." />;
+    return <FormattedMessage id="app.messages.notLinked" defaultMessage="Couldn't link it. Try again." />;
 }
 
 // What a link did, in words with its place, its values and their times
@@ -45,18 +45,18 @@ function OutcomeText({ outcome, place }) {
         return outcome.shown ?
             <FormattedMessage
                 id="app.messages.linkedOlder"
-                defaultMessage="Saved in the history of {place}. It has a newer report ({value}, {ago}), so the map keeps showing {value}."
+                defaultMessage="Added to the history of {place}. There's a newer report ({value}, {ago}), so the map still shows {value}."
                 values={{ place: name, value: <strong>{outcome.shown.value}</strong>, ago: <TimeAgo datetime={outcome.shownAt} /> }}
             /> :
             <FormattedMessage
                 id="app.messages.linkedOlderUnknown"
-                defaultMessage="Saved in the history of {place}: it has a newer report, which the map keeps showing."
+                defaultMessage="Added to the history of {place}. There's a newer report, so the map still shows that one."
                 values={{ place: <bdi>{name}</bdi> }}
             />;
     case EXPIRED:
         return <FormattedMessage
             id="app.messages.linkedExpired"
-            defaultMessage="{value} lasts {lasts} and this message is {age} old: {place} shows as unknown on the map."
+            defaultMessage="{value} lasts {lasts} and this message is {age} old, so {place} shows as unknown on the map."
             values={{
                 value: <strong>{outcome.value.value}</strong>,
                 lasts: <Duration {...outcome.lasts} />,
@@ -67,7 +67,7 @@ function OutcomeText({ outcome, place }) {
     case TWICE:
         return <FormattedMessage
             id="app.messages.linkedTwice"
-            defaultMessage="This message already gives {value} to {place}. Nothing changed."
+            defaultMessage="This message already sets {place} to {value}. Nothing changed."
             values={{ value: <strong>{outcome.value}</strong>, place: name }}
         />;
     default:
@@ -108,7 +108,7 @@ export function LinkOutcome({ outcome, place, onUndo, onReload }) {
                 <OutcomeText outcome={outcome} place={place} />
                 { notUndone &&
                     <span className="linkOutcome__error">
-                        {" "}<FormattedMessage id="app.messages.notUndone" defaultMessage="It could not be undone. Try again." />
+                        {" "}<FormattedMessage id="app.messages.notUndone" defaultMessage="Couldn't undo. Try again." />
                     </span>
                 }
             </p>
@@ -166,12 +166,12 @@ export function KeptNote({ days, oneGroup }) {
             { oneGroup ?
                 <FormattedMessage
                     id="app.messages.keptInGroup"
-                    defaultMessage="Kept for {days, plural, one {# day} other {# days}} in this group: older ones were removed."
+                    defaultMessage="Messages in this group are kept for {days, plural, one {# day} other {# days}}; older ones were deleted."
                     values={{ days }}
                 /> :
                 <FormattedMessage
                     id="app.messages.keptInGroups"
-                    defaultMessage="Kept for {days, plural, one {# day} other {# days}} in these groups: older ones were removed."
+                    defaultMessage="Messages in these groups are kept for {days, plural, one {# day} other {# days}}; older ones were deleted."
                     values={{ days }}
                 />
             }

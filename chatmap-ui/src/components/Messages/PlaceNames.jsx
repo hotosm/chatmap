@@ -58,14 +58,14 @@ export default function PlaceNames({ pointId }) {
             <p className="placeNames__help">
                 <FormattedMessage
                     id="app.placeNames.help"
-                    defaultMessage="What else the chats call it, in any language. They help recognise the place in the messages."
+                    defaultMessage="Other names people use for it in chats, in any language. They help recognise this place in messages."
                 />
             </p>
             { failed &&
                 <p className="messageLinker__notice messageLinker__notice--error" role="alert">
                     { failed === "read" ?
-                        <FormattedMessage id="app.placeNames.notRead" defaultMessage="The other names could not be read. Try again later." /> :
-                        <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                        <FormattedMessage id="app.placeNames.notRead" defaultMessage="Couldn't load other names. Try again later." /> :
+                        <FormattedMessage id="app.messages.notSaved" defaultMessage="Couldn't save. Try again." />
                     }
                 </p>
             }

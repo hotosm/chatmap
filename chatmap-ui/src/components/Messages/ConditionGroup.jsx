@@ -14,8 +14,8 @@ const KIND_NAMES = {
     "content:not_contains": ["app.rules.notContains", "The text contains none of"],
     "group:is": ["app.rules.groupIs", "The group is one of"],
     "group:is_not": ["app.rules.groupIsNot", "The group is none of"],
-    "time:between": ["app.rules.timeBetween", "It was sent between"],
-    "weekday:is": ["app.rules.weekdayIs", "It was sent on"],
+    "time:between": ["app.rules.timeBetween", "Sent between"],
+    "weekday:is": ["app.rules.weekdayIs", "Sent on"],
 };
 
 // "Buenos Aires" of "America/Argentina/Buenos_Aires"
@@ -133,8 +133,8 @@ export function Values({
                     value={text}
                     maxLength={maxLength}
                     placeholder={condition.values.length ?
-                        intl.formatMessage({ id: "app.rules.addValue", defaultMessage: "Another one…" }) :
-                        placeholder || intl.formatMessage({ id: "app.rules.writeValue", defaultMessage: "Write and press Enter" })
+                        intl.formatMessage({ id: "app.rules.addValue", defaultMessage: "Add another…" }) :
+                        placeholder || intl.formatMessage({ id: "app.rules.writeValue", defaultMessage: "e.g. closed, then press Enter" })
                     }
                     onChange={(event) => setText(event.target.value)}
                     onKeyDown={handleKeyDown}
@@ -180,16 +180,16 @@ export default function ConditionGroup({ group, groups, top, onChange, onRemove 
             { group.items.length > 0 &&
                 <p className="ruleForm__line">
                     { top ?
-                        <FormattedMessage id="app.rules.if" defaultMessage="If the message meets" /> :
-                        <FormattedMessage id="app.rules.groupOf" defaultMessage="Group: it meets" />
+                        <FormattedMessage id="app.rules.if" defaultMessage="If the message matches" /> :
+                        <FormattedMessage id="app.rules.groupOf" defaultMessage="Group: matches" />
                     }
-                    <PillSelect value={group.match} label={text("app.rules.match", "How many conditions")} onChange={(match) => onChange({ ...group, match })}>
+                    <PillSelect value={group.match} label={text("app.rules.match", "Match")} onChange={(match) => onChange({ ...group, match })}>
                         <option value="all">{text("app.rules.all", "all")}</option>
                         <option value="any">{text("app.rules.any", "any")}</option>
                     </PillSelect>
                     <FormattedMessage id="app.rules.ofThese" defaultMessage="of these conditions:" />
                     { onRemove &&
-                        <SlIconButton className="conditionGroup__remove" name="x-lg" label={text("app.rules.removeGroup", "Take out this group")} onClick={onRemove} />
+                        <SlIconButton className="conditionGroup__remove" name="x-lg" label={text("app.rules.removeGroup", "Remove this group")} onClick={onRemove} />
                     }
                 </p>
             }
@@ -198,7 +198,7 @@ export default function ConditionGroup({ group, groups, top, onChange, onRemove 
                 <p className="messageLinker__notice">
                     <FormattedMessage
                         id="app.rules.noConditions"
-                        defaultMessage="No conditions for the whole rule: each suggestion is made when the message says what it looks for."
+                        defaultMessage="No conditions for the whole rule: each suggestion applies when the message contains its words."
                     />
                 </p>
             }
@@ -215,7 +215,7 @@ export default function ConditionGroup({ group, groups, top, onChange, onRemove 
                             <div className="ruleForm__condition">
                                 <PillSelect
                                     value={`${item.field}:${item.operator}`}
-                                    label={text("app.rules.conditionField", "What it looks at")}
+                                    label={text("app.rules.conditionField", "Field")}
                                     onChange={(kind) => {
                                         const [field, operator] = kind.split(":");
                                         // The values of a text are not groups, nor times, nor the other way round
@@ -235,7 +235,7 @@ export default function ConditionGroup({ group, groups, top, onChange, onRemove 
                                     <Values condition={item} groups={groups} onChange={(changed) => set(index, () => changed)} />
                                 }
                                 { (top || group.items.length > 1) &&
-                                    <SlIconButton name="x-lg" label={text("app.rules.removeCondition", "Take out this condition")} onClick={() => set(index, () => null)} />
+                                    <SlIconButton name="x-lg" label={text("app.rules.removeCondition", "Remove this condition")} onClick={() => set(index, () => null)} />
                                 }
                             </div>
                         }

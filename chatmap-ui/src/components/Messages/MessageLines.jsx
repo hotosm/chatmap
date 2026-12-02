@@ -42,7 +42,7 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
     });
     const no = (item) =>
         <button type="button" className="messageLines__no" disabled={busy} onClick={() => run(() => onAnswer(message, item, true))}>
-            <FormattedMessage id="app.lines.no" defaultMessage="Not right" />
+            <FormattedMessage id="app.lines.no" defaultMessage="Wrong" />
         </button>;
     const undo = (call) =>
         <button type="button" className="messageLinks__undo" disabled={busy} onClick={() => run(call)}>
@@ -79,7 +79,7 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
         }
         if (item.state === "rejected") {
             return <>
-                <FormattedMessage id="app.lines.saidNo" defaultMessage="You said no" />
+                <FormattedMessage id="app.lines.saidNo" defaultMessage="Marked as wrong" />
                 <span aria-hidden="true">·</span>
                 {undo(() => onAnswer(message, item, false))}
             </>;
@@ -89,7 +89,7 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
                 {no(item)}
                 <button type="button" className="messageLines__confirm" disabled={busy} onClick={() => onChoose(item)}>
                     { item.point_id ?
-                        <FormattedMessage id="app.lines.chooseStatus" defaultMessage="Choose its status" /> :
+                        <FormattedMessage id="app.lines.chooseStatus" defaultMessage="Choose a status" /> :
                         <FormattedMessage id="app.lines.choosePlace" defaultMessage="Choose the place" />
                     }
                 </button>
@@ -98,7 +98,7 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
         if (item.unchanged && !item.doubt) {
             // Many go together in the bar at the bottom; one alone is renewed here
             return same.length > 1 ?
-                <FormattedMessage id="app.lines.noChange" defaultMessage="the map shows it already" /> :
+                <FormattedMessage id="app.lines.noChange" defaultMessage="already on the map" /> :
                 <>
                     {no(item)}
                     <button type="button" className="messageLines__confirm" disabled={busy} onClick={() => run(() => onRenew(message, [item]))}>
@@ -122,14 +122,14 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
             return <p className="messageLines__note messageLines__note--doubt">
                 <SlIcon name="info-circle" />
                 { item.doubt === "question" ?
-                    <FormattedMessage id="app.lines.question" defaultMessage="It asks, it does not say so: confirm only if you know it" /> :
-                    <FormattedMessage id="app.lines.twoValues" defaultMessage="It says two values: confirm the right one" />
+                    <FormattedMessage id="app.lines.question" defaultMessage="This is a question, not a report. Confirm only if you know it's true." /> :
+                    <FormattedMessage id="app.lines.twoValues" defaultMessage="It mentions two statuses. Confirm the right one." />
                 }
             </p>;
         }
         return item.line === null && item.rule ?
             <p className="messageLines__note">
-                <FormattedMessage id="app.lines.byRule" defaultMessage="As the rule «{rule}» says" values={{ rule: <bdi>{item.rule}</bdi> }} />
+                <FormattedMessage id="app.lines.byRule" defaultMessage="From the rule «{rule}»" values={{ rule: <bdi>{item.rule}</bdi> }} />
             </p> : null;
     };
 
@@ -155,7 +155,7 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
                     <span>
                         <FormattedMessage
                             id="app.lines.sameCount"
-                            defaultMessage="{count, plural, one {# line says what the map already shows} other {# lines say what the map already shows}}"
+                            defaultMessage="{count, plural, one {# line matches what the map already shows} other {# lines match what the map already shows}}"
                             values={{ count: same.length }}
                         />
                     </span>
@@ -167,7 +167,7 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
             }
             { failed &&
                 <p className="messageLinker__notice messageLinker__notice--error" role="alert">
-                    <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                    <FormattedMessage id="app.messages.notSaved" defaultMessage="Couldn't save. Try again." />
                 </p>
             }
         </section>

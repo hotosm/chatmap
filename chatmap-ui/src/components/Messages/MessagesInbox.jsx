@@ -30,11 +30,11 @@ const STATES = [
 const EMPTY = {
     suggested: <FormattedMessage
         id="app.messages.noneSuggested"
-        defaultMessage="Nothing to confirm. The rules suggest a place or a status for the messages that arrive."
+        defaultMessage="Nothing to confirm. Suggestions appear here as new messages arrive."
     />,
-    new: <FormattedMessage id="app.messages.noneNew" defaultMessage="Every message was reviewed: linked or dismissed." />,
-    linked: <FormattedMessage id="app.messages.noneLinkedTab" defaultMessage="No message was linked to a place yet." />,
-    dismissed: <FormattedMessage id="app.messages.noneDismissed" defaultMessage="No message was dismissed." />,
+    new: <FormattedMessage id="app.messages.noneNew" defaultMessage="All messages have been reviewed." />,
+    linked: <FormattedMessage id="app.messages.noneLinkedTab" defaultMessage="No messages linked to a place yet." />,
+    dismissed: <FormattedMessage id="app.messages.noneDismissed" defaultMessage="No dismissed messages." />,
 };
 
 // The day of the messages under it: "Today", "Yesterday", or its date
@@ -198,7 +198,7 @@ export default function MessagesInbox({ mapData: read }) {
                                     { enabled.length === 0 ?
                                         <FormattedMessage
                                             id="app.messages.noGroups"
-                                            defaultMessage="Choose the groups this map listens to, and their messages will show here."
+                                            defaultMessage="Choose which groups this map listens to, and their messages will appear here."
                                         /> :
                                         state ?
                                             EMPTY[state] :
@@ -208,7 +208,7 @@ export default function MessagesInbox({ mapData: read }) {
                             }
                             { error &&
                                 <p className="messagesInbox__error" role="alert">
-                                    <FormattedMessage id="app.messages.notRead" defaultMessage="The messages could not be read. Try again." />
+                                    <FormattedMessage id="app.messages.notRead" defaultMessage="Couldn't load the messages. Try again." />
                                 </p>
                             }
                             { loading && <SlSpinner className="messagesInbox__loading" /> }

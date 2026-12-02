@@ -15,15 +15,15 @@ import "./permissions.css";
 const FAILURES = {
     noAccount: {
         id: "app.permissions.noAccount",
-        defaultMessage: "No HOT account uses that email. Ask them to sign up at login.hotosm.org, then add them here.",
+        defaultMessage: "No HOT account found for that email. Ask them to sign up at login.hotosm.org, then add them here.",
     },
     loginDown: {
         id: "app.permissions.loginDown",
-        defaultMessage: "That email cannot be looked up right now. Try again in a moment.",
+        defaultMessage: "Can't look up that email right now. Try again in a moment.",
     },
-    notEmail: { id: "app.permissions.notEmail", defaultMessage: "That is not an email." },
-    notAllowed: { id: "app.permissions.notAllowed", defaultMessage: "Your role in this map does not let you do that." },
-    notSaved: { id: "app.messages.notSaved", defaultMessage: "It could not be saved. Try again." },
+    notEmail: { id: "app.permissions.notEmail", defaultMessage: "Enter a valid email address." },
+    notAllowed: { id: "app.permissions.notAllowed", defaultMessage: "Your role on this map doesn't allow that." },
+    notSaved: { id: "app.messages.notSaved", defaultMessage: "Couldn't save. Try again." },
 };
 
 const roleName = (intl, role) => intl.formatMessage({ id: `app.roles.${role}`, defaultMessage: role });
@@ -180,14 +180,14 @@ export default function ShareDialog({ open, setOpen, mapData, sharing, onSharing
                             type="email"
                             value={email}
                             disabled={busy}
-                            aria-label={intl.formatMessage({ id: "app.permissions.email", defaultMessage: "Email of their HOT account" })}
+                            aria-label={intl.formatMessage({ id: "app.permissions.email", defaultMessage: "Their HOT account email" })}
                             placeholder={intl.formatMessage({ id: "app.permissions.addByEmail", defaultMessage: "Add people by email" })}
                             onSlInput={(event) => { setEmail(event.target.value); setFailure(null); }}
                         />
                         <RoleSelect
                             value={role}
                             onChange={setNewRole}
-                            label={intl.formatMessage({ id: "app.permissions.roleOfNew", defaultMessage: "Their role" })}
+                            label={intl.formatMessage({ id: "app.permissions.roleOfNew", defaultMessage: "Role" })}
                         />
                         <button type="submit" className="pill pill--on" disabled={busy || !email.trim()}>
                             <FormattedMessage id="app.permissions.add" defaultMessage="Add" />
@@ -217,7 +217,7 @@ export default function ShareDialog({ open, setOpen, mapData, sharing, onSharing
                             <span className="shareDialog__who">
                                 <span>
                                     { people.you === people.owner_id && user?.email ? user.email :
-                                        <FormattedMessage id="app.permissions.whoMadeIt" defaultMessage="Who made the map" />
+                                        <FormattedMessage id="app.permissions.whoMadeIt" defaultMessage="Map owner" />
                                     }
                                     { people.you === people.owner_id && <> <span className="shareDialog__muted">{you}</span></> }
                                 </span>
@@ -257,7 +257,7 @@ export default function ShareDialog({ open, setOpen, mapData, sharing, onSharing
                                             type="button"
                                             className="shareDialog__remove"
                                             disabled={busy}
-                                            title={intl.formatMessage({ id: "app.permissions.remove", defaultMessage: "Remove from the map" })}
+                                            title={intl.formatMessage({ id: "app.permissions.remove", defaultMessage: "Remove from map" })}
                                             aria-label={intl.formatMessage(
                                                 { id: "app.permissions.removeWho", defaultMessage: "Remove {who} from the map" }, { who: member.label },
                                             )}
@@ -308,10 +308,10 @@ export default function ShareDialog({ open, setOpen, mapData, sharing, onSharing
                         }
                         <span className="shareDialog__muted shareDialog__explain">
                             { isPublic ?
-                                <FormattedMessage id="app.permissions.publicHelp" defaultMessage="Can see the map, its places and their statuses. Not the messages." /> :
-                                <FormattedMessage id="app.permissions.privateHelp" defaultMessage="Nobody else finds the map." />
+                                <FormattedMessage id="app.permissions.publicHelp" defaultMessage="Can view the map, places and statuses, but not messages." /> :
+                                <FormattedMessage id="app.permissions.privateHelp" defaultMessage="Only the people above can open it." />
                             }
-                            { !owns && <> <FormattedMessage id="app.permissions.onlyOwner" defaultMessage="Only who made the map changes this." /></> }
+                            { !owns && <> <FormattedMessage id="app.permissions.onlyOwner" defaultMessage="Only the map owner can change this." /></> }
                         </span>
                     </span>
                     { isPublic && <span className="shareDialog__muted">{roleName(intl, "viewer")}</span> }
