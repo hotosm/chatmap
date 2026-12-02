@@ -1,4 +1,5 @@
 import { lazy, useState, useEffect } from 'react';
+import { can } from '../../permissions.js';
 import { FormattedMessage, useIntl } from 'react-intl';
 import { useNavigate } from "react-router";
 
@@ -110,7 +111,7 @@ function App() {
           { dataAvailable && <>
             <ShareButton
               sharing={data.sharing}
-              id={mapData.id}
+              mapData={mapData}
             />
           </>}
 
@@ -192,7 +193,7 @@ function App() {
               className="mapFull"
               center={[1,1]}
               zoom={1}
-              showMessageOptions={mapData.owner}
+              can={(action) => can(mapData, action)}
             />
           </div>
 

@@ -14,7 +14,8 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from db import ChatGroup, GroupMessage, Map, MapKey, MessageSuggestion, Point, PointTagChange, session_scope
 from results.error import MessageDismissed, StoreUnavailable, UnknownMessage, UnknownSuggestion
-from store.group_messages_store import _live_links, _owned_message
+from store.group_messages_store import _live_links, _message_for
+from store.permissions import READ_MESSAGES, REVIEW, actions_of, role_of
 from store.point_tags_store import MESSAGE, RULE, SET, give_tag
 from store.suggestions import ACCEPTED, PENDING, REJECTED, ROW_DEFAULTS, suggest, values_now
 
@@ -32,18 +33,23 @@ class MessageSuggestionsStore:
     ) -> dict[str, list[tuple[MessageSuggestion, bool]]]:
         """
         What messages suggest, by message, the whole message first and then in
-        the order of its lines, for the messages of maps the user owns; with
-        each one, whether its place has that value now (confirming it renews it).
+        the order of its lines, for the messages of maps whose messages the
+        user can read; with each one, whether its place has that value now
+        (confirming it renews it).
         """
         if not message_ids:
             return {}
         with session_scope() as db:
             try:
+                maps = db.execute(
+                    select(Map).join(GroupMessage, GroupMessage.map_id == Map.id)
+                    .where(GroupMessage.id.in_(message_ids)).distinct()
+                ).scalars().all()
+                readable = [map_obj.id for map_obj in maps if READ_MESSAGES in actions_of(role_of(db, map_obj, user_id))]
                 rows = db.execute(
                     select(MessageSuggestion)
                     .join(GroupMessage, GroupMessage.id == MessageSuggestion.message_id)
-                    .join(Map, Map.id == GroupMessage.map_id)
-                    .where(MessageSuggestion.message_id.in_(message_ids), Map.owner_id == user_id)
+                    .where(MessageSuggestion.message_id.in_(message_ids), GroupMessage.map_id.in_(readable))
                     .order_by(MessageSuggestion.message_id, MessageSuggestion.line.nulls_first(), MessageSuggestion.id)
                 ).scalars().all()
                 now = values_now(db, {(row.point_id, row.key_id) for row in rows if row.point_id and row.value_id})
@@ -69,7 +75,7 @@ class MessageSuggestionsStore:
                 if suggestion is None:
                     raise UnknownSuggestion(suggestion_id)
                 # Locks the message, and tells it apart from the ones of maps of others
-                _owned_message(db, suggestion.message_id, user_id)
+                _message_for(db, suggestion.message_id, user_id, REVIEW)
                 if suggestion.state != ACCEPTED:
                     suggestion.state = REJECTED if rejected else PENDING
                     suggestion.answered_at = func.now() if rejected else None
@@ -94,7 +100,7 @@ class MessageSuggestionsStore:
         """
         with session_scope() as db:
             try:
-                message = _owned_message(db, message_id, user_id)
+                message = _message_for(db, message_id, user_id, REVIEW)
                 if message.dismissed_at is not None:
                     raise MessageDismissed(message_id)
                 chosen = db.execute(

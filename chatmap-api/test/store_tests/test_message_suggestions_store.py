@@ -4,13 +4,16 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from db import GroupMessage, MapKey, MessageSuggestion, PointTag, PointTagChange
+from db import GroupMessage, Map, MapKey, MessageSuggestion, PointTag, PointTagChange
 from results.error import MessageDismissed, UnknownMessage, UnknownSuggestion
 from store.message_suggestions_store import MessageSuggestionsStore
 
 SENT_AT = datetime(2026, 10, 22, 12, tzinfo=UTC)
 STATUS = MapKey(id="k-1", map_id="map-1", key="Status", single=True, closed=True)
 STORE = "store.message_suggestions_store"
+
+
+pytestmark = pytest.mark.usefixtures("owners_only")
 
 
 def _patch_scope(db):
@@ -47,6 +50,7 @@ def _message(dismissed_at=None):
 async def test_the_suggestions_of_messages_say_whether_their_places_have_that_value_now():
     db = MagicMock()
     db.execute.side_effect = [
+        _scalars(Map(id="map-1", owner_id="user-1"), Map(id="map-2", owner_id="user-2")),
         _scalars(_suggestion(), _suggestion("s-2", "v-2", point_id="p-2")),
         _rows(("p-1", "k-1", "v-1"), ("p-2", "k-1", "v-1")),
     ]
@@ -55,8 +59,8 @@ async def test_the_suggestions_of_messages_say_whether_their_places_have_that_va
         found = await MessageSuggestionsStore.suggestions("user-1", ["m-1"])
 
     assert [(row.id, unchanged) for row, unchanged in found["m-1"]] == [("s-1", True), ("s-2", False)]
-    # Only the ones of maps the user owns
-    assert "maps.owner_id" in str(db.execute.call_args_list[0].args[0])
+    # Only the ones of maps whose messages the user can read
+    assert db.execute.call_args_list[1].args[0].compile().params["map_id_1"] == ["map-1"]
 
 
 async def test_no_to_a_suggestion_rejects_it_taking_it_back_makes_it_pending_and_a_confirmed_one_stays():
@@ -64,7 +68,7 @@ async def test_no_to_a_suggestion_rejects_it_taking_it_back_makes_it_pending_and
     db = MagicMock()
     db.get.return_value = suggestion
 
-    with _patch_scope(db), patch(f"{STORE}._owned_message"):
+    with _patch_scope(db), patch(f"{STORE}._message_for"):
         assert await MessageSuggestionsStore.set_rejected("s-1", "user-1", True) == "m-1"
         assert suggestion.state == "rejected"
         await MessageSuggestionsStore.set_rejected("s-1", "user-1", False)
@@ -79,7 +83,7 @@ async def test_a_suggestion_that_does_not_exist_or_is_of_a_map_of_another_is_not
     db = MagicMock()
     db.get.return_value = _suggestion() if not owned else None
 
-    with _patch_scope(db), patch(f"{STORE}._owned_message", side_effect=UnknownMessage("m-1")), \
+    with _patch_scope(db), patch(f"{STORE}._message_for", side_effect=UnknownMessage("m-1")), \
             pytest.raises(UnknownSuggestion):
         await MessageSuggestionsStore.set_rejected("s-1", "user-1", True)
 
@@ -100,7 +104,7 @@ async def test_renewing_confirms_at_the_time_of_the_message_only_what_places_of_
     tag = PointTag(point_id="p-1", key_id="k-1", value_id="v-1", since=SENT_AT, confirmed_at=SENT_AT)
 
     with _patch_scope(db), \
-            patch(f"{STORE}._owned_message", return_value=_message()), \
+            patch(f"{STORE}._message_for", return_value=_message()), \
             patch(f"{STORE}.give_tag", return_value=(change, [tag])) as give:
         assert [made.id for made in await MessageSuggestionsStore.renew("m-1", "user-1", ["s-1", "s-2", "s-3", "s-4"])] == [7, 7]
 
@@ -113,7 +117,7 @@ async def test_renewing_confirms_at_the_time_of_the_message_only_what_places_of_
 
 async def test_a_dismissed_message_renews_nothing():
     db = MagicMock()
-    with _patch_scope(db), patch(f"{STORE}._owned_message", return_value=_message(dismissed_at=SENT_AT)), \
+    with _patch_scope(db), patch(f"{STORE}._message_for", return_value=_message(dismissed_at=SENT_AT)), \
             pytest.raises(MessageDismissed):
         await MessageSuggestionsStore.renew("m-1", "user-1", ["s-1"])
 

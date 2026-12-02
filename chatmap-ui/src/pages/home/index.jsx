@@ -159,7 +159,7 @@ function App() {
         <>
           <Map
             dataFiles={dataFiles}
-            showMessageOptions={true}
+            can={() => true}
           /></>
         }
 

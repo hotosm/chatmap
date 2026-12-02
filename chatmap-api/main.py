@@ -26,13 +26,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 
 from db import (
-    Point, get_db_session, get_or_create_live_map, SharePermission, Map,
+    Point, get_db_session, get_or_create_live_map, SharePermission, Map, MapMember,
 )
 from bot.configured_messages import BotStep
 from store.bot_configured_messages_store import (
     BotMessage, get_configured_messages, update_configured_messages,
 )
 from store.bot_setup.store import bot_active_after_unlinking
+from store.permissions import EDIT_PLACES, OWNER, SEE, actions_of, role_of
 from store.point_tags_store import PointTagsStore
 from store.survey_responses_store import SurveyResponsesStore
 from schemas import (
@@ -183,13 +184,14 @@ async def list_maps(
         user: CurrentUserOptional,
         db: Session = Depends(get_db_session),
 ):
-    return list_maps_result(user.id if user else None, db)
+    return list_maps_result(user.id if user else None, db, shared=True)
 
 
 # Function for listing maps
 def list_maps_result(
         userId: str,
         db: Session,
+        shared: bool = False,
 ):
     """
     List maps
@@ -206,20 +208,25 @@ def list_maps_result(
         .group_by(Point.map_id)
         .subquery()
     )
+    member = MapMember.__table__.alias("member")
     if userId:
         map_filter = Map.owner_id == userId
+        # With shared, also the maps where the user has a role
+        if shared:
+            map_filter = or_(map_filter, member.c.user_id.isnot(None))
     else:
         map_filter = Map.sharing == SharePermission.PUBLIC
     maps = db.execute(
-        select(Map, func.coalesce(subq.c.count, 0))
+        select(Map, func.coalesce(subq.c.count, 0), member.c.role)
         .outerjoin(subq, Map.id == subq.c.map_id)
+        .outerjoin(member, (member.c.map_id == Map.id) & (member.c.user_id == userId))
         .where(map_filter)
         .where(or_(Map.is_live, subq.c.count.isnot(None)))
         .order_by(Map.created_at.desc())
     )
 
     results = []
-    for map_obj, count in maps:
+    for map_obj, count, role in maps:
         centroid = map_obj.centroid
         if centroid:
             geom = to_shape(centroid)
@@ -235,7 +242,8 @@ def list_maps_result(
             "is_live": map_obj.is_live,
             "bot_active": map_obj.bot_active,
             "count": count,
-            "centroid": centroid_coords
+            "centroid": centroid_coords,
+            "role": OWNER if userId and map_obj.owner_id == userId else role,
         })
     return results
 
@@ -446,12 +454,18 @@ def html_for_embedded_media(file):
         return "Location only"
 
 
-async def map_response(db, map_obj, owner):
+def _role(db, map_obj, user):
+    """The role of the user in the map (see store.permissions), or None."""
+    return role_of(db, map_obj, user.id if user else None)
+
+
+async def map_response(db, map_obj, role):
     # Filter points by map id
     base_filter = Point.map_id == map_obj.id
+    actions = actions_of(role)
 
-    # If user is not owner of the map, exclude removed points
-    if not owner:
+    # Removed points are only for who can bring them back
+    if EDIT_PLACES not in actions:
         base_filter = base_filter & (Point.removed == False)
 
     points = (
@@ -482,7 +496,9 @@ async def map_response(db, map_obj, owner):
         "sharing": map_obj.sharing.value,
         "name": map_obj.name,
         "description": map_obj.description,
-        "owner": owner,
+        "owner": role == OWNER,
+        "role": role,
+        "actions": sorted(actions),
         "is_live": map_obj.is_live,
         "type": "FeatureCollection",
         "features": [
@@ -547,7 +563,7 @@ async def get_map(
     map_id = get_or_create_live_map(db, user.id)
     map_obj: Map = db.get(Map, map_id)
 
-    return await map_response(db, map_obj, True)
+    return await map_response(db, map_obj, OWNER)
 
 
 class UTF8JSONResponse(JSONResponse):
@@ -579,10 +595,10 @@ async def get_public_map(
     if not map_obj:
         raise HTTPException(status_code=404, detail="Map not found.")
 
-    owner = bool(user and map_obj.owner_id == user.id)
-    if map_obj.sharing == SharePermission.PUBLIC or owner:
-        return await map_response(db, map_obj, owner)
-    # The map is private: who is not logged in may log in to see it, who is cannot
+    role = _role(db, map_obj, user)
+    if map_obj.sharing == SharePermission.PUBLIC or SEE in actions_of(role):
+        return await map_response(db, map_obj, role)
+    # The map is private: who is not logged in may log in to see it; who is, without a role in it, cannot
     raise HTTPException(
         status_code=403 if user else 401,
         detail="Unauthorized: the requested map is not publicly shared."
@@ -836,12 +852,12 @@ async def remove_point(
     point_obj: Point = db.get(Point, point_id)
     if point_obj:
         map_obj = point_obj.map
-        if map_obj.owner_id == user.id:
+        if EDIT_PLACES in actions_of(_role(db, map_obj, user)):
             point_obj.removed = not point_obj.removed
             db.commit()
             return {"removed": point_obj.removed}
         else:
-            # User is not owner of the map
+            # The role of the user does not let them edit the places of the map
             raise HTTPException(
                 status_code=401,
                 detail="Unauthorized."
@@ -862,12 +878,12 @@ async def update_point_tags(
     point_obj: Point = db.get(Point, point_id)
     if point_obj:
         map_obj = point_obj.map
-        if map_obj.owner_id == user.id:
+        if EDIT_PLACES in actions_of(_role(db, map_obj, user)):
             point_obj.tags = tags.tags
             db.commit()
             return {"tags": point_obj.tags}
         else:
-            # User is not owner of the map
+            # The role of the user does not let them edit the places of the map
             raise HTTPException(
                 status_code=401,
                 detail="Unauthorized."
@@ -898,7 +914,7 @@ async def get_media(
         if point:
             map_obj = point.map
 
-            if map_obj.sharing != SharePermission.PUBLIC and (not user or map_obj.owner_id != user.id):
+            if map_obj.sharing != SharePermission.PUBLIC and SEE not in actions_of(_role(db, map_obj, user)):
                 raise HTTPException(
                     status_code=404,
                     detail="Media not found",
@@ -1027,9 +1043,9 @@ async def export(
 
     # Get map
     map_obj: Map = db.get(Map, map_id)
-    owner = (user and map_obj.owner_id == user.id) or False
-    if map_obj and owner:
-        map = await with_tags(map_obj, await map_response(db, map_obj, owner))
+    role = _role(db, map_obj, user) if map_obj else None
+    if map_obj and SEE in actions_of(role):
+        map = await with_tags(map_obj, await map_response(db, map_obj, role))
         memory_file = io.BytesIO()
         with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
             # Get map files
@@ -1129,9 +1145,9 @@ async def export(
 
     # Get map
     map_obj: Map = db.get(Map, map_id)
-    owner = (user and map_obj.owner_id == user.id) or False
-    if map_obj and owner:
-        map = await map_response(db, map_obj, owner)
+    role = _role(db, map_obj, user) if map_obj else None
+    if map_obj and SEE in actions_of(role):
+        map = await map_response(db, map_obj, role)
         memory_file = io.BytesIO()
         with zipfile.ZipFile(memory_file, 'w', zipfile.ZIP_DEFLATED) as zf:
             # Get map files
@@ -1181,14 +1197,14 @@ async def export_umap(
     """
     map_obj: Map = db.get(Map, map_id)
 
-    owner = (user and map_obj.owner_id == user.id) or False
-    if not (map_obj and (map_obj.sharing == SharePermission.PUBLIC or owner)):
+    role = _role(db, map_obj, user) if map_obj else None
+    if not (map_obj and (map_obj.sharing == SharePermission.PUBLIC or SEE in actions_of(role))):
         raise HTTPException(
             status_code=401,
             detail="Unauthorized: the requested map is not publicly shared."
         )
 
-    map = await with_tags(map_obj, await map_response(db, map_obj, owner))
+    map = await with_tags(map_obj, await map_response(db, map_obj, role))
     for feature in map['features']:
         survey = feature['properties'].pop('survey', [])
         for answer in survey:

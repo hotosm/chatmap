@@ -1,4 +1,5 @@
 import {useEffect, useRef} from "react";
+import { EDIT_PLACES, OWN, REVIEW } from "../../permissions.js";
 import {IntlProvider} from "react-intl";
 import {createRoot} from "react-dom/client";
 
@@ -66,7 +67,7 @@ export default function Popup({
                                   allTags,
                                   pointTags,
                                   onChange,
-                                  showMessageOptions,
+                                  can = () => false,
                               }) {
     const intl = useIntl();
     const {lang, messages} = useLanguage();
@@ -116,7 +117,7 @@ export default function Popup({
                             key={feature.properties.id}
                             properties={feature.properties}
                             features={features}
-                            canEdit={showMessageOptions}
+                            canEdit={can(OWN)}
                             namePoint={pointTags.namePoint}
                             onNamed={properties => onChange({...feature, properties})}
                         />
@@ -127,7 +128,7 @@ export default function Popup({
                         dataFiles={dataFiles}
                         msgType={msgType}
                         onRemove={tag => onRemoveMessage(feature)}
-                        showMessageOptions={showMessageOptions}
+                        showMessageOptions={can(EDIT_PLACES)}
                     />
                     {/* When the map has keys, their values and the free tags go in one row */}
                     {pointTags && !feature.properties.removed &&
@@ -139,7 +140,7 @@ export default function Popup({
                             onChange={properties => onChange({...feature, properties})}
                             onAddTag={tag => onAddTag(tag, feature)}
                             onRemoveTag={tag => onRemoveTag(tag, feature)}
-                            showEditOptions={showMessageOptions}
+                            showEditOptions={can(REVIEW)}
                         />
                     }
                     {survey.length > 0 &&
@@ -165,7 +166,7 @@ export default function Popup({
                             tags={(feature.properties.tags || "").split(",").filter(x => x)}
                             onAddTag={tag => onAddTag(tag, feature)}
                             onRemoveTag={tag => onRemoveTag(tag, feature)}
-                            showEditOptions={showMessageOptions}
+                            showEditOptions={can(EDIT_PLACES)}
                         /> : ""}
                 </div>
             </IntlProvider>

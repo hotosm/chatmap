@@ -1,4 +1,5 @@
 import { FormattedMessage, FormattedRelativeTime } from "react-intl";
+import { sharedRole } from '../../permissions.js';
 import { useEffect, useState, useCallback } from "react";
 import { useNavigate, useSearchParams, NavLink } from "react-router";
 
@@ -141,11 +142,18 @@ export default function MapList() {
                     </div>
                   </td>
                   <td>
-                    <strong>
-                      <FormattedMessage id={"app.maps.sharing." + map.sharing} />
-                    </strong> {map.sharing === 'private' && '('}
-                    {map.sharing === 'private' && <FormattedMessage id={"app.maps.sharing_explain.private"} />}
-                    {map.sharing === 'private' && ')'}
+                    {/* A map of someone else: who can see it is theirs to say; it says the role of the person */}
+                    { sharedRole(map) ? <>
+                      <strong>
+                        <FormattedMessage id="app.maps.sharedWithYou" defaultMessage="Shared with you" />
+                      </strong> · <FormattedMessage id={"app.roles." + sharedRole(map)} />
+                    </> : <>
+                      <strong>
+                        <FormattedMessage id={"app.maps.sharing." + map.sharing} />
+                      </strong> {map.sharing === 'private' && '('}
+                      {map.sharing === 'private' && <FormattedMessage id={"app.maps.sharing_explain.private"} />}
+                      {map.sharing === 'private' && ')'}
+                    </> }
                   </td>
                   {/* <td>
                     <strong>
@@ -156,10 +164,14 @@ export default function MapList() {
                   </td> */}
                   { isAuthenticated ? <>
                   <td className="mapscontent__actions">
+                    {/* Only its owner removes a map */}
+                    { !sharedRole(map) &&
                     <SlButton outline loading={!!map.loading} onClick={() => handleDeleteRequest(map)}>
                       <SlIcon name="trash" slot="prefix" />
                     </SlButton>
-                    { showInviteQR &&
+                    }
+                    {/* Inviting people of the app is managing the people of the map: its owner and its admins */}
+                    { showInviteQR && [null, "admin"].includes(sharedRole(map)) &&
                     <SlButton
                       outline
                       onClick={() => {
@@ -170,10 +182,13 @@ export default function MapList() {
                       <SlIcon name="qr-code-scan" slot="prefix" />
                     </SlButton>
                     }
+                    {/* The bot answers from the phone of the owner: only they set it up */}
+                    { !sharedRole(map) &&
                     <SlButton outline className={map.bot_active ? "" : "dashed"} onClick={() => navigate("/bot-setup/" + map.id)}>
                       <SlIcon name="robot" slot="prefix" />
                       <SlBadge slot="prefix" pill variant="danger">Beta</SlBadge>
                     </SlButton>
+                    }
                     { map.sharing === 'public' &&
                     <SlButton
                       outline

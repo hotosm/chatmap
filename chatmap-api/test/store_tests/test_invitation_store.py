@@ -6,10 +6,16 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import SQLAlchemyError
 
+from db import Map
 from results.error import MapNotFound, StoreUnavailable
 from store.invitations.model import Invitation
 from store.invitations.repository import find_current_invitation
 from store.invitations.store import InvitationStore
+
+
+def _maps(db, owner_id):
+    """The map has its owner and nobody else."""
+    db.get.side_effect = lambda model, _: Map(id="map-1", owner_id=owner_id) if model is Map and owner_id else None
 
 
 def _result(value):
@@ -21,6 +27,7 @@ def _result(value):
 def _db(owner_id="user-1"):
     db = MagicMock()
     db.execute.side_effect = [_result(owner_id), MagicMock()]
+    _maps(db, owner_id)
     return db
 
 
@@ -46,6 +53,7 @@ def _calls(db):
 async def test_generate_rejects_a_map_that_does_not_exist():
     db = MagicMock()
     db.execute.side_effect = [_result(None)]
+    _maps(db, None)
 
     with _patch_scope(db):
         with pytest.raises(MapNotFound):
@@ -59,6 +67,7 @@ async def test_generate_rejects_a_map_that_does_not_exist():
 async def test_generate_rejects_a_map_of_another_user():
     db = MagicMock()
     db.execute.side_effect = [_result("someone-else")]
+    _maps(db, "someone-else")
 
     with _patch_scope(db):
         with pytest.raises(MapNotFound):
@@ -88,7 +97,7 @@ async def test_generate_revokes_the_current_invitation_before_inserting_the_new_
 
     assert revoke.startswith("UPDATE invitations SET revoked_at")
     assert "revoked_at IS NULL" in revoke
-    assert _calls(db) == ["execute", "execute", "add", "commit", "refresh"]
+    assert [call for call in _calls(db) if call != "get"] == ["execute", "execute", "add", "commit", "refresh"]
 
 
 async def test_generate_stores_only_the_hash_of_the_token():
@@ -138,6 +147,7 @@ async def test_generate_fails_when_the_map_cannot_be_fetched():
 async def test_generate_rolls_back_when_the_write_fails():
     db = MagicMock()
     db.execute.side_effect = [_result("user-1"), SQLAlchemyError("boom")]
+    _maps(db, "user-1")
 
     with _patch_scope(db):
         with pytest.raises(StoreUnavailable):

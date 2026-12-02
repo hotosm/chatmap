@@ -5,6 +5,7 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import SQLAlchemyError
 
+from db import Map
 from results.error import MapNotFound, NotAuthorized, StoreUnavailable
 from store.contributors.authorization import Owner
 from store.credentials import Credentials
@@ -111,10 +112,18 @@ async def test_role_of_the_owner_is_the_owner():
     assert role == Owner(user_id="user-1", username="joaco")
 
 
-async def test_role_of_a_session_of_another_user_hides_the_map():
-    with _patch_scope(_db(_scalar("someone-else"))):
-        with pytest.raises(MapNotFound):
-            await MapStore.role_of("map-1", Credentials(user_id="user-1"))
+@pytest.mark.parametrize("role, found", [(None, MapNotFound), ("viewer", NotAuthorized), ("validator", Owner)])
+async def test_a_session_of_another_user_makes_places_when_its_role_lets_it(role, found):
+    db = _db(_scalar("someone-else"))
+    member = SimpleNamespace(role=role) if role else None
+    db.get.side_effect = lambda model, _: Map(id="map-1", owner_id="someone-else") if model is Map else member
+
+    with _patch_scope(db):
+        if found is Owner:
+            assert await MapStore.role_of("map-1", Credentials(user_id="user-1")) == Owner(user_id="user-1", username=None)
+        else:
+            with pytest.raises(found):
+                await MapStore.role_of("map-1", Credentials(user_id="user-1"))
 
 
 async def test_role_of_an_active_contributor_is_that_contributor():

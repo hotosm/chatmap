@@ -60,6 +60,9 @@ class FeatureCollection(BaseModel):
     id: str
     sharing: str
     owner: bool
+    # The role of the user in the map and what it lets them do (see store.permissions)
+    role: str | None = None
+    actions: list[str] = []
     is_live: bool
     name: str
     description: str | None = None

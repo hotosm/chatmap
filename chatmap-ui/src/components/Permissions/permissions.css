@@ -1,0 +1,222 @@
+/* Who has access to a map: the dialog of its Share button (ShareDialog.jsx) */
+
+sl-dialog.shareDialog {
+    --width: 34rem;
+}
+
+/* A long name of a map goes on, smaller than the title of a page */
+sl-dialog.shareDialog .dialog__title {
+    margin: 0;
+    font-size: var(--hot-font-size-x-large);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+
+sl-dialog.shareDialog::part(body) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hot-spacing-large);
+    /* The body cuts what goes out of it: room for the ring of the email when it has the focus */
+    padding-top: 4px;
+    padding-bottom: var(--hot-spacing-medium);
+}
+
+sl-dialog.shareDialog::part(footer) {
+    padding-top: var(--hot-spacing-medium);
+}
+
+/* The roles go in one column, all as wide, with the owner's under them */
+.shareDialog .shareDialog__addRow .pill,
+.shareDialog .shareDialog__people .pill--caret {
+    min-height: 30px;
+}
+
+.shareDialog .pill--caret {
+    justify-content: space-between;
+}
+
+.shareDialog .shareDialog__addRow .pill--caret,
+.shareDialog .shareDialog__people .pill--caret,
+.shareDialog__ownerRole {
+    box-sizing: border-box;
+    width: 8.5rem;
+    flex: none;
+}
+
+.shareDialog .pill--caret .pill__select {
+    flex: 1;
+}
+
+/* Where the role of others starts: the text of a pill is 10px in */
+.shareDialog__ownerRole {
+    padding-inline-start: 11px;
+}
+
+/* The email, the role and Add in one row; what the role can do under them */
+.shareDialog__addRow {
+    display: flex;
+    align-items: center;
+    gap: var(--hot-spacing-x-small);
+}
+
+.shareDialog__email {
+    flex: 1;
+    min-width: 0;
+}
+
+.shareDialog__add p {
+    margin: var(--hot-spacing-x-small) 0 0;
+    /* Under the text of the email, not its border */
+    padding-inline-start: calc(var(--sl-input-spacing-small) + 1px);
+    /* Room for two lines whatever the role says, so the dialog does not jump when the role changes */
+    line-height: 1.4;
+    min-height: 2.8em;
+}
+
+/* The title of a part, small and gray, as in the panels */
+.shareDialog__section {
+    margin: 0 0 var(--hot-spacing-x-small);
+    color: var(--hot-color-gray-600);
+    font-size: var(--hot-font-size-x-small);
+    font-weight: var(--hot-font-weight-bold);
+    text-transform: uppercase;
+    letter-spacing: .05em;
+}
+
+.shareDialog__people {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A person: who, then their role and the way to take them out */
+.shareDialog__person {
+    display: flex;
+    align-items: center;
+    gap: var(--hot-spacing-small);
+    min-height: 48px;
+}
+
+.shareDialog__who {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--hot-spacing-3x-small);
+    min-width: 0;
+    overflow-wrap: anywhere;
+    font-weight: var(--hot-font-weight-semibold);
+    line-height: 1.3;
+}
+
+.shareDialog__avatar {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    color: var(--hot-color-neutral-0);
+    font-size: var(--hot-font-size-small);
+    font-weight: var(--hot-font-weight-bold);
+}
+
+.shareDialog__avatar--access {
+    background-color: var(--hot-color-gray-100);
+    color: var(--hot-color-neutral-950);
+}
+
+.shareDialog__avatar--public {
+    background-color: var(--hot-color-success-100, #DDEFE3);
+}
+
+.shareDialog__muted {
+    color: var(--hot-color-gray-600);
+    font-size: var(--hot-font-size-small);
+    font-weight: var(--hot-font-weight-normal);
+}
+
+.shareDialog__explain {
+    font-size: var(--hot-font-size-x-small);
+}
+
+/* The button to take someone out, and its room in the rows without it */
+.shareDialog__remove,
+.shareDialog__removeSpace {
+    flex: none;
+    width: 32px;
+    height: 32px;
+}
+
+.shareDialog__remove {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--hot-border-radius-small);
+    background: none;
+    color: var(--hot-color-gray-600);
+    font-size: 1.1rem;
+    cursor: pointer;
+}
+
+.shareDialog__remove:hover:not(:disabled) {
+    background-color: var(--hot-color-gray-50);
+    color: var(--hot-color-danger-600);
+}
+
+.shareDialog__confirm {
+    display: inline-flex;
+    gap: var(--hot-spacing-x-small);
+}
+
+/* The access in general: its icon at the height of the choice, the why under it */
+.shareDialog__person--general {
+    align-items: flex-start;
+}
+
+.shareDialog__person--general .shareDialog__who {
+    gap: var(--hot-spacing-2x-small);
+}
+
+.shareDialog__person--general .pill {
+    min-height: 32px;
+}
+
+.shareDialog__general {
+    padding-top: var(--hot-spacing-medium);
+    border-top: 1px solid var(--hot-color-gray-200);
+}
+
+.shareDialog__failure {
+    display: flex;
+    gap: var(--hot-spacing-x-small);
+    margin: 0;
+    color: var(--hot-color-danger-600);
+    font-size: var(--hot-font-size-small);
+}
+
+.shareDialog__failure sl-icon {
+    flex: none;
+    margin-top: 2px;
+}
+
+/* Copy link at the start, Done at the end */
+.shareDialog__footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* On a phone the email takes its own row */
+@media (max-width: 480px) {
+    .shareDialog__addRow {
+        flex-wrap: wrap;
+    }
+
+    .shareDialog__email {
+        flex-basis: 100%;
+    }
+}

@@ -15,6 +15,7 @@ from results.error import (
 )
 from store.message_rules_store import MessageRulesStore
 
+pytestmark = pytest.mark.usefixtures("owners_only")
 
 def _all(*items):
     return {"match": "all", "items": list(items)}

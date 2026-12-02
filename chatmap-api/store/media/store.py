@@ -10,18 +10,19 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from db import session_scope, SharePermission
 from results.error import MapNotFound, StoreUnavailable, NotAuthorized, UnsupportedMediaType, PointAlreadyHasMedia
-from store.contributors.authorization import Owner, role_in_map
+from store.contributors.authorization import Owner, person_in_map
 from store.contributors.model import Contributor
 from store.credentials import Credentials
 from store.media.model import CONTENT_TYPES, Media
 from store.media.repository import find_for_read, find_map_for_read, for_map, insert, upload_target
 from store.media.storage import discard_object, get_object, put_object
+from store.permissions import CREATE_PLACES, SEE
 
 logger = logging.getLogger(__name__)
 
 
 def _reads(reader: Owner | Contributor, contributor_id: str | None) -> bool:
-    # The owner reads all the media of the map, a contributor only the media of their own points
+    # The owner (and a person with a role in the map) reads all its media, a contributor only the media of their own points
     return isinstance(reader, Owner) or reader.id == contributor_id
 
 
@@ -32,7 +33,7 @@ def _can_read(db, row, credentials: Credentials) -> bool:
         return True
 
     try:
-        reader = role_in_map(db, map_obj.id, map_obj.owner_id, credentials)
+        reader = person_in_map(db, map_obj.id, map_obj.owner_id, credentials, SEE)
     except (MapNotFound, NotAuthorized):
         return False
 
@@ -50,7 +51,7 @@ class MediaStore:
                 if row is None:
                     raise NotAuthorized
 
-                return role_in_map(db, row.map_id, row.owner_id, credentials)
+                return person_in_map(db, row.map_id, row.owner_id, credentials, CREATE_PLACES)
             except MapNotFound:
                 # Media answers 403 to a session that does not own the map, not 404 as points do
                 raise NotAuthorized
@@ -68,7 +69,7 @@ class MediaStore:
                 logger.error(f"Fetch point '{point_id}' for media failed with: '{error}'")
                 raise StoreUnavailable
 
-        # The owner attaches to any point of the map, a contributor only to their own
+        # The owner (and a person whose role creates places) attaches to any point of the map, a contributor only to their own
         if row is None or (not isinstance(uploader, Owner) and row.contributor_id != uploader.id):
             raise NotAuthorized
 
@@ -153,7 +154,7 @@ class MediaStore:
                 # Anyone reads all the media of a public map; otherwise, it depends on the role
                 reader = None
                 if map_obj.sharing != SharePermission.PUBLIC:
-                    reader = role_in_map(db, map_obj.id, map_obj.owner_id, credentials)
+                    reader = person_in_map(db, map_obj.id, map_obj.owner_id, credentials, SEE)
 
                 rows = for_map(db, map_id)
             except SQLAlchemyError as error:

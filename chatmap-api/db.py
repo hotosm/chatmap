@@ -15,7 +15,7 @@ from enum import Enum
 from sqlalchemy import (
     create_engine, Column, String, select, DateTime, ForeignKey, func,
     Enum as SqlEnum, Boolean, Integer, BigInteger, Identity, Interval,
-    ForeignKeyConstraint, UniqueConstraint, false, text, true
+    ForeignKeyConstraint, UniqueConstraint, CheckConstraint, false, text, true
 )
 from sqlalchemy.dialects.postgresql import JSONB, insert
 from sqlalchemy.pool import NullPool
@@ -314,6 +314,22 @@ class MessageRule(Base):
     actions = Column(JSONB, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+# Model representing a person with a role in a map other than its owner (see
+# store.permissions): who they are in the login of HOT, how the others tell
+# them apart, and their role. It goes when they are taken out of the map.
+class MapMember(Base):
+    __tablename__ = "map_members"
+    # The roles of store.permissions.ROLES; any other would be a role nobody knows what it can do
+    __table_args__ = (CheckConstraint("role IN ('admin', 'validator', 'viewer')", name="ck_map_members_role"),)
+    map_id = Column(String, ForeignKey("maps.id", ondelete="CASCADE"), primary_key=True)
+    user_id = Column(String, primary_key=True, index=True)
+    role = Column(String, nullable=False)
+    # How the people of the map tell who they are: the email they were added with, or their name in HOT
+    label = Column(String, nullable=False, default="")
+    added_by = Column(String, nullable=False)
+    created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
 
 
 # Model representing a geographic point in a map
