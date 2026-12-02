@@ -45,7 +45,7 @@ export default function PlaceTitle({
         setError(null);
     };
     const taken = (other) => intl.formatMessage(
-        { id: "app.placeName.taken", defaultMessage: "There is a place with that name already: «{name}»." },
+        { id: "app.placeName.taken", defaultMessage: "A place named «{name}» already exists." },
         { name: other },
     );
 
@@ -121,11 +121,11 @@ export default function PlaceTitle({
                         { properties.place ?
                             <FormattedMessage
                                 id="app.placeName.helpRename"
-                                defaultMessage="The name also tells the place in the messages."
+                                defaultMessage="The name is also used to recognise this place in messages."
                             /> :
                             <FormattedMessage
                                 id="app.placeName.helpReport"
-                                defaultMessage="It becomes a place of the map: it can have statuses and messages linked. The photo, who sent it and what it said stay."
+                                defaultMessage="It becomes a place on the map, so it can have statuses and linked messages. The photo, sender and text are kept."
                             />
                         }
                     </p>
@@ -145,7 +145,7 @@ export default function PlaceTitle({
         );
     }
 
-    const rename = intl.formatMessage({ id: "app.placeName.rename", defaultMessage: "Change the name" });
+    const rename = intl.formatMessage({ id: "app.placeName.rename", defaultMessage: "Rename" });
     return (
         <div className="placeTitle">
             {kind}
@@ -166,7 +166,7 @@ export default function PlaceTitle({
             { canEdit && namePoint && !properties.place &&
                 <SlButton size="small" outline className="placeTitle__give" onClick={start}>
                     <SlIcon slot="prefix" name="pin-map" />
-                    <FormattedMessage id="app.placeName.give" defaultMessage="Give it a name" />
+                    <FormattedMessage id="app.placeName.give" defaultMessage="Name it" />
                 </SlButton>
             }
         </div>

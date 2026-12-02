@@ -141,7 +141,7 @@ export default function AddPoint({ map, mapId, features, colorKey, adding, show,
         <span className="addPoint__warning" role="status">
           <FormattedMessage
             id="app.tags.addPoint.withoutValue"
-            defaultMessage="The point was added without {key}. Give it from its popup."
+            defaultMessage="The point was added without {key}. Set it from its popup."
             values={{ key: <bdi>{withoutValue}</bdi> }}
           />
         </span>
@@ -181,7 +181,7 @@ export default function AddPoint({ map, mapId, features, colorKey, adding, show,
               clearable
               value={valueId || ""}
               label={colorKey.key}
-              placeholder={intl.formatMessage({ id: "app.tags.none", defaultMessage: "Not chosen" })}
+              placeholder={intl.formatMessage({ id: "app.tags.none", defaultMessage: "Not set" })}
               onSlChange={(event) => setValueId(event.target.value || null)}
             >
               { selected &&

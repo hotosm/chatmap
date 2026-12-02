@@ -30,12 +30,12 @@ const useAgo = () => {
 // What the note under a change says (see noteOf)
 const NOTES = {
     undone: { id: "app.placeHistory.undone", defaultMessage: "Undone by you" },
-    gone: { id: "app.placeHistory.gone", defaultMessage: "Its text was removed when the map stopped keeping it; the change stays" },
-    manual: { id: "app.placeHistory.manual", defaultMessage: "Set by hand · no message" },
-    other: { id: "app.placeHistory.other", defaultMessage: "Brought with the place from another map" },
-    older: { id: "app.placeHistory.older", defaultMessage: "Older: a newer report rules" },
-    takenOut: { id: "app.placeHistory.takenOutNote", defaultMessage: "It took the value out of the place" },
-    byRule: { id: "app.placeHistory.byRule", defaultMessage: "Suggested, and linked by you" },
+    gone: { id: "app.placeHistory.gone", defaultMessage: "The message text was deleted when it expired; the change remains." },
+    manual: { id: "app.placeHistory.manual", defaultMessage: "Set manually · no message" },
+    other: { id: "app.placeHistory.other", defaultMessage: "Imported with the place from another map" },
+    older: { id: "app.placeHistory.older", defaultMessage: "Older: a newer report takes precedence" },
+    takenOut: { id: "app.placeHistory.takenOutNote", defaultMessage: "Removed this value from the place" },
+    byRule: { id: "app.placeHistory.byRule", defaultMessage: "Suggested by a rule, confirmed by you" },
     linked: { id: "app.placeHistory.linked", defaultMessage: "Linked by you" },
 };
 
@@ -56,7 +56,7 @@ function InForce({ rows, now }) {
         const { value, expiresAt, expired } = values[0];
         if (expired) {
             return intl.formatMessage(
-                { id: "app.placeHistory.unknownSince", defaultMessage: "unknown since {when}: nobody confirmed it" },
+                { id: "app.placeHistory.unknownSince", defaultMessage: "unknown since {when}: not confirmed" },
                 { when: ago(expiresAt, now) },
             );
         }
@@ -64,7 +64,7 @@ function InForce({ rows, now }) {
             return intl.formatMessage({ id: "app.placeHistory.noExpiry", defaultMessage: "since {since} · does not expire" }, { since });
         }
         return intl.formatMessage(
-            { id: "app.placeHistory.lasts", defaultMessage: "since {since} · lasts {lasts}, then unknown" },
+            { id: "app.placeHistory.lasts", defaultMessage: "since {since} · valid for {lasts}, then unknown" },
             { since, lasts: intl.formatNumber(value.expires_after, { style: "unit", unit: "hour", unitDisplay: "short" }) },
         );
     };
@@ -103,8 +103,8 @@ function Entry({ entry, now, busy, onUndo }) {
                     { change.message_text ||
                         <span className="pointMessages__muted">
                             { gone ?
-                                <FormattedMessage id="app.messages.gone" defaultMessage="The message is no longer kept" /> :
-                                <FormattedMessage id="app.messages.withoutText" defaultMessage="A location, without text" />
+                                <FormattedMessage id="app.messages.gone" defaultMessage="This message has been deleted" /> :
+                                <FormattedMessage id="app.messages.withoutText" defaultMessage="Location only, no text" />
                             }
                         </span>
                     }
@@ -128,7 +128,7 @@ function Entry({ entry, now, busy, onUndo }) {
                 { state === TAKEN_OUT &&
                     <span className="placeHistory__state">
                         <SlIcon name="dash-circle" aria-hidden="true" />
-                        <FormattedMessage id="app.placeHistory.takenOut" defaultMessage="Taken out" />
+                        <FormattedMessage id="app.placeHistory.takenOut" defaultMessage="Removed" />
                     </span>
                 }
                 <span className="messageCard__meta placeHistory__when">
@@ -234,7 +234,7 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
     // The way to the page of the messages: under the empty state, or under the list
     const toInbox =
         <a className="pill pill--outline pointMessages__more" href={pageOf(`/map/${mapData.id}/messages`)}>
-            <FormattedMessage id="app.messages.toInbox" defaultMessage="Go to the messages" />
+            <FormattedMessage id="app.messages.toInbox" defaultMessage="Go to messages" />
             <SlIcon name="arrow-right" />
         </a>;
     const empty = entries && entries.length === 0 && !failed;
@@ -265,7 +265,7 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
                     <p>
                         <FormattedMessage
                             id="app.placeHistory.empty"
-                            defaultMessage="This place has no history yet. Link messages to it from the messages page, or give it a value by hand."
+                            defaultMessage="No history yet. Link messages to this place from the Messages page, or set a status manually."
                         />
                     </p>
                     {toInbox}
@@ -291,7 +291,7 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
             }
             { failed &&
                 <p className="messageLinker__notice messageLinker__notice--error" role="alert">
-                    <FormattedMessage id="app.placeHistory.notRead" defaultMessage="The history of this place could not be read or changed. Try again." />
+                    <FormattedMessage id="app.placeHistory.notRead" defaultMessage="Couldn't load or update this place's history. Try again." />
                 </p>
             }
             { !empty && toInbox }

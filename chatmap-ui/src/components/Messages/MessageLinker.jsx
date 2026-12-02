@@ -94,14 +94,14 @@ export default function MessageLinker({
                 />
                 { byGroup &&
                     <span className="messageLinker__ofGroup">
-                        <FormattedMessage id="app.messages.ofGroup" defaultMessage="(of the group)" />
+                        <FormattedMessage id="app.messages.ofGroup" defaultMessage="(from the group)" />
                     </span>
                 }
                 { !place && !ofSuggestion && ofGroup.length > 1 && ofGroup.map((item) =>
                     <button key={item.id} type="button" className="pill pill--outline messageLinker__shortcut" disabled={busy} onClick={() => setPlace(item)}>
                         {item.name}
                         <span className="messageLinker__ofGroup">
-                            <FormattedMessage id="app.messages.ofGroup" defaultMessage="(of the group)" />
+                            <FormattedMessage id="app.messages.ofGroup" defaultMessage="(from the group)" />
                         </span>
                     </button>
                 )}

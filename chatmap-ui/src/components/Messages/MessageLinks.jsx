@@ -53,7 +53,7 @@ export default function MessageLinks({ message, mapData, onUndo, shown = [] }) {
             )}
             { failed &&
                 <li className="messageLinker__notice messageLinker__notice--error" role="alert">
-                    <FormattedMessage id="app.messages.notUndone" defaultMessage="It could not be undone. Try again." />
+                    <FormattedMessage id="app.messages.notUndone" defaultMessage="Couldn't undo. Try again." />
                 </li>
             }
         </ul>
