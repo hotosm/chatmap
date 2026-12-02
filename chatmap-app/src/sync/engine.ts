@@ -1,5 +1,6 @@
 import type {QueueItem} from '../queue/store';
-import type {MediaOutcome, PointOutcome} from './outcomes';
+import {optionsOf, type Answer} from '../survey/model';
+import type {AnswerOutcome, MediaOutcome, PointOutcome} from './outcomes';
 
 export type UploadableItem = QueueItem & {pointId: string; mediaUri: string; mediaCapturedAt: string};
 
@@ -10,9 +11,14 @@ export type EngineDeps = {
     markPointRejected: (id: number, reason: string) => Promise<void>;
     markMediaUploaded: (id: number) => Promise<void>;
     markMediaRejected: (id: number, reason: string) => Promise<void>;
+    nextAnswer: (itemId: number) => Promise<Answer | null>;
+    markAnswerUploaded: (id: number) => Promise<void>;
+    markAnswerRejected: (id: number, reason: string) => Promise<void>;
+    closeSurvey: (mapId: string, answerId: number) => Promise<void>;
     cleanup: () => Promise<void>;
     createPoint: (item: QueueItem) => Promise<PointOutcome>;
     uploadMedia: (item: UploadableItem) => Promise<MediaOutcome>;
+    uploadAnswer: (pointId: string, answer: Answer, options: string[] | null) => Promise<AnswerOutcome>;
     onChange: () => void;
     log: (message: string, error: unknown) => void;
 };
@@ -114,7 +120,12 @@ export class SyncEngine {
             return this.sendPoint(item);
         }
 
-        return this.sendMedia(item);
+        // The answers go after the media, which a heavy upload can hold up
+        if (item.mediaState === 'waiting') {
+            return this.sendMedia(item);
+        }
+
+        return this.sendAnswer(item);
     }
 
     private async sendPoint(item: QueueItem): Promise<boolean> {
@@ -157,6 +168,35 @@ export class SyncEngine {
         }
 
         throw new Error('The server could not take the media right now');
+    }
+
+    private async sendAnswer(item: QueueItem): Promise<boolean> {
+        const answer = await this.deps.nextAnswer(item.id);
+
+        // Gone since the queue picked the item, as when the user dismissed it: the next pass looks again
+        if (answer === null || item.pointId === null) {
+            return false;
+        }
+
+        // The options go with the answer, as the point kept them: the owner may change the question later
+        const outcome = await this.deps.uploadAnswer(item.pointId, answer, optionsOf(item.survey, answer.questionId));
+
+        if (outcome.status === 'uploaded') {
+            await this.deps.markAnswerUploaded(answer.id);
+            return true;
+        }
+
+        if (outcome.status === 'rejected') {
+            await this.deps.markAnswerRejected(answer.id, outcome.reason);
+            return true;
+        }
+
+        if (outcome.status === 'closed') {
+            await this.deps.closeSurvey(item.mapId, answer.id);
+            return true;
+        }
+
+        throw new Error('The server could not take the answer right now');
     }
 
     private scheduleRetry(): void {

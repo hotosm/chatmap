@@ -4,6 +4,7 @@ import {useAudioRecorderState, type AudioRecorder} from 'expo-audio';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {deleteMedia} from '../../queue/media';
+import {Button} from '../Button';
 import {formatDuration} from '../duration';
 import {IconButton} from './IconButton';
 import {setRecordingMode} from './recordingMode';
@@ -16,7 +17,9 @@ const icons = {
     trash: require('@/assets/icons/trash.svg'),
 };
 
-export function MessageInputBar({locationShared, onLocationPress, onCameraPress, onMicrophonePress}: {
+export function MessageInputBar({waitingForAnswer = false, locationShared, onLocationPress, onCameraPress, onMicrophonePress}: {
+    // A question of the survey is waiting to be answered in its own message: nothing here can be used yet
+    waitingForAnswer?: boolean;
     locationShared: boolean;
     onLocationPress: () => void;
     onCameraPress: () => void;
@@ -26,16 +29,40 @@ export function MessageInputBar({locationShared, onLocationPress, onCameraPress,
 
     return (
         <View style={[styles.messageInputWrapper, {paddingBottom: insets.bottom + 10}]}>
-            <IconButton source={icons.chatHeart} size={32} disabled={locationShared} onPress={onLocationPress} />
+            <IconButton
+                source={icons.chatHeart}
+                size={32}
+                disabled={waitingForAnswer || locationShared}
+                onPress={onLocationPress}
+            />
             <TextInput
                 style={styles.messageInput}
                 editable={false}
                 multiline
-                placeholder="Share location, then a photo, video or audio."
+                placeholder={waitingForAnswer ? 'Choose an option above.' : 'Share location, then a photo, video or audio.'}
                 placeholderTextColor="#344F7B"
             />
-            <IconButton source={icons.camera} size={32} disabled={!locationShared} onPress={onCameraPress} />
-            <IconButton source={icons.microphone} size={32} disabled={!locationShared} onPress={onMicrophonePress} />
+            <IconButton
+                source={icons.camera}
+                size={32}
+                disabled={waitingForAnswer || !locationShared}
+                onPress={onCameraPress}
+            />
+            <IconButton
+                source={icons.microphone}
+                size={32}
+                disabled={waitingForAnswer || !locationShared}
+                onPress={onMicrophonePress}
+            />
+        </View>
+    );
+}
+
+// Over the bar while a point has its location and the user can still attach the media, on any map
+export function SkipMediaButton({onPress}: {onPress: () => void}) {
+    return (
+        <View style={styles.skip}>
+            <Button label="Continue without media" onPress={onPress}/>
         </View>
     );
 }
@@ -106,6 +133,11 @@ const styles = StyleSheet.create({
         borderRadius: 4,
         backgroundColor: '#BFC8D6',
         opacity: 0.5,
+    },
+    skip: {
+        alignItems: 'flex-end',
+        paddingHorizontal: 10,
+        paddingBottom: 10,
     },
     recording: {
         flex: 1,

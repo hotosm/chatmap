@@ -10,6 +10,17 @@ export type HistoryMedia = {
     capturedAt: string | null;
 };
 
+export type HistoryAnswer = {
+    question: string;
+    answer: string;
+    // When the user answered, as their phone said; null for an answer stored without it
+    answeredAt: string | null;
+    // Which option of a single choice question was chosen, counting from 1; null for free text
+    optionNumber: number | null;
+    // The options the user saw with that question; null for free text and for answers stored without them
+    options: string[] | null;
+};
+
 export type HistoryPoint = {
     id: string;
     time: string;
@@ -17,6 +28,8 @@ export type HistoryPoint = {
     longitude: number;
     message: string | null;
     media: HistoryMedia | null;
+    // In no particular order: each answer comes with its question
+    surveyAnswers: HistoryAnswer[];
 };
 
 export type HistoryPage = {
@@ -36,6 +49,14 @@ type HistoryResponse = {
         longitude: number;
         message: string | null;
         media: {id: string; content_type: string; size: number; captured_at: string | null} | null;
+        // Missing from a server without surveys
+        survey_answers?: {
+            question: string;
+            answer: string;
+            answered_at?: string | null;
+            option_number?: number | null;
+            options?: string[] | null;
+        }[];
     }[];
     next: string | null;
 };
@@ -78,6 +99,13 @@ export async function fetchHistory(mapId: string, cursor: string | null): Promis
                         capturedAt: point.media.captured_at,
                     }
                     : null,
+                surveyAnswers: (point.survey_answers ?? []).map((answer) => ({
+                    question: answer.question,
+                    answer: answer.answer,
+                    answeredAt: answer.answered_at ?? null,
+                    optionNumber: answer.option_number ?? null,
+                    options: answer.options ?? null,
+                })),
             })),
             next: body.next,
         },

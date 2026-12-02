@@ -2,11 +2,11 @@ import {AppState} from 'react-native';
 
 import {HEALTH} from '../config';
 import {connectivity} from '../connectivity/connectivity';
+import {uploadAnswer} from '../contributor/answers';
 import {createPoint, uploadMedia} from '../contributor/points';
 import {onMapsChanged, refreshMaps} from '../contributor/refreshMaps';
 import {emitQueueChanged} from '../queue/events';
 import {deleteMedia, exclusiveMedia, sweepMedia} from '../queue/media';
-import {openItemIds} from '../queue/open';
 import {
     deleteCompleted,
     markCreated,
@@ -17,6 +17,7 @@ import {
     referencedMediaUris,
 } from '../queue/store';
 import {getDatabase} from '../storage/database';
+import {closeSurvey, markAnswerRejected, markAnswerUploaded, nextWaitingAnswer} from '../survey/store';
 import {SyncEngine} from './engine';
 
 const engine = new SyncEngine(
@@ -27,13 +28,18 @@ const engine = new SyncEngine(
         markPointRejected: async (id, reason) => markPointRejected(await getDatabase(), id, reason),
         markMediaUploaded: async (id) => markMediaUploaded(await getDatabase(), id),
         markMediaRejected: async (id, reason) => markMediaRejected(await getDatabase(), id, reason),
+        nextAnswer: async (itemId) => nextWaitingAnswer(await getDatabase(), itemId),
+        markAnswerUploaded: async (id) => markAnswerUploaded(await getDatabase(), id),
+        markAnswerRejected: async (id, reason) => markAnswerRejected(await getDatabase(), id, reason),
+        closeSurvey: async (mapId, answerId) => closeSurvey(await getDatabase(), mapId, answerId),
         cleanup: async () => {
-            const uris = await deleteCompleted(await getDatabase(), openItemIds());
+            const uris = await deleteCompleted(await getDatabase());
 
             uris.forEach(deleteMedia);
         },
         createPoint,
         uploadMedia,
+        uploadAnswer,
         onChange: emitQueueChanged,
         log: (message, error) => console.warn(message, error),
     },

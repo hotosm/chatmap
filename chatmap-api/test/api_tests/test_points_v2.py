@@ -303,18 +303,23 @@ async def test_list_points_returns_each_point_with_its_media_link():
 async def test_list_points_adds_to_each_point_its_survey_answers(no_answers):
     page = HistoryPage(points=[_history_point("p-1"), _history_point("p-2")], next=None)
     no_answers.return_value = {"p-1": [
-        {"question": "Condition of the place?", "answer": "Good"},
-        {"question": "Any comment?", "answer": "There is a pothole"},
+        {"question": "Condition of the place?", "answer": "Good", "answered_at": "2026-11-24T15:22:05+00:00",
+         "option_number": 1, "options": ["Good", "Bad"]},
+        {"question": "Any comment?", "answer": "There is a pothole", "answered_at": None, "option_number": None,
+         "options": None},
     ]}
 
     with _patch_history(return_value=page):
         result = await list_points(map_id="map-1", contributor=_CONTRIBUTOR, cursor=None)
 
-    no_answers.assert_awaited_once_with("map-1", ["p-1", "p-2"])
-    assert [point.model_dump()["survey_answers"] for point in result.points] == [
+    # The history is the one that shows when each answer was given and which option it chose
+    no_answers.assert_awaited_once_with("map-1", ["p-1", "p-2"], include_details=True)
+    assert [point.model_dump(mode="json")["survey_answers"] for point in result.points] == [
         [
-            {"question": "Condition of the place?", "answer": "Good"},
-            {"question": "Any comment?", "answer": "There is a pothole"},
+            {"question": "Condition of the place?", "answer": "Good", "answered_at": "2026-11-24T15:22:05Z",
+             "option_number": 1, "options": ["Good", "Bad"]},
+            {"question": "Any comment?", "answer": "There is a pothole", "answered_at": None,
+             "option_number": None, "options": None},
         ],
         [],
     ]

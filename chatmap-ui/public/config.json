@@ -4,5 +4,5 @@
     "LOGIN_URL": "http://localhost:5173/#/app",
     "ENABLE_LIVE": true,
     "ENABLE_AUTH": true,
-    "ENABLE_GROUP_MESSAGES": ""
+    "ENABLE_GROUP_MESSAGES": "false"
 }

@@ -192,15 +192,18 @@ a button to discard and another to finish. Recording starts and stops with a
 tap, not by holding: attached media can't be undone, and lifting the finger by
 accident would send it. For now there is no duration or size limit.
 
-**An open Point is one waiting for its media.** The user shares the location,
-which creates the Point, and only then captures the media. Online, the Point can
-be created on the server before the media arrives. If it left the queue for being
+**A Point stores the step it reached.** The user shares the location, which
+creates the Point, and only then captures the media. Online, the Point can be
+created on the server before the media arrives. If it left the queue for being
 complete, the media would have no item to attach to. That is why the Point is
-open from the moment it is captured, and it closes when the media is attached,
-when the user shares another location on the same map, or when they leave the
-screen. An open Point stays in the queue even if it is already created. The
-"open" state isn't stored: if the app closes, nothing is open when it comes back,
-and the next cleanup removes whatever was already complete.
+stored with the step `located` from the moment it is captured, and it stays in
+the queue even if it is already created. It leaves that step when the media is
+attached or the user taps **Continue without media**: it is then `done`, or, if
+it has survey questions, it goes on to them (see [app_survey.md](app_survey.md)).
+While a Point is `located`, the location button is disabled and the bar offers
+the camera, the microphone and Continue without media. The step is stored on the
+phone, so leaving the screen or closing the app doesn't lose it: opening the map
+again shows the same step. A rejected Point is `done`.
 
 **The media is copied to a persistent folder** on the phone as soon as it is
 attached. The one the camera and the microphone leave is in the cache, which the
@@ -244,6 +247,11 @@ stateDiagram-v2
 | **Rejected** (✗) | The Point won't be inserted and retrying changes nothing | The server responds 403 (you were removed), 404 (the map no longer exists) or 422 (the Point is invalid) |
 | **Media uploaded** (second mark ✓) | The server has the Point's media | It responds 201, or 409 if the Point already had one |
 | **Media rejected** (second mark ✗) | The media won't be uploaded | The server responds 403 (the Point doesn't exist or isn't yours), 415 (unsupported file type) or 422 (the media time is invalid) |
+
+**Revisited by [app_survey.md](app_survey.md).** The symbols written here are
+the notation of this document. The app draws the marks as Bootstrap Icons: a
+clock for ⏳, a check for ✓ and a red exclamation for ✗, in the quiet gray of the
+time.
 
 Combinations the user sees:
 
@@ -489,19 +497,20 @@ Retry:          the server computes the same X, the primary key already exists �
     affects how it is drawn), computing them on the server (it adds an image
     library and doesn't work for audio), and returning the whole history at once
     (it grows without limit).
-18. **An open Point doesn't leave the queue.** It is the one waiting for its
-    photo. Without this rule, an already created Point with no photo would leave
-    the queue as "complete" and the photo that arrives later would have nothing
-    to attach to. See "Capture and upload". *Discarded:* sending the Point and
-    the photo together when the capture is finished (it changes the flow the
-    user defined: the location creates the Point and gets its mark, and the
-    photo is a second step), and storing the "open" mark in the database (it
-    adds nothing: when the app reopens, nobody is waiting for a photo).
+18. **A Point doesn't leave the queue until its step is `done`.** While it is
+    `located`, the media can still be attached or skipped. Without this rule, an
+    already created Point with no media would leave the queue as "complete" and
+    the media that arrives later would have nothing to attach to. See "Capture
+    and upload". *Discarded:* sending the Point and the media together when the
+    capture is finished (it changes the flow the user defined: the location
+    creates the Point and gets its mark, and the media is a second step).
 
-    **Revisited by [app_survey.md](app_survey.md).** On a map with a survey,
-    the Point in progress (waiting for its media or its answers) is stored on
-    the phone, so the user resumes it after leaving the screen or closing the
-    app.
+    **Revisited by [app_survey.md](app_survey.md)** (Decisions 14, 16 and 28
+    there). This decision first kept an "open" mark only in memory, discarded
+    storing it, and closed the Point when the user left the screen. Leaving the
+    screen then lost the media step, and on a map without a survey the user could
+    only go on without media by leaving. Now the step of every Point is stored on
+    the phone, and Continue without media is on every map.
 19. **The app builds the media URL with its own server.** It uses
     `<app's server>/v2/media/<id>` and not the `url` field of the response,
     because that field depends on the public address configured on the server

@@ -76,7 +76,7 @@ async def list_points(
     try:
         page = await PointStore.contributor_points(map_id, contributor, cursor)
         point_ids = [point.id for point in page.points]
-        answers = await SurveyResponsesStore.responses_for_points(map_id, point_ids)
+        answers = await SurveyResponsesStore.responses_for_points(map_id, point_ids, include_details=True)
     except InvalidCursor:
         raise HTTPException(status_code=422, detail="Invalid cursor.")
     except StoreUnavailable:
