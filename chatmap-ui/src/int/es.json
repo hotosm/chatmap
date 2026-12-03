@@ -499,5 +499,22 @@
   "app.placeName.saveAsPlace": "Guardar como lugar",
   "app.placeName.rename": "Cambiar el nombre",
   "app.placeName.none": "Sin nombre",
-  "app.placeName.give": "Ponerle nombre"
+  "app.placeName.give": "Ponerle nombre",
+  "app.places.all": "Todos los lugares ({count})",
+  "app.places.back": "Todos los lugares",
+  "app.places.button": "Lugares · {count}",
+  "app.places.close": "Cerrar la lista",
+  "app.places.delete": "Borrar para siempre",
+  "app.places.deleteAsk": "No se puede deshacer.",
+  "app.places.deleteHistory": "Tiene historial: solo puede quedar oculto.",
+  "app.places.empty": "Este mapa todavía no tiene lugares.",
+  "app.places.emptyShown": "Ningún lugar muestra eso.",
+  "app.places.hidden": "Ocultos ({count})",
+  "app.places.hiddenHelp": "Ocultos del mapa. Su historial se conserva.",
+  "app.places.noValue": "Sin dato",
+  "app.places.none": "Sin dato ({count})",
+  "app.places.report": "Reporte",
+  "app.places.restore": "Volver a mostrar",
+  "app.places.tab": "Lugares",
+  "app.places.show": "Qué muestra la lista"
 }

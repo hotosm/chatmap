@@ -499,5 +499,22 @@
   "app.placeName.saveAsPlace": "Save as a place",
   "app.placeName.rename": "Rename",
   "app.placeName.none": "No name",
-  "app.placeName.give": "Name it"
+  "app.placeName.give": "Name it",
+  "app.places.all": "All places ({count})",
+  "app.places.back": "All places",
+  "app.places.button": "Places · {count}",
+  "app.places.close": "Close the list",
+  "app.places.delete": "Delete for good",
+  "app.places.deleteAsk": "This can't be undone.",
+  "app.places.deleteHistory": "It has a history: it can only stay hidden.",
+  "app.places.empty": "This map has no places yet.",
+  "app.places.emptyShown": "No place shows that.",
+  "app.places.hidden": "Hidden ({count})",
+  "app.places.hiddenHelp": "Hidden from the map. Their history stays.",
+  "app.places.noValue": "No value",
+  "app.places.none": "Without a value ({count})",
+  "app.places.report": "Report",
+  "app.places.restore": "Show on the map",
+  "app.places.tab": "Places",
+  "app.places.show": "What the list shows"
 }

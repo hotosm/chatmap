@@ -5,10 +5,17 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 
-from db import Map, Point, session_scope
-from results.error import PlaceNameTaken, StoreUnavailable, UnknownPoint
+from db import Map, Point, PointTagChange, session_scope
+from results.error import (
+    PlaceNameTaken,
+    PointHasHistory,
+    PointNotHidden,
+    StoreUnavailable,
+    UnknownPoint,
+)
 from store.contributors.authorization import Owner
 from store.contributors.model import Contributor
+from store.permissions import EDIT_PLACES, require
 from store.points.cursor import decode_cursor, encode_cursor
 from store.points.model import point_id_of, same_name
 from store.points.repository import history, insert_if_new, place_names
@@ -146,6 +153,30 @@ class PointStore:
             except SQLAlchemyError as error:
                 db.rollback()
                 logger.error(f"Name point '{point_id}' failed with: {type(error).__name__}")
+                raise StoreUnavailable
+
+    @classmethod
+    async def delete_point(cls, point_id: str, user_id: str) -> str:
+        with session_scope() as db:
+            try:
+                point = db.get(Point, point_id)
+                if point is None:
+                    raise UnknownPoint(point_id)
+                require(db, point.map_id, user_id, EDIT_PLACES)
+                if not point.removed:
+                    raise PointNotHidden(point_id)
+                history = db.execute(
+                    select(PointTagChange.id).where(PointTagChange.point_id == point_id).limit(1)
+                ).first()
+                if history is not None:
+                    raise PointHasHistory(point_id)
+                map_id = point.map_id
+                db.delete(point)
+                db.commit()
+                return map_id
+            except SQLAlchemyError as error:
+                db.rollback()
+                logger.error(f"Delete point '{point_id}' failed with: {type(error).__name__}")
                 raise StoreUnavailable
 
     @classmethod

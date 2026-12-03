@@ -1,0 +1,99 @@
+.placesList__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hot-spacing-x-small);
+    margin-bottom: var(--hot-spacing-small);
+}
+
+.placesList {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.placesList__row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--hot-spacing-small);
+    width: 100%;
+    min-height: 44px;
+    padding: var(--hot-spacing-2x-small) var(--hot-spacing-x-small);
+    border: 0;
+    border-radius: var(--hot-border-radius-medium);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: start;
+    cursor: pointer;
+}
+
+.placesList__row:hover,
+.placesList__row:focus-visible {
+    background-color: var(--hot-color-gray-50);
+}
+
+.placesList__value {
+    justify-self: start;
+    min-width: 5.5rem;
+    justify-content: center;
+    font-size: var(--hot-font-size-2x-small);
+    letter-spacing: .04em;
+    text-transform: uppercase;
+}
+
+.placesList__name {
+    overflow-wrap: anywhere;
+}
+
+.placesList__ago {
+    font-size: var(--hot-font-size-x-small);
+    white-space: nowrap;
+}
+
+.placesList__empty,
+.placesList__help {
+    margin: var(--hot-spacing-x-small) 0;
+}
+
+.placesList__hidden {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--hot-spacing-x-small);
+    padding: var(--hot-spacing-x-small) 0;
+    border-bottom: 1px solid var(--hot-color-gray-100);
+}
+
+.placesList__actions,
+.placesList__ask {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hot-spacing-2x-small);
+}
+
+.placesList__hidden .messageLinker__notice {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+.placesBack {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--hot-spacing-2x-small);
+    margin-bottom: var(--hot-spacing-x-small);
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--hot-color-gray-700);
+    font: inherit;
+    font-size: var(--hot-font-size-small);
+    cursor: pointer;
+}
+
+[dir="rtl"] .placesBack sl-icon {
+    transform: scaleX(-1);
+}
