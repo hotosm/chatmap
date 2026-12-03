@@ -9,7 +9,9 @@ import pytest
 from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import SQLAlchemyError
 
-from results.error import InvalidCursor, PlaceNameTaken, StoreUnavailable, UnknownPoint
+from results.error import (
+    InvalidCursor, NotAuthorized, PlaceNameTaken, PointHasHistory, PointNotHidden, StoreUnavailable, UnknownPoint,
+)
 from store.contributors.authorization import Owner
 from store.points.store import HistoryMedia, HistoryPage, HistoryPoint, PointCreation, PointStore
 
@@ -510,3 +512,60 @@ async def test_only_a_point_of_a_map_the_user_owns_that_is_not_removed_is_named(
         await PointStore.name_point("p-1", "user-1", "Puente Norte")
 
     db.commit.assert_not_called()
+
+
+# ---- delete_point ----
+
+def _delete_db(point, history=None):
+    db = MagicMock()
+    db.get.return_value = point
+    db.execute.return_value.first.return_value = history
+    return db
+
+
+def _hidden(removed=True):
+    return SimpleNamespace(map_id="map-1", removed=removed)
+
+
+async def test_a_hidden_point_without_history_is_deleted():
+    point = _hidden()
+    db = _delete_db(point)
+
+    with _patch_scope(db), patch("store.points.store.require") as require:
+        assert await PointStore.delete_point("p-1", "user-1") == "map-1"
+
+    require.assert_called_once_with(db, "map-1", "user-1", "edit_places")
+    db.delete.assert_called_once_with(point)
+    db.commit.assert_called_once()
+
+
+async def test_a_point_on_the_map_is_hidden_first():
+    db = _delete_db(_hidden(removed=False))
+
+    with _patch_scope(db), patch("store.points.store.require"), pytest.raises(PointNotHidden):
+        await PointStore.delete_point("p-1", "user-1")
+
+    db.delete.assert_not_called()
+
+
+async def test_a_point_with_history_is_not_deleted():
+    db = _delete_db(_hidden(), history=(7,))
+
+    with _patch_scope(db), patch("store.points.store.require"), pytest.raises(PointHasHistory):
+        await PointStore.delete_point("p-1", "user-1")
+
+    db.delete.assert_not_called()
+
+
+async def test_a_point_that_is_not_there_is_not_found():
+    with _patch_scope(_delete_db(None)), patch("store.points.store.require"), pytest.raises(UnknownPoint):
+        await PointStore.delete_point("p-1", "user-1")
+
+
+async def test_who_cannot_edit_places_does_not_delete():
+    db = _delete_db(_hidden())
+
+    with _patch_scope(db), patch("store.points.store.require", side_effect=NotAuthorized), pytest.raises(NotAuthorized):
+        await PointStore.delete_point("p-1", "user-1")
+
+    db.delete.assert_not_called()

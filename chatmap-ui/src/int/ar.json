@@ -499,5 +499,22 @@
   "app.placeName.saveAsPlace": "حفظ كمكان",
   "app.placeName.rename": "تغيير الاسم",
   "app.placeName.none": "بلا اسم",
-  "app.placeName.give": "تسميته"
+  "app.placeName.give": "تسميته",
+  "app.places.all": "كل الأماكن ({count})",
+  "app.places.back": "كل الأماكن",
+  "app.places.button": "الأماكن · {count}",
+  "app.places.close": "أغلق القائمة",
+  "app.places.delete": "احذف نهائيًا",
+  "app.places.deleteAsk": "لا يمكن التراجع عن ذلك.",
+  "app.places.deleteHistory": "له سجل: يمكن أن يبقى مخفيًا فقط.",
+  "app.places.empty": "لا توجد أماكن في هذه الخريطة بعد.",
+  "app.places.emptyShown": "لا يوجد مكان يعرض ذلك.",
+  "app.places.hidden": "المخفية ({count})",
+  "app.places.hiddenHelp": "مخفية من الخريطة. يبقى سجلها.",
+  "app.places.noValue": "بلا قيمة",
+  "app.places.none": "بلا قيمة ({count})",
+  "app.places.report": "بلاغ",
+  "app.places.restore": "أظهِر على الخريطة",
+  "app.places.tab": "الأماكن",
+  "app.places.show": "ما تعرضه القائمة"
 }

@@ -30,6 +30,7 @@ import ConfirmDialog from "../../components/ConfirmDialog/index.jsx";
 import DownloadButton from '../../components/DownloadButton';
 import { useConfigContext } from "../../context/ConfigContext.jsx"
 import MapUnavailable from "../../components/MapUnavailable";
+import { PlacesButton, PlacesPanel } from "../../components/Places";
 
 function MapView() {
   const { config } = useConfigContext();
@@ -73,7 +74,10 @@ function MapView() {
   // The point whose popup is open: its linked messages show at the side, and the map keeps it out from under them
   const [point, setPoint] = useState(null);
   const pointPanelShown = Boolean(point) && groupMessagesOn(config) && messagesOn(mapData, usesKeys(data));
-  const panelCover = useMemo(() => pointPanelCover(pointPanelShown), [pointPanelShown]);
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const [chosen, setChosen] = useState(null);
+  const placesShown = placesOpen && usesKeys(data) && !pointPanelShown;
+  const panelCover = useMemo(() => pointPanelCover(pointPanelShown || placesShown), [pointPanelShown, placesShown]);
   const [mapDescription, setMapDescription] = useState(null);
 
   const { id } = useParams();
@@ -190,6 +194,7 @@ function MapView() {
             />
           }
           <MessagesLink mapData={mapData} data={data} />
+          <PlacesButton data={data} open={placesOpen} onToggle={() => setPlacesOpen((open) => !open)} />
           { dataAvailable && (can(mapData, OWN) || can(mapData, MANAGE_PEOPLE)) && <>
             <ShareButton
               sharing={data.sharing}
@@ -299,6 +304,7 @@ function MapView() {
               dataFiles={dataFiles}
               onSelect={setPoint}
               cover={panelCover}
+              chosen={chosen}
             />
             <PointMessages
               mapData={mapData}
@@ -306,7 +312,17 @@ function MapView() {
               point={point}
               onChange={() => fetchMapData(id)}
               onClose={() => setPoint(null)}
+              onBack={placesOpen ? () => setChosen({ id: null, at: Date.now() }) : undefined}
             />
+            { placesShown &&
+              <PlacesPanel
+                mapData={mapData}
+                data={data}
+                onChoose={(feature) => setChosen({ id: feature.properties.id, at: Date.now() })}
+                onChange={() => fetchMapData(id)}
+                onClose={() => setPlacesOpen(false)}
+              />
+            }
             <EditMapDialog
               mapData={{
                 ...mapData,
@@ -331,7 +347,7 @@ function MapView() {
             />
           </>
         }
-        <TabBar mapData={mapData} data={data} />
+        <TabBar mapData={mapData} data={data} places={{ open: placesOpen, onToggle: () => setPlacesOpen((open) => !open) }} />
       </div>
 
       <SettingsDialog

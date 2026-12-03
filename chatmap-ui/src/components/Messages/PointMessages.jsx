@@ -184,8 +184,9 @@ function Entry({ entry, now, busy, onUndo }) {
  * @param {object} point The point chosen (a feature), or null
  * @param {function} onChange Called after a change is undone or brought back: what the point has changed
  * @param {function} onClose Lets the point go, from the sheet on a phone
+ * @param {function} onBack When the point was chosen from the list of places: back to it
  */
-export default function PointMessages({ mapData, data, point, onChange, onClose }) {
+export default function PointMessages({ mapData, data, point, onChange, onClose, onBack }) {
     const intl = useIntl();
     const { config } = useConfigContext();
     const { readPointHistory, setLinkUndone } = useMessagesApi();
@@ -241,6 +242,12 @@ export default function PointMessages({ mapData, data, point, onChange, onClose 
 
     const label = intl.formatMessage({ id: "app.placeHistory.label", defaultMessage: "History of this place" });
     const content = <>
+        { onBack &&
+            <button type="button" className="placesBack" onClick={onBack}>
+                <SlIcon name="arrow-left" />
+                <FormattedMessage id="app.places.back" defaultMessage="All places" />
+            </button>
+        }
             <header className="pointMessages__header">
                 <PlaceTitle
                     key={pointId}

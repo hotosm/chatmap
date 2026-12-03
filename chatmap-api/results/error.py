@@ -182,3 +182,13 @@ class SurveyClosed(Exception):
 class UnknownMember(Exception):
     def __init__(self, user_id):
         self.user_id = user_id
+
+
+class PointNotHidden(Exception):
+    def __init__(self, point_id):
+        self.point_id = point_id
+
+
+class PointHasHistory(Exception):
+    def __init__(self, point_id):
+        self.point_id = point_id

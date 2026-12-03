@@ -33,3 +33,9 @@ async def update_place_name(point_id: str, place: PlaceName, user: CurrentUser) 
     map_id, was_report = await call_store(PointStore.name_point(point_id, user.id, place.name))
     await MessageSuggestionsStore.reread(map_id)
     return NamedPlace(id=point_id, name=place.name, was_report=was_report)
+
+
+@router.delete("/points/{point_id}", status_code=204)
+async def delete_point(point_id: str, user: CurrentUser) -> None:
+    """Deletes for good a hidden point without history."""
+    await call_store(PointStore.delete_point(point_id, user.id))
