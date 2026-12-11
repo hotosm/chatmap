@@ -20,7 +20,7 @@ logger = logging.getLogger(__name__)
 class BotMessage(Base):
     __tablename__ = "bot_configured_messages"
     id = Column(String, primary_key=True, index=True, default=lambda: str(uuid.uuid4()))
-    map_id = Column(String, ForeignKey("maps.id", ondelete="CASCADE"), index=True, nullable=False)
+    bot_configuration_id = Column(String, ForeignKey("bot_configuration.id", ondelete="CASCADE"), index=True, nullable=False)
     bot_step = Column(
         SqlEnum(
             BotStep, name="bot_step",
@@ -41,16 +41,13 @@ class BotMessage(Base):
 
 class BotConfiguredMessagesStore:
     @classmethod
-    async def get_configured_messages_for(cls, device: str) -> BotConfiguredMessages:
+    async def get_configured_messages_for(cls, bot_configuration_id: str) -> BotConfiguredMessages:
         with session_scope() as db:
             try:
-                # Scoped to the live map: it is the one receiving the device's
-                # messages and the one points and survey answers are tied to.
-                # An owner can keep older, non-live maps with their own config.
+                # Messages linked to a bot configuration
                 query = (
                     select(BotMessage)
-                    .join(Map, Map.id == BotMessage.map_id)
-                    .where(Map.owner_id == device, Map.is_live)
+                    .where(BotMessage.bot_configuration_id == bot_configuration_id)
                     .order_by(BotMessage.position.asc().nullsfirst())
                 )
                 rows = list(db.execute(query).scalars())
@@ -78,26 +75,26 @@ class BotConfiguredMessagesStore:
                     ],
                 )
             except SQLAlchemyError as error:
-                logger.error(f"Fetch configured bot messages for device '{device}' failed with: '{error}'")
+                logger.error(f"Fetch configured bot messages for bot configuration '{bot_configuration_id}' failed with: '{error}'")
                 raise StoreUnavailable
 
 
-def get_configured_messages(map_id: str) -> list[BotMessage]:
+def get_configured_messages(bot_configuration_id: str) -> list[BotMessage]:
     with session_scope() as db:
         query = (
             select(BotMessage)
-            .where(BotMessage.map_id == map_id)
+            .where(BotMessage.bot_configuration_id == bot_configuration_id)
             .order_by(BotMessage.position.asc().nullsfirst())
         )
         return list(db.execute(query).scalars())
 
 
-def update_configured_messages(map_id: str, messages: list[dict]) -> list[BotMessage]:
+def update_configured_messages(map_configuration_id: str, messages: list[dict]) -> list[BotMessage]:
     with session_scope() as db:
         # Loaded from the same session that commits, so edits to kept rows persist.
         existing = {
             row.id: row
-            for row in db.execute(select(BotMessage).where(BotMessage.map_id == map_id)).scalars()
+            for row in db.execute(select(BotMessage).where(BotMessage.bot_configuration_id == map_configuration_id)).scalars()
         }
         kept = set()
 
@@ -106,7 +103,7 @@ def update_configured_messages(map_id: str, messages: list[dict]) -> list[BotMes
             row = existing.get(message_id) if message_id is not None else None
 
             if row is None:
-                row = BotMessage(map_id=map_id)
+                row = BotMessage(bot_configuration_id=map_configuration_id)
                 db.add(row)
             else:
                 kept.add(row.id)
@@ -126,4 +123,4 @@ def update_configured_messages(map_id: str, messages: list[dict]) -> list[BotMes
 
         db.commit()
 
-    return get_configured_messages(map_id)
+    return get_configured_messages(map_configuration_id)

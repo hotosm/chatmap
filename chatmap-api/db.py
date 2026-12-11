@@ -73,7 +73,8 @@ class Map(Base):
     created_at = Column(DateTime(timezone=False), default=datetime.now, nullable=False)
     updated_at = Column(DateTime(timezone=False), default=datetime.now, nullable=False)
     is_live = Column(Boolean, default=False, nullable=False)
-    bot_active = Column(Boolean, default=False, nullable=False)
+    # Reference to bot configuation
+    bot_active = Column(Boolean, default=False, nullable=False, server_default=false())
     # How many days the messages of its chat groups are kept
     messages_kept_days = Column(Integer, nullable=False, default=30, server_default="30")
     centroid = Column(Geometry(geometry_type="POINT", srid=4326), nullable=True, default=None)

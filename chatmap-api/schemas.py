@@ -100,7 +100,7 @@ MIN_OPTIONS = 2
 MAX_OPTIONS = 10
 
 # Steps the bot may send but that expect no answer, so they carry no error message
-REQUIRED_TEXT_STEPS = (BotStep.KEYWORD, BotStep.START, BotStep.END)
+REQUIRED_TEXT_STEPS = (BotStep.START, BotStep.END)
 # Steps the bot asks something with, so they need their "incorrect answer" too
 REQUIRED_ANSWERING_STEPS = (BotStep.MEDIA, BotStep.LOCATION)
 
@@ -143,6 +143,7 @@ class BotSetupResult(BaseModel):
     without judging it - the rules below govern what may be written, not what
     may be read back.
     """
+    keyword: str | None = None
     bot_active: bool = False
     messages: List[BotConfiguredMessage] = []
     max_attempts_messages: BotMaxAttemptsMessages = BotMaxAttemptsMessages()

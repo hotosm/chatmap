@@ -68,7 +68,6 @@ def _conversation(questions=(), max_attempts_quantity=MAX_ATTEMPTS):
             notify_message=NOTIFY, to_restart=TO_RESTART, to_cancel=TO_CANCEL,
         ),
         messages=[
-                     BotMessage(id="keyword-1", bot_step=BotStep.KEYWORD, prompt=KEYWORD, error_message=""),
                      BotMessage(id="start-1", bot_step=BotStep.START, prompt=START, error_message=""),
                      BotMessage(id="media-1", bot_step=BotStep.MEDIA, prompt=MEDIA, error_message=MEDIA_ERROR),
                      BotMessage(id="location-1", bot_step=BotStep.LOCATION, prompt=LOCATION,

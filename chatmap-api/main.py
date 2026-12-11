@@ -32,6 +32,10 @@ from bot.configured_messages import BotStep
 from store.bot_configured_messages_store import (
     BotMessage, get_configured_messages, update_configured_messages,
 )
+from store.bot_configuration_store import (
+    BotConfiguration, BotConfigurationStore
+)
+
 from store.point_tags_store import PointTagsStore
 from store.survey_responses_store import SurveyResponsesStore
 from schemas import (
@@ -669,7 +673,7 @@ def _max_attempts_message(attempts: BotMaxAttemptsMessages) -> dict:
     }
 
 
-def bot_setup_result(map_obj: Map, rows: List[BotMessage]) -> BotSetupResult:
+def bot_setup_result(bot_configuration: BotConfiguration, rows: List[BotMessage], bot_active: bool = False) -> BotSetupResult:
     attempts_row = next((row for row in rows if row.bot_step == BotStep.MAX_ATTEMPTS), None)
 
     max_attempts_messages = BotMaxAttemptsMessages(
@@ -681,7 +685,8 @@ def bot_setup_result(map_obj: Map, rows: List[BotMessage]) -> BotSetupResult:
     ) if attempts_row else BotMaxAttemptsMessages()
 
     return BotSetupResult(
-        bot_active=map_obj.bot_active,
+        keyword=bot_configuration.keyword,
+        bot_active=bot_active,
         messages=[
             BotConfiguredMessage(
                 id=row.id,
@@ -707,7 +712,9 @@ async def get_bot_setup(
 ) -> BotSetupResult:
     map_obj: Map = db.get(Map, map_id)
     if map_obj and user and map_obj.owner_id == user.id:
-        return bot_setup_result(map_obj, get_configured_messages(map_id))
+        bot_configuration = await BotConfigurationStore.get_configuration_for(map_id)
+        rows = get_configured_messages(bot_configuration.id)
+        return bot_setup_result(bot_configuration, rows, bot_active=map_obj.bot_active)
     else:
         # User is not owner of the map
         raise HTTPException(
@@ -726,14 +733,23 @@ async def set_bot_setup(
 ) -> BotSetupResult:
     map_obj: Map = db.get(Map, map_id)
     if map_obj and user and map_obj.owner_id == user.id:
+        bot_configuration = db.execute(
+            select(BotConfiguration).where(BotConfiguration.map_id == map_id)
+        ).scalar_one_or_none()
+        if bot_configuration is None:
+            bot_configuration = BotConfiguration(map_id=map_id, keyword=bot_data.keyword)
+            db.add(bot_configuration)
+        else:
+            bot_configuration.keyword = bot_data.keyword
+        db.commit()
         rows = update_configured_messages(
-            map_id=map_id,
+            map_configuration_id=bot_configuration.id,
             messages=[message.model_dump() for message in bot_data.messages]
                      + [_max_attempts_message(bot_data.max_attempts_messages)],
         )
         map_obj.bot_active = bot_data.bot_active
         db.commit()
-        return bot_setup_result(map_obj, rows)
+        return bot_setup_result(bot_configuration, rows, bot_active=map_obj.bot_active)
     else:
         # User is not owner of the map
         raise HTTPException(
@@ -745,6 +761,7 @@ async def set_bot_setup(
 def _is_complete_bot(result: BotSetupResult) -> bool:
     try:
         BotSetup(
+            keyword=result.keyword,
             bot_active=True,
             messages=result.messages,
             max_attempts_messages=result.max_attempts_messages,
@@ -771,18 +788,31 @@ async def get_bot_templates(
         .order_by(Map.created_at.desc())
     ).scalars())
 
-    rows_by_map = defaultdict(list)
+    configs_by_map = {}
     if candidates:
+        configs = db.execute(
+            select(BotConfiguration).where(BotConfiguration.map_id.in_([candidate.id for candidate in candidates]))
+        ).scalars()
+        for config in configs:
+            configs_by_map[config.map_id] = config
+
+    rows_by_config = defaultdict(list)
+    if configs_by_map:
         rows = db.execute(
-            select(BotMessage).where(BotMessage.map_id.in_([candidate.id for candidate in candidates]))
+            select(BotMessage).where(BotMessage.bot_configuration_id.in_([config.id for config in configs_by_map.values()]))
         ).scalars()
         for row in rows:
-            rows_by_map[row.map_id].append(row)
+            rows_by_config[row.bot_configuration_id].append(row)
 
     return [
         BotTemplateOption(id=candidate.id, name=candidate.name)
         for candidate in candidates
-        if _is_complete_bot(bot_setup_result(candidate, rows_by_map[candidate.id]))
+        if candidate.id in configs_by_map
+        and _is_complete_bot(bot_setup_result(
+            configs_by_map[candidate.id],
+            rows_by_config[configs_by_map[candidate.id].id],
+            bot_active=candidate.bot_active,
+        ))
     ]
 
 
