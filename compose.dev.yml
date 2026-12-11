@@ -137,7 +137,10 @@ services:
 
   # Serves as S3 backend
   chatmap-minio:
-    image: quay.io/minio/minio
+    image: cgr.dev/chainguard/minio:latest
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
