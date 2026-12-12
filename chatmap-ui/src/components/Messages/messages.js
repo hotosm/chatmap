@@ -1,3 +1,6 @@
+import { READ_MESSAGES, can } from "../../permissions.js";
+import { placeName } from "../Tags/tags.js";
+
 // How many messages a page of the API holds at most
 export const PAGE_SIZE = 100;
 
@@ -9,10 +12,12 @@ export const PAGE_SIZE = 100;
 export const groupMessagesOn = (config) => [true, "true"].includes(config?.ENABLE_GROUP_MESSAGES);
 
 /**
- * Whether the messages of a map are shown: to its owner, when the map shows
- * its keys (withKeys, see usesKeys in Tags): there is nothing to link them to without them.
+ * Whether the messages of a map are shown: to who can read them (its owner,
+ * an admin, a validator), when the map shows its keys (withKeys, see usesKeys
+ * in Tags): there is nothing to link them to without them.
  */
-export const messagesOn = (mapData, withKeys) => Boolean(withKeys && mapData && mapData.owner && mapData.id);
+export const messagesOn = (mapData, withKeys) =>
+    Boolean(withKeys && mapData && mapData.id && can(mapData, READ_MESSAGES));
 
 /**
  * The order of the messages is the one the API gives: newest first and, for
@@ -93,7 +98,7 @@ export const placesOf = (features, coords) => {
             const [lon, lat] = feature.geometry.coordinates;
             return {
                 id: feature.properties.id,
-                name: feature.properties.message || "",
+                name: placeName(feature),
                 meters: coords ? metersBetween(coords, [lat, lon]) : null,
             };
         });

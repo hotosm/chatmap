@@ -79,3 +79,16 @@ it('should give no tab bar to a map without messages, nor without a map', () => 
   expect(mapTabs({ mapId: "m-1", withMessages: false, path: "/map/m-1" })).toEqual([]);
   expect(mapTabs({ mapId: undefined, withMessages: true, path: "/" })).toEqual([]);
 });
+it('should give the map page a tab for its list of places, between the map and the messages', () => {
+  expect(mapTabs({ mapId: "m-1", withMessages: true, withPlaces: true, placesOpen: true, path: "/map/m-1" })).toEqual([
+    { id: "map", path: "/map/m-1", icon: "map", active: false },
+    { id: "places", icon: "list-ul", active: true, toggle: true },
+    { id: "messages", path: "/map/m-1/messages", icon: "chat-square-text", active: false },
+  ]);
+});
+it('should give a map without messages a tab bar when it has its list of places, as for a viewer', () => {
+  expect(mapTabs({ mapId: "m-1", withMessages: false, withPlaces: true, placesOpen: false, path: "/map/m-1" })).toEqual([
+    { id: "map", path: "/map/m-1", icon: "map", active: true },
+    { id: "places", icon: "list-ul", active: false, toggle: true },
+  ]);
+});

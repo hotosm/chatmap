@@ -4,9 +4,18 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from db import Map, MapKey, MapKeyValue
-from results.error import InvalidTagValue, KeyInUse, KeyNameTaken, NotAuthorized, TooManyKeys, UnknownKey, ValueInUse
+from results.error import (
+    InvalidTagValue,
+    KeyInUse,
+    KeyNameTaken,
+    NotAuthorized,
+    TooManyKeys,
+    UnknownKey,
+    ValueInUse,
+)
 from store.map_keys_store import MapKeysStore, save_values
 
+pytestmark = pytest.mark.usefixtures("owners_only")
 
 def _patch_scope(db):
     scope = MagicMock()

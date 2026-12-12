@@ -1,0 +1,37 @@
+/* A map that cannot be shown: one line and one way on, in the middle of the page */
+.mapUnavailable {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--hot-spacing-large);
+    min-height: 60vh;
+    padding: var(--hot-spacing-large);
+    text-align: center;
+}
+
+.mapUnavailable__icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background-color: var(--hot-color-gray-50);
+    color: var(--hot-color-neutral-950);
+    font-size: 1.5rem;
+}
+
+.mapUnavailable__title {
+    margin: 0;
+    font-size: var(--hot-font-size-x-large);
+    font-weight: var(--hot-font-weight-bold);
+    line-height: 1.25;
+}
+
+.mapUnavailable__action {
+    min-height: 36px;
+    padding: 0 18px;
+    text-decoration: none;
+}

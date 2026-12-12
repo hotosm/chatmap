@@ -18,7 +18,6 @@ from recognition.rules import GROUP, SUGGEST_PLACE, SUGGEST_STATUS, every_condit
 from results.error import (
     ArchivedValue,
     InvalidRule,
-    MapNotFound,
     StoreUnavailable,
     TooManyRules,
     UnknownGroup,
@@ -27,16 +26,9 @@ from results.error import (
     UnknownRule,
     UnknownValue,
 )
+from store.permissions import CONFIGURE, READ_MESSAGES, require
 
 logger = logging.getLogger(__name__)
-
-
-def _owned_map(db, map_id: str, user_id: str) -> Map:
-    """The map, when the user owns it. To anyone else it does not exist: its rules say about its messages."""
-    map_obj = db.get(Map, map_id)
-    if map_obj is None or map_obj.owner_id != user_id:
-        raise MapNotFound
-    return map_obj
 
 
 def _check_refers_to_map(db, map_id: str, rule: dict) -> None:
@@ -88,7 +80,8 @@ class MessageRulesStore:
         """The rules of a map, oldest first: they all apply, so their order says nothing."""
         with session_scope() as db:
             try:
-                _owned_map(db, map_id, user_id)
+                # Public or not, its rules say about its messages
+                require(db, map_id, user_id, READ_MESSAGES)
                 return _rules_of(db, map_id)
             except SQLAlchemyError as error:
                 logger.error(f"Fetch rules of map '{map_id}' failed with: {type(error).__name__}")
@@ -100,9 +93,8 @@ class MessageRulesStore:
         with session_scope() as db:
             try:
                 # Locked, so two rules created at once do not go over the limit
-                map_obj = db.execute(select(Map).where(Map.id == map_id).with_for_update()).scalar_one_or_none()
-                if map_obj is None or map_obj.owner_id != user_id:
-                    raise MapNotFound
+                db.execute(select(Map).where(Map.id == map_id).with_for_update())
+                require(db, map_id, user_id, CONFIGURE)
                 count = db.execute(
                     select(func.count(MessageRule.id)).where(MessageRule.map_id == map_id)
                 ).scalar_one()
@@ -125,7 +117,7 @@ class MessageRulesStore:
         """A rule as it is written now. Messages it saw before keep what it did to them."""
         with session_scope() as db:
             try:
-                _owned_map(db, map_id, user_id)
+                require(db, map_id, user_id, CONFIGURE)
                 row = db.get(MessageRule, rule_id)
                 if row is None or row.map_id != map_id:
                     raise UnknownRule(rule_id)
@@ -144,7 +136,7 @@ class MessageRulesStore:
     async def remove_rule(cls, map_id: str, rule_id: str, user_id: str) -> None:
         with session_scope() as db:
             try:
-                _owned_map(db, map_id, user_id)
+                require(db, map_id, user_id, CONFIGURE)
                 row = db.get(MessageRule, rule_id)
                 if row is None or row.map_id != map_id:
                     raise UnknownRule(rule_id)

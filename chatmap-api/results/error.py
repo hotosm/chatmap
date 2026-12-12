@@ -166,3 +166,32 @@ class PlaceNameTaken(Exception):
 class TooManyPlaces(Exception):
     def __init__(self, max_places):
         self.max_places = max_places
+
+
+class InvalidBotSetup(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+
+
+class InvalidMember(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+
+
+class SurveyClosed(Exception):
+    ...
+
+
+class UnknownMember(Exception):
+    def __init__(self, user_id):
+        self.user_id = user_id
+
+
+class PointNotHidden(Exception):
+    def __init__(self, point_id):
+        self.point_id = point_id
+
+
+class PointHasHistory(Exception):
+    def __init__(self, point_id):
+        self.point_id = point_id

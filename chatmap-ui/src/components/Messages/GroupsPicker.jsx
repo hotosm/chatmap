@@ -63,23 +63,23 @@ export default function GroupsPicker({ mapId, phone, places, onChange }) {
 
             <div className="popoverPanel groupsPicker__panel">
                 <h3 className="groupsPicker__title">
-                    <FormattedMessage id="app.messages.groupsTitle" defaultMessage="Groups of the phone" />
+                    <FormattedMessage id="app.messages.groupsTitle" defaultMessage="Phone groups" />
                 </h3>
                 <p className="groupsPicker__help">
                     <FormattedMessage
                         id="app.messages.groupsHelp"
-                        defaultMessage="Only the messages of the groups you listen to are kept, from the moment you choose them."
+                        defaultMessage="Only messages from the groups you listen to are saved, starting when you choose them."
                     />
                 </p>
 
                 { phone.failed &&
                     <p className="groupsPicker__error" role="alert">
-                        <FormattedMessage id="app.messages.groupsNotRead" defaultMessage="The groups of the phone could not be read. Try again." />
+                        <FormattedMessage id="app.messages.groupsNotRead" defaultMessage="Couldn't load the phone's groups. Try again." />
                     </p>
                 }
                 { !phone.failed && phone.groups.length === 0 &&
                     <p className="groupsPicker__help">
-                        <FormattedMessage id="app.messages.noPhoneGroups" defaultMessage="The phone linked to this map is in no group." />
+                        <FormattedMessage id="app.messages.noPhoneGroups" defaultMessage="The phone linked to this map isn't in any group." />
                     </p>
                 }
 
@@ -114,7 +114,7 @@ export default function GroupsPicker({ mapId, phone, places, onChange }) {
                                     <p>
                                         <FormattedMessage
                                             id="app.messages.stopHelp"
-                                            defaultMessage="Its new messages will not be kept. The ones already kept stay until they expire, unless you remove them now."
+                                            defaultMessage="New messages won't be saved. Saved ones stay until they expire, unless you delete them now."
                                         />
                                     </p>
                                     <div className="groupsPicker__stopActions">
@@ -127,7 +127,7 @@ export default function GroupsPicker({ mapId, phone, places, onChange }) {
                                             disabled={busy}
                                             onClick={() => setGroup(group, { enabled: false, delete_messages: true })}
                                         >
-                                            <FormattedMessage id="app.messages.stopAndDelete" defaultMessage="Stop and remove its messages" />
+                                            <FormattedMessage id="app.messages.stopAndDelete" defaultMessage="Stop and delete its messages" />
                                         </button>
                                         <button type="button" className="groupsPicker__cancel" onClick={() => setStopping(null)}>
                                             <FormattedMessage id="app.dialog.confirm.cancel" defaultMessage="Cancel" />
@@ -164,7 +164,7 @@ export default function GroupsPicker({ mapId, phone, places, onChange }) {
 
                 { failed &&
                     <p className="groupsPicker__error" role="alert">
-                        <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                        <FormattedMessage id="app.messages.notSaved" defaultMessage="Couldn't save. Try again." />
                     </p>
                 }
             </div>

@@ -120,6 +120,10 @@ however the owner arranged them.
 
 ## Endpoints and validation
 
+**Revisited by [app_survey.md](app_survey.md).** The web moves to new API v2
+endpoints, where the rules for turning the bot on depend on the bot's channels
+(WhatsApp, App). These v1 endpoints stay unchanged.
+
 Both endpoints are under `/map/{map_id}/bot/` and require the caller to be
 the map's owner; anyone else gets `401`, as does a missing map.
 

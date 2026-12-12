@@ -17,14 +17,14 @@ const ACTION_NAMES = {
     highlight: <FormattedMessage id="app.rules.highlight" defaultMessage="Highlight what matched" />,
     suggest_place: <FormattedMessage id="app.rules.suggestPlace" defaultMessage="Suggest place" />,
     suggest_status: <FormattedMessage id="app.rules.suggestStatus" defaultMessage="Suggest status" />,
-    hide: <FormattedMessage id="app.rules.hide" defaultMessage="Hide (dismiss it)" />,
+    hide: <FormattedMessage id="app.rules.hide" defaultMessage="Hide (dismiss)" />,
 };
 
 const MISSING = {
-    description: ["app.rules.missingDescription", "what it is for"],
+    description: ["app.rules.missingDescription", "a name"],
     condition: ["app.rules.missingCondition", "a value in each condition"],
-    noCondition: ["app.rules.missingAnyCondition", "a condition, of the rule or of a suggestion"],
-    action: ["app.rules.missingAction", "something to do"],
+    noCondition: ["app.rules.missingAnyCondition", "a condition (for the rule or a suggestion)"],
+    action: ["app.rules.missingAction", "an action"],
     place: ["app.rules.missingPlace", "the place"],
     status: ["app.rules.missingStatus", "the status"],
 };
@@ -45,7 +45,7 @@ function LookingFor({ rule, type, onChange }) {
                 <span className="ruleForm__whenHelp">
                     <FormattedMessage
                         id="app.rules.placeWhenHelp"
-                        defaultMessage="When the message does not name it, this rule suggests nothing."
+                        defaultMessage="If the message doesn't mention it, the rule suggests nothing."
                     />
                 </span>
             }
@@ -125,7 +125,7 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                 value={rule.description}
                 maxlength={MAX_DESCRIPTION_LENGTH}
                 autocomplete="off"
-                label={text("app.rules.description", "What it is for")}
+                label={text("app.rules.description", "Name")}
                 placeholder={text("app.rules.descriptionExample", "North access closed")}
                 onSlInput={(event) => setRule({ ...rule, description: event.target.value })}
             />
@@ -141,7 +141,7 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                     <p className="ruleCard__warning">
                         <FormattedMessage
                             id="app.rules.broadGroup"
-                            defaultMessage="With “any”, every message of the group meets it, whatever it says. To ask for both, choose “all”."
+                            defaultMessage="With “any”, every message from that group matches, whatever it says. To require both, choose “all”."
                         />
                     </p>
                 }
@@ -149,13 +149,13 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                     <p className="ruleCard__warning">
                         <FormattedMessage
                             id="app.rules.broadNegation"
-                            defaultMessage="With “any”, almost every message meets it: most do not say what it leaves out. Choose “all”."
+                            defaultMessage="With “any”, almost every message matches, since most don't contain the excluded words. Choose “all”."
                         />
                     </p>
                 }
                 { problems.includes("tooMany") &&
                     <p className="messageLinker__notice messageLinker__notice--error">
-                        <FormattedMessage id="app.rules.tooMany" defaultMessage="A rule takes up to {max} conditions." values={{ max: MAX_RULE_CONDITIONS }} />
+                        <FormattedMessage id="app.rules.tooMany" defaultMessage="A rule can have up to {max} conditions." values={{ max: MAX_RULE_CONDITIONS }} />
                     </p>
                 }
             </section>
@@ -206,13 +206,13 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                     <p className="messageLinker__notice">
                         <FormattedMessage
                             id="app.rules.hideHelp"
-                            defaultMessage="The messages it meets go to Dismissed, marked by this rule. They come back with a click."
+                            defaultMessage="Matching messages move to Dismissed, marked with this rule. One click brings them back."
                         />
                     </p>
                 }
                 { problems.includes("highlight") &&
                     <p className="messageLinker__notice">
-                        <FormattedMessage id="app.rules.highlightNeedsText" defaultMessage="To highlight, a condition has to look for a text the message contains." />
+                        <FormattedMessage id="app.rules.highlightNeedsText" defaultMessage="To highlight, add a condition that looks for text in the message." />
                     </p>
                 }
             </section>
@@ -235,7 +235,7 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                 </button>
                 { failed &&
                     <span className="messageLinker__notice messageLinker__notice--error" role="alert">
-                        <FormattedMessage id="app.messages.notSaved" defaultMessage="It could not be saved. Try again." />
+                        <FormattedMessage id="app.messages.notSaved" defaultMessage="Couldn't save. Try again." />
                     </span>
                 }
             </footer>

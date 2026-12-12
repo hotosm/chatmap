@@ -45,6 +45,11 @@ Points. It can never reach owner operations.
   receives the role and never the credentials. A single function,
   `role_in_map`, decides the role (see [Credential coexistence](#credential-coexistence)).
 
+**Extended by [app_survey.md](app_survey.md).** The contributor can also read
+the survey of their maps and upload survey answers to their own Points (A1).
+Unlinking a map, a v1 route, changes as an exception to "API v1 is not touched"
+(A2).
+
 ## Purpose
 
 Let a map's owner invite people who use the app, with a QR, to add Points and

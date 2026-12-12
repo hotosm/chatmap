@@ -48,6 +48,7 @@ from results.error import (
     UnknownPoint,
 )
 from settings import CHATMAP_ENC_KEY
+from store.permissions import CONFIGURE, OWN, READ_MESSAGES, REVIEW, require
 from store.point_tags_store import MESSAGE, RULE, SET, give_tag, lock_point
 from store.suggestions import PENDING, ROW_DEFAULTS, answer_on_link, suggest
 from store.received_messages_store import ReceivedMessage
@@ -90,34 +91,31 @@ def _live_map_of(db, user_id: str) -> str | None:
     return db.execute(select(Map.id).where(Map.owner_id == user_id, Map.is_live)).scalar_one_or_none()
 
 
-def _owned_map(db, map_id: str, user_id: str) -> Map:
-    """The map, when the user owns it. To anyone else it does not exist: its messages are private."""
-    map_obj = db.get(Map, map_id)
-    if map_obj is None or map_obj.owner_id != user_id:
-        raise MapNotFound
-    return map_obj
-
-
-def _owned_live_map(db, map_id: str, user_id: str) -> Map:
-    map_obj = _owned_map(db, map_id, user_id)
+def _live_map_for(db, map_id: str, user_id: str, action: str) -> Map:
+    """The live map, when the user can do the action in it (see store.permissions)."""
+    map_obj = require(db, map_id, user_id, action)
     if not map_obj.is_live:
         raise MapNotLive
     return map_obj
 
 
-def _owned_message(db, message_id: str, user_id: str) -> GroupMessage:
+def _message_for(db, message_id: str, user_id: str, action: str) -> GroupMessage:
     """
-    The message, locked until the transaction ends, when the user owns its
-    map and the map listens to its group. To anyone else it does not exist.
+    The message, locked until the transaction ends, when the user can do the
+    action in its map and the map listens to its group. To anyone without a
+    role in its map it does not exist; to a role that cannot, it is not authorized.
     """
     row = db.execute(
-        select(GroupMessage, Map.owner_id, ChatGroup.enabled)
-        .join(Map, Map.id == GroupMessage.map_id)
+        select(GroupMessage, ChatGroup.enabled)
         .join(ChatGroup, ChatGroup.id == GroupMessage.group_id)
         .where(GroupMessage.id == message_id)
         .with_for_update(of=GroupMessage)
     ).one_or_none()
-    if row is None or row.owner_id != user_id or not row.enabled:
+    if row is None or not row.enabled:
+        raise UnknownMessage(message_id)
+    try:
+        require(db, row.GroupMessage.map_id, user_id, action)
+    except MapNotFound:
         raise UnknownMessage(message_id)
     return row.GroupMessage
 
@@ -327,19 +325,32 @@ class GroupMessagesStore:
         return await asyncio.to_thread(_keep, device, readable)
 
     @classmethod
+    async def owns(cls, map_id: str, user_id: str) -> bool:
+        """Whether the user owns the map: only the phone of the owner is asked for its groups."""
+        with session_scope() as db:
+            try:
+                return db.execute(select(Map.owner_id).where(Map.id == map_id)).scalar_one_or_none() == user_id
+            except SQLAlchemyError as error:
+                logger.error(f"Fetch the owner of map '{map_id}' failed with: {type(error).__name__}")
+                raise StoreUnavailable
+
+    @classmethod
     async def groups(
             cls, map_id: str, user_id: str, phone_groups: list[dict],
     ) -> tuple[list[ChatGroup], dict[str, list[str]], int]:
         """
-        The groups of the phone of the owner of a live map ([{chat, name}],
-        as the connector lists them), each with whether the map listens to
-        it, and the groups it keeps that the phone no longer has. Also the
-        places of the groups it keeps (the ids of their points, by group id)
-        and how many days the map keeps their messages.
+        The groups a live map keeps, with whether it listens to each one, to
+        whoever reads its messages. To its owner, also the groups of their
+        phone ([{chat, name}], as the connector lists them) the map does not
+        keep yet. Also the places of the groups it keeps (the ids of their
+        points, by group id) and how many days the map keeps their messages.
         """
         with session_scope() as db:
             try:
-                map_obj = _owned_live_map(db, map_id, user_id)
+                map_obj = _live_map_for(db, map_id, user_id, READ_MESSAGES)
+                # The phone is the WhatsApp of the owner: only they see the groups the map does not listen to
+                if map_obj.owner_id != user_id:
+                    phone_groups = []
                 kept = {
                     group.chat: group
                     for group in db.execute(select(ChatGroup).where(ChatGroup.map_id == map_id)).scalars()
@@ -367,7 +378,7 @@ class GroupMessagesStore:
         """
         with session_scope() as db:
             try:
-                _owned_live_map(db, map_id, user_id)
+                _live_map_for(db, map_id, user_id, OWN)
                 group = db.execute(
                     select(ChatGroup).where(ChatGroup.map_id == map_id, ChatGroup.chat == chat)
                 ).scalar_one_or_none()
@@ -423,7 +434,7 @@ class GroupMessagesStore:
         """
         with session_scope() as db:
             try:
-                _owned_live_map(db, map_id, user_id)
+                _live_map_for(db, map_id, user_id, CONFIGURE)
                 # Locked, so two changes at once do not mix their places
                 group = db.execute(
                     select(ChatGroup).where(ChatGroup.map_id == map_id, ChatGroup.chat == chat).with_for_update()
@@ -463,7 +474,7 @@ class GroupMessagesStore:
         """How many days a live map keeps the messages of its groups; older ones go on the next prune."""
         with session_scope() as db:
             try:
-                map_obj = _owned_live_map(db, map_id, user_id)
+                map_obj = _live_map_for(db, map_id, user_id, CONFIGURE)
                 map_obj.messages_kept_days = days
                 db.commit()
                 return days
@@ -504,7 +515,7 @@ class GroupMessagesStore:
         """
         with session_scope() as db:
             try:
-                _owned_map(db, map_id, user_id)
+                require(db, map_id, user_id, READ_MESSAGES)
                 if as_of is None:
                     as_of = db.execute(select(func.now())).scalar_one()
                 linked = exists().where(_live_links(GroupMessage.id, GroupMessage.map_id))
@@ -559,7 +570,7 @@ class GroupMessagesStore:
         """
         with session_scope() as db:
             try:
-                message = _owned_message(db, message_id, user_id)
+                message = _message_for(db, message_id, user_id, REVIEW)
                 if message.dismissed_at is not None:
                     raise MessageDismissed(message_id)
 
@@ -615,7 +626,7 @@ class GroupMessagesStore:
         """
         with session_scope() as db:
             try:
-                message = _owned_message(db, message_id, user_id)
+                message = _message_for(db, message_id, user_id, REVIEW)
                 if dismissed and message.dismissed_at is None:
                     if db.execute(select(exists().where(_live_links(message.id, message.map_id)))).scalar():
                         raise MessageLinked(message_id)

@@ -21,6 +21,7 @@ import UpdateButton from "../../components/UpdateButton/index.jsx";
 import EditMapDialog from '../../components/EditMapDialog/index.jsx';
 import { MapTagsOptions } from '../../components/Tags';
 import { MessagesLink, PointMessages, groupMessagesOn, messagesOn, pointPanelCover } from '../../components/Messages';
+import { MANAGE_PEOPLE, OWN, SEE, can } from '../../permissions.js';
 import TabBar from '../../components/TabBar';
 import { usesKeys } from '../../components/Tags';
 import InfoMapDialog from '../../components/InfoMapDialog/index.jsx';
@@ -28,6 +29,8 @@ import Progress from "../../components/Progress/index.jsx";
 import ConfirmDialog from "../../components/ConfirmDialog/index.jsx";
 import DownloadButton from '../../components/DownloadButton';
 import { useConfigContext } from "../../context/ConfigContext.jsx"
+import MapUnavailable from "../../components/MapUnavailable";
+import { PlacesButton, PlacesPanel } from "../../components/Places";
 
 function MapView() {
   const { config } = useConfigContext();
@@ -40,6 +43,7 @@ function MapView() {
   const {
     fetchMapData,
     mapData,
+    mapUnavailable,
     unlinkMap,
     unlinkDevice
   } = useAPI();
@@ -70,7 +74,10 @@ function MapView() {
   // The point whose popup is open: its linked messages show at the side, and the map keeps it out from under them
   const [point, setPoint] = useState(null);
   const pointPanelShown = Boolean(point) && groupMessagesOn(config) && messagesOn(mapData, usesKeys(data));
-  const panelCover = useMemo(() => pointPanelCover(pointPanelShown), [pointPanelShown]);
+  const [placesOpen, setPlacesOpen] = useState(false);
+  const [chosen, setChosen] = useState(null);
+  const placesShown = placesOpen && usesKeys(data) && !pointPanelShown;
+  const panelCover = useMemo(() => pointPanelCover(pointPanelShown || placesShown), [pointPanelShown, placesShown]);
   const [mapDescription, setMapDescription] = useState(null);
 
   const { id } = useParams();
@@ -158,6 +165,17 @@ function MapView() {
   const dataAvailable = data && data.features && data.features.length > 0;
   const hasNewData = data && data.features.filter((f) => f._temporary).length > 0;
 
+  // Private, not there, or not for this account: say so, instead of an empty page
+  if (mapUnavailable) {
+    return (
+      <div className="app">
+        {/* To log in, the button in the middle: one, not two */}
+        <Header noAuth={mapUnavailable === "login"} />
+        <MapUnavailable reason={mapUnavailable} />
+      </div>
+    );
+  }
+
   return (
     <>
       <div className={`app map-view ${!isAuthenticated ? "no-auth" : ""}`}>
@@ -176,10 +194,11 @@ function MapView() {
             />
           }
           <MessagesLink mapData={mapData} data={data} />
-          { dataAvailable && mapData.owner && <>
+          <PlacesButton data={data} open={placesOpen} onToggle={() => setPlacesOpen((open) => !open)} />
+          { dataAvailable && (can(mapData, OWN) || can(mapData, MANAGE_PEOPLE)) && <>
             <ShareButton
               sharing={data.sharing}
-              id={mapData.id}
+              mapData={mapData}
             />
           </>}
 
@@ -205,7 +224,7 @@ function MapView() {
                     <div className="map__options_data">
                     <h3>Data</h3>
 
-                    { dataAvailable && mapData.owner && !mapData.is_live && <>
+                    { dataAvailable && can(mapData, OWN) && !mapData.is_live && <>
                       {/* Add new data to the map */}
                       { !hasNewData &&
                       <FileUpload
@@ -220,7 +239,7 @@ function MapView() {
                     </>}
 
                     {/* Data access */}
-                    { mapData.owner && <>
+                    { can(mapData, SEE) && <>
                       <DownloadButton
                         disabled={hasNewData && newMapData.features.length > 0}
                         url={`${config.API_URL}/export/${mapData.id}`}
@@ -256,7 +275,7 @@ function MapView() {
                     />
 
                     {/* Live options */}
-                    { mapData.is_live && mapData.owner && <>
+                    { mapData.is_live && can(mapData, OWN) && <>
                       <div className="map__options_live">
                         <h3>Live</h3>
                         <p>
@@ -281,10 +300,11 @@ function MapView() {
         {dataAvailable &&
           <>
             <Map
-              showMessageOptions={mapData.owner}
+              can={(action) => can(mapData, action)}
               dataFiles={dataFiles}
               onSelect={setPoint}
               cover={panelCover}
+              chosen={chosen}
             />
             <PointMessages
               mapData={mapData}
@@ -292,7 +312,17 @@ function MapView() {
               point={point}
               onChange={() => fetchMapData(id)}
               onClose={() => setPoint(null)}
+              onBack={placesOpen ? () => setChosen({ id: null, at: Date.now() }) : undefined}
             />
+            { placesShown &&
+              <PlacesPanel
+                mapData={mapData}
+                data={data}
+                onChoose={(feature) => setChosen({ id: feature.properties.id, at: Date.now() })}
+                onChange={() => fetchMapData(id)}
+                onClose={() => setPlacesOpen(false)}
+              />
+            }
             <EditMapDialog
               mapData={{
                 ...mapData,
@@ -317,7 +347,7 @@ function MapView() {
             />
           </>
         }
-        <TabBar mapData={mapData} data={data} />
+        <TabBar mapData={mapData} data={data} places={{ open: placesOpen, onToggle: () => setPlacesOpen((open) => !open) }} />
       </div>
 
       <SettingsDialog

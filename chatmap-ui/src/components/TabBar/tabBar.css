@@ -49,6 +49,13 @@
         text-decoration: none;
     }
 
+    button.tabBar__tab {
+        border: 0;
+        background: none;
+        font-family: inherit;
+        cursor: pointer;
+    }
+
     .tabBar__tab sl-icon {
         font-size: 1.25rem;
     }

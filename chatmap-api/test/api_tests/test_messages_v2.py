@@ -64,7 +64,8 @@ async def test_read_groups_asks_the_connector_for_the_groups_of_the_phone_of_the
     group = SimpleNamespace(id="g-1", chat="c-1", name="North", enabled=True)
     places = {"g-1": ["p-1", "p-2"]}
 
-    with _patch_phone(phone) as phone_groups, _patch_store("groups", return_value=([group], places, 30)) as store:
+    with _patch_phone(phone) as phone_groups, _patch_store("owns", return_value=True), \
+            _patch_store("groups", return_value=([group], places, 30)) as store:
         result = await read_groups(map_id="map-1", user=_user())
 
     phone_groups.assert_awaited_once_with("user-1")
@@ -75,6 +76,16 @@ async def test_read_groups_asks_the_connector_for_the_groups_of_the_phone_of_the
     assert result.kept_days == 30
 
 
+async def test_read_groups_asks_no_phone_for_someone_who_does_not_own_the_map():
+    # The phone of a session is the WhatsApp of that person, not of the map
+    with _patch_phone([{"chat": "hash-9", "name": "Theirs"}]) as phone_groups, \
+            _patch_store("owns", return_value=False), _patch_store("groups", return_value=([], {}, 30)) as store:
+        await read_groups(map_id="map-1", user=_user("user-2"))
+
+    phone_groups.assert_not_awaited()
+    store.assert_awaited_once_with("map-1", "user-2", [])
+
+
 async def test_the_phone_is_only_asked_when_a_group_is_enabled():
     group = SimpleNamespace(chat="c-1", name="North", enabled=False)
 
@@ -83,6 +94,20 @@ async def test_the_phone_is_only_asked_when_a_group_is_enabled():
 
     phone_groups.assert_not_awaited()
     store.assert_awaited_once_with("map-1", "user-1", "c-1", False, False, [])
+
+
+@pytest.mark.parametrize("owner", [True, False])
+async def test_enabling_a_group_asks_only_the_phone_of_the_owner(owner):
+    group = SimpleNamespace(chat="c-1", name="North", enabled=True)
+    phone = [{"chat": "hash-1", "name": "North"}]
+
+    with _patch_phone(phone) as phone_groups, _patch_store("owns", return_value=owner), \
+            _patch_store("set_group", return_value=(group, [])) as store:
+        await update_group(map_id="map-1", group_id="c-1", change=ChatGroupChange(enabled=True), user=_user())
+
+    # Someone else gets no phone: the store then tells them they cannot
+    assert phone_groups.await_count == (1 if owner else 0)
+    store.assert_awaited_once_with("map-1", "user-1", "c-1", True, False, phone if owner else [])
 
 
 @pytest.mark.parametrize("error, status_code", [

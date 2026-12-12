@@ -1,4 +1,5 @@
 import React, {useRef, useEffect, useState} from 'react';
+import { CREATE_PLACES } from "../../permissions.js";
 import {Map as MapGL, GeolocateControl} from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import {osm} from './source';
@@ -17,9 +18,11 @@ const POPUP_ROOM = { width: 330, height: 160, margin: 16 };
  * @param {object} dataFiles Files data
  * @param {function} onSelect Gets the point whose popup is open, or null when it closes
  * @param {object} cover Pixels a panel covers over the map, { right, bottom }: the point chosen is kept out of them
+ * @param {object} chosen A point chosen from outside the map (the list of places): { id, at }; id null closes its popup
  * @returns {React.ReactElement} Map component
  */
-export default function Map({dataFiles, center, zoom, className, onInteract, showMessageOptions, onSelect, cover}) {
+// can: what the person can do in the map (an action of permissions.js → true or false); by default nothing
+export default function Map({dataFiles, center, zoom, className, onInteract, can = () => false, onSelect, cover, chosen}) {
     // A div for the map
     const mapContainer = useRef(null);
     // The Map obejct
@@ -91,7 +94,7 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
 
             // Add geojson data source
             map.current.addSource('locations', {
-                data: mapTags.shown(data),
+                data: mapTags.shown(drawn(data)),
                 type: "geojson"
             });
 
@@ -167,6 +170,9 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
         };
     }, [editingTags, activePopupFeature]);
 
+    const drawn = (mapData) => mapTags.point ?
+        { ...mapData, features: mapData.features.filter((feature) => !feature.properties.removed) } : mapData;
+
     useEffect(() => {
         if (map.current.getSource("locations")) {
 
@@ -175,7 +181,7 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
                 // The filter can also be a value of a key of the map
                 const byValue = mapTags.filter(data.filterTag);
                 {
-                    map.current.getSource('locations').setData(mapTags.shown({
+                    map.current.getSource('locations').setData(mapTags.shown(drawn({
                         ...data,
                         features: data.features.filter(feature =>
                             byValue ? byValue(feature)
@@ -183,16 +189,29 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
                                     feature.properties.tags && feature.properties.tags.split(",").indexOf(data.filterTag) > -1
                                     : !feature.properties.tags
                         )
-                    }));
+                    })));
                 }
             } else {
-                map.current.getSource('locations').setData(mapTags.shown(data));
+                map.current.getSource('locations').setData(mapTags.shown(drawn(data)));
             }
 
             mapTags.paint(map.current, 'pois', pointColor);
 
         }
     }, [data, mapTags]);
+
+    useEffect(() => {
+        if (!chosen || !map.current) return;
+        if (!chosen.id) {
+            popupRef.current && popupRef.current.remove();
+            setActivePopupFeature(null);
+            return;
+        }
+        const feature = dataRef.current.features.find((item) => item.properties.id === chosen.id);
+        if (!feature) return;
+        showFeature(feature);
+        map.current.flyTo({center: feature.geometry.coordinates, zoom: Math.max(map.current.getZoom(), 14)});
+    }, [chosen]);
 
     // Show popup
     useEffect(() => {
@@ -290,11 +309,12 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
         <div className="map-wrap">
             {/* The map and its controls are not mirrored in right to left languages */}
             <div ref={mapContainer} dir="ltr" className={["map", className].join(" ")}/>
-            <MapTools map={map} adding={addingPoint} show={showMessageOptions} onAdd={handleAddPoint}/>
+            <MapTools map={map} adding={addingPoint} show={can(CREATE_PLACES)} onAdd={handleAddPoint}/>
             {map.current && activePopupFeature &&
                 <Popup
                     popupRef={popupRef}
                     feature={activePopupFeature}
+                    features={data.features}
                     dataFiles={dataFiles}
                     onAddTag={handleAddTag}
                     onRemoveTag={handleRemoveTag}
@@ -302,7 +322,7 @@ export default function Map({dataFiles, center, zoom, className, onInteract, sho
                     allTags={Object.keys(tags)}
                     pointTags={mapTags.point}
                     onChange={handleChange}
-                    showMessageOptions={showMessageOptions}
+                    can={can}
                 />
             }
         </div>

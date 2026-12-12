@@ -4,13 +4,22 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from db import MapKey, MapKeyValue, Point, PointTag
-from results.error import ArchivedValue, InvalidTagValue, NotAuthorized, UnknownKey, UnknownTagChange, UnknownValue
+from db import Map, MapKey, MapKeyValue, Point, PointTag
+from results.error import (
+    ArchivedValue,
+    InvalidTagValue,
+    NotAuthorized,
+    UnknownKey,
+    UnknownTagChange,
+    UnknownValue,
+)
 from store.point_tags_store import PointTagsStore, give_tag
 
 STATUS = MapKey(id="k-1", map_id="map-1", key="Status", single=True, closed=True)
 NOTES = MapKey(id="k-2", map_id="map-1", key="Notes", single=False, closed=False)
 
+
+pytestmark = pytest.mark.usefixtures("owners_only")
 
 def _patch_scope(db):
     scope = MagicMock()
@@ -92,10 +101,8 @@ def test_taking_out_a_free_value_needs_the_one_the_point_has():
 
 def _db_point(owner_id="user-1", key=STATUS):
     db = MagicMock()
-    db.execute.return_value.one_or_none.return_value = SimpleNamespace(
-        Point=Point(id="p-1", map_id="map-1"), owner_id=owner_id,
-    )
-    db.get.return_value = key
+    db.execute.return_value.one_or_none.return_value = SimpleNamespace(Point=Point(id="p-1", map_id="map-1"))
+    db.get.side_effect = lambda model, _: Map(id="map-1", owner_id=owner_id) if model is Map else key
     return db
 
 
@@ -113,7 +120,7 @@ async def test_a_point_does_not_take_a_key_of_another_map():
 
 async def test_only_the_owner_sees_the_history():
     db = MagicMock()
-    db.execute.return_value.scalar_one_or_none.return_value = "someone-else"
+    db.execute.return_value.scalar_one_or_none.return_value = Map(id="map-1", owner_id="someone-else")
 
     with _patch_scope(db), pytest.raises(NotAuthorized):
         await PointTagsStore.history("p-1", "user-1")
@@ -121,12 +128,16 @@ async def test_only_the_owner_sees_the_history():
 
 async def test_the_history_tells_the_group_of_each_message():
     db = MagicMock()
-    db.execute.return_value.scalar_one_or_none.return_value = "user-1"
-    rows = [(SimpleNamespace(id=1), "Status", "the north access is open", "Neighbours")]
+    db.execute.return_value.scalar_one_or_none.return_value = Map(id="map-1", owner_id="user-1")
+    change = SimpleNamespace(id=1)
+    rows = [(change, "Status", "the north access is open", "Neighbours")]
     db.execute.return_value.tuples.return_value = rows
 
     with _patch_scope(db):
         assert await PointTagsStore.history("p-1", "user-1") == rows
+        # A viewer sees what changed, not the messages
+        with patch("store.point_tags_store.role_of", return_value="viewer"):
+            assert await PointTagsStore.history("p-1", "user-2") == [(change, "Status", None, None)]
 
     # A change whose message is gone keeps coming, without its group
     query = str(db.execute.call_args_list[1].args[0])
@@ -145,7 +156,9 @@ async def test_undoing_an_unknown_change_fails():
 async def test_a_change_of_a_map_the_point_was_in_before_does_not_come_back():
     # The point moved to map-1; the change is of a key of its old map
     db = _db_point(key=MapKey(id="k-9", map_id="map-2"))
-    db.get.side_effect = [SimpleNamespace(point_id="p-1", key_id="k-9"), MapKey(id="k-9", map_id="map-2")]
+    db.get.side_effect = [
+        SimpleNamespace(point_id="p-1", key_id="k-9"), Map(id="map-1", owner_id="user-1"), MapKey(id="k-9", map_id="map-2"),
+    ]
 
     with _patch_scope(db), pytest.raises(UnknownTagChange):
         await PointTagsStore.set_undone(1, "user-1", True)

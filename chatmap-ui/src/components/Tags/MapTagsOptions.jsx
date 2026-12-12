@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CONFIGURE, can } from "../../permissions.js";
 import { createPortal } from "react-dom";
 import { FormattedMessage } from "react-intl";
 
@@ -8,11 +9,11 @@ import SlIcon from "@shoelace-style/shoelace/dist/react/icon/index.js";
 import MapTagsDialog from "./MapTagsDialog.jsx";
 import { freeTagsInUse, usesKeys, valuesInUse } from "./tags.js";
 
-// The entry of the tags of a map in its options, for its owner. Nothing for a map read without its keys
+// The entry of the tags of a map in its options, for who can set them up. Nothing for a map read without its keys
 export default function MapTagsOptions({ mapData, data, onChange }) {
   const [dialogOpen, setDialogOpen] = useState(false);
 
-  if (!usesKeys(data) || !mapData.owner || !mapData.id) return null;
+  if (!usesKeys(data) || !can(mapData, CONFIGURE) || !mapData.id) return null;
 
   return (
     <div className="map__options_live">

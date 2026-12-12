@@ -1,11 +1,12 @@
 import {useEffect, useRef} from "react";
+import { EDIT_PLACES, OWN, REVIEW } from "../../permissions.js";
 import {IntlProvider} from "react-intl";
 import {createRoot} from "react-dom/client";
 
 import {Popup as PopupGL} from "maplibre-gl";
 import Tagger from '../Tagger';
 import Message from '../Message';
-import { PointTags } from '../Tags';
+import { PlaceTitle, PointTags } from '../Tags';
 import { mediaType } from '../Media';
 import {useIntl} from 'react-intl';
 import {useLanguage} from "../../context/LanguageContext";
@@ -57,6 +58,7 @@ const PopupGLWrapper = ({
 
 export default function Popup({
                                   feature,
+                                  features,
                                   popupRef,
                                   dataFiles,
                                   onAddTag,
@@ -65,7 +67,7 @@ export default function Popup({
                                   allTags,
                                   pointTags,
                                   onChange,
-                                  showMessageOptions,
+                                  can = () => false,
                               }) {
     const intl = useIntl();
     const {lang, messages} = useLanguage();
@@ -94,6 +96,9 @@ export default function Popup({
         }
     }
     const msgType = getMsgType(feature.properties);
+    // On the dashboard the name of a place goes as its title; elsewhere, as its text
+    const shown = pointTags ? feature.properties :
+        { ...feature.properties, message: feature.properties.message || feature.properties.name || "" };
     const survey = feature.properties.survey || [];
 
     return (
@@ -107,25 +112,35 @@ export default function Popup({
             <IntlProvider defaultLocale="en" locale={lang} messages={messages}>
                 {/* The map is left to right, what the popup says goes in the direction of the language */}
                 <div dir={dirOf(lang)} className={`activePopupFeatureContent ${pointTags ? "activePopupFeatureContent--tags" : ""}`}>
+                    {pointTags && !feature.properties.removed &&
+                        <PlaceTitle
+                            key={`title-${feature.properties.id}`}
+                            properties={feature.properties}
+                            features={features}
+                            canEdit={can(OWN)}
+                            namePoint={pointTags.namePoint}
+                            onNamed={properties => onChange({...feature, properties})}
+                        />
+                    }
                     <Message
                         coordinates={feature.geometry.coordinates}
-                        message={feature.properties}
+                        message={shown}
                         dataFiles={dataFiles}
                         msgType={msgType}
                         onRemove={tag => onRemoveMessage(feature)}
-                        showMessageOptions={showMessageOptions}
+                        showMessageOptions={can(EDIT_PLACES)}
                     />
                     {/* When the map has keys, their values and the free tags go in one row */}
                     {pointTags && !feature.properties.removed &&
                         <PointTags
-                            key={feature.properties.id}
+                            key={`tags-${feature.properties.id}`}
                             {...pointTags}
                             properties={feature.properties}
                             allTags={allTags}
                             onChange={properties => onChange({...feature, properties})}
                             onAddTag={tag => onAddTag(tag, feature)}
                             onRemoveTag={tag => onRemoveTag(tag, feature)}
-                            showEditOptions={showMessageOptions}
+                            showEditOptions={can(REVIEW)}
                         />
                     }
                     {survey.length > 0 &&
@@ -151,7 +166,7 @@ export default function Popup({
                             tags={(feature.properties.tags || "").split(",").filter(x => x)}
                             onAddTag={tag => onAddTag(tag, feature)}
                             onRemoveTag={tag => onRemoveTag(tag, feature)}
-                            showEditOptions={showMessageOptions}
+                            showEditOptions={can(EDIT_PLACES)}
                         /> : ""}
                 </div>
             </IntlProvider>

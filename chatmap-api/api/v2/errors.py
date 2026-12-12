@@ -3,6 +3,7 @@ from fastapi import HTTPException
 from results.error import (
     AlreadyLinked,
     ArchivedValue,
+    InvalidMember,
     InvalidRule,
     InvalidTagValue,
     KeyInUse,
@@ -12,12 +13,16 @@ from results.error import (
     MessageDismissed,
     MessageLinked,
     NotAuthorized,
+    PlaceNameTaken,
+    PointHasHistory,
+    PointNotHidden,
     StoreUnavailable,
     TooManyKeys,
     TooManyPlaces,
     TooManyRules,
     UnknownGroup,
     UnknownKey,
+    UnknownMember,
     UnknownMessage,
     UnknownPoint,
     UnknownRule,
@@ -36,6 +41,10 @@ ERRORS = {
     MapNotLive: (409, "Only a live map listens to chat groups."),
     UnknownMessage: (404, "Message not found."),
     UnknownPoint: (404, "Point not found."),
+    PointNotHidden: (409, "Hide the point from the map before deleting it."),
+    PointHasHistory: (409, "The point has a history: it can only be hidden."),
+    PlaceNameTaken: (409, "A place of this map already has that name."),
+    UnknownMember: (404, "That person is not in the map."),
     MessageDismissed: (409, "The message is dismissed."),
     MessageLinked: (409, "A message linked to a point cannot be dismissed: its links are undone first."),
     AlreadyLinked: (409, "The message already gives that value to the point."),
@@ -59,7 +68,7 @@ async def call_store(store_call):
     """Await a call to a tag or message store, telling its errors over HTTP."""
     try:
         return await store_call
-    except (InvalidTagValue, InvalidRule) as error:
+    except (InvalidTagValue, InvalidRule, InvalidMember) as error:
         raise HTTPException(status_code=422, detail=error.reason)
     except tuple(ERRORS) as error:
         status_code, detail = ERRORS[type(error)]

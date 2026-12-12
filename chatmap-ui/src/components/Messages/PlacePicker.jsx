@@ -27,7 +27,7 @@ function Status({ status }) {
     if (!status.last) return <span className="pill placePicker__status placePicker__status--expired">{expired}</span>;
     const ago = status.expiredAt && timeAgo(status.expiredAt);
     const title = intl.formatMessage(
-        { id: "app.messages.expiredSince", defaultMessage: "{value}, expired {ago}: nobody confirmed it since" },
+        { id: "app.messages.expiredSince", defaultMessage: "{value} expired {ago}. No one has confirmed it since." },
         { value: status.last.value, ago: ago ? intl.formatRelativeTime(ago.value, ago.unit, { numeric: "auto" }) : "" },
     );
     return (
@@ -138,7 +138,7 @@ export default function PlacePicker({ places, place, onPick, disabled, coords, f
     // Choosing where a new place goes, on the small map
     const choosing = naming !== null && !coords;
     const nameOf = (item) => item.name ||
-        intl.formatMessage({ id: "app.messages.placeWithoutName", defaultMessage: "Place without name" });
+        intl.formatMessage({ id: "app.messages.placeWithoutName", defaultMessage: "Unnamed place" });
 
     const title = <FormattedMessage id="app.messages.choosePlace" defaultMessage="Choose place" />;
     const trigger = (slot) =>
@@ -187,7 +187,7 @@ export default function PlacePicker({ places, place, onPick, disabled, coords, f
                             )}
                             { found.length === 0 &&
                                 <p className="messagePicker__empty">
-                                    <FormattedMessage id="app.messages.noPlaces" defaultMessage="No place of the map has that name." />
+                                    <FormattedMessage id="app.messages.noPlaces" defaultMessage="No place on this map has that name." />
                                 </p>
                             }
                         </div>
@@ -207,7 +207,7 @@ export default function PlacePicker({ places, place, onPick, disabled, coords, f
                                         <SlIcon name="plus-lg" />
                                         { coords ?
                                             <FormattedMessage id="app.messages.createHere" defaultMessage="Create a new place at this location" /> :
-                                            <FormattedMessage id="app.messages.createPointed" defaultMessage="Create a new place, pointing where it is" />
+                                            <FormattedMessage id="app.messages.createPointed" defaultMessage="Create a new place and mark it on the map" />
                                         }
                                     </button>
                                 }
@@ -240,14 +240,14 @@ export default function PlacePicker({ places, place, onPick, disabled, coords, f
                             <p className="messageLinker__notice messageLinker__notice--error" role="alert">
                                 <FormattedMessage
                                     id="app.messages.nameTaken"
-                                    defaultMessage="“{name}” is a place already: choose it in the list."
+                                    defaultMessage="“{name}” already exists. Pick it from the list."
                                     values={{ name: <bdi>{taken.name}</bdi> }}
                                 />
                             </p>
                         }
                         { notCreated &&
                             <p className="messageLinker__notice messageLinker__notice--error" role="alert">
-                                <FormattedMessage id="app.messages.notCreated" defaultMessage="The place could not be created. Try again." />
+                                <FormattedMessage id="app.messages.notCreated" defaultMessage="Couldn't create the place. Try again." />
                             </p>
                         }
                     </div>

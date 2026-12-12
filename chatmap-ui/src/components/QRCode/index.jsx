@@ -70,7 +70,7 @@ function QRCode({ img }) {
                             </strong>
                             &nbsp;
                             <FormattedMessage
-                                id = "app.linked.linkYourDevice.onIphone"
+                                id = "app.linked.linkYourDevice.oniPhone"
                                 defaultMessage="on iPhone"
                             />
                         </li>

@@ -22,6 +22,7 @@ from results.error import (
     MapNotLive,
     MessageDismissed,
     MessageLinked,
+    NotAuthorized,
     StoreUnavailable,
     TooManyPlaces,
     UnknownGroup,
@@ -39,6 +40,8 @@ from store.group_messages_store import (
     pseudonym,
 )
 from store.received_messages_store import ReceivedMessage
+
+pytestmark = pytest.mark.usefixtures("owners_only")
 
 
 def _patch_scope(db):
@@ -345,6 +348,24 @@ async def test_the_groups_of_the_phone_say_which_ones_the_map_listens_to():
     assert [(group.name, group.enabled) for group in groups] == [("North", True), ("South", False), ("Old", False)]
     assert groups[1].chat == pseudonym("map-1", "chat-2")
     assert kept_days == 30
+
+
+@pytest.mark.parametrize("role, sees", [("admin", True), ("validator", True), ("viewer", False)])
+async def test_who_reads_the_messages_sees_the_groups_the_map_keeps_but_not_the_phone(role, sees):
+    db = MagicMock()
+    db.get.return_value = _map()
+    kept = ChatGroup(chat=pseudonym("map-1", "chat-1"), name="North", enabled=True)
+    db.execute.return_value = _result(scalars=[kept])
+
+    with _patch_scope(db), patch("store.permissions.role_of", return_value=role):
+        call = GroupMessagesStore.groups("map-1", "user-2", _phone(("chat-1", "North"), ("chat-2", "South")))
+        if sees:
+            groups, _, _ = await call
+            # The phone is the WhatsApp of the owner: its other groups are not for anyone else
+            assert [group.name for group in groups] == ["North"]
+        else:
+            with pytest.raises(NotAuthorized):
+                await call
 
 
 # ---- set_group ----
@@ -670,7 +691,7 @@ def _patch_link(message=None, point=None, key=STATUS, twice=None, given=None):
     db.execute.return_value.scalars.return_value.first.return_value = twice
     patches = (
         _patch_scope(db),
-        patch("store.group_messages_store._owned_message", return_value=message or _group_message()),
+        patch("store.group_messages_store._message_for", return_value=message or _group_message()),
         patch("store.group_messages_store.lock_point", return_value=point or _point()),
         patch("store.group_messages_store.give_tag", return_value=given or (_tag_change(), [_point_tag()])),
     )
@@ -748,7 +769,7 @@ def _patch_dismiss(message, linked=False):
     db.get.return_value = ChatGroup(id="g-1", chat="c-1")
     return db, (
         _patch_scope(db),
-        patch("store.group_messages_store._owned_message", return_value=message),
+        patch("store.group_messages_store._message_for", return_value=message),
         patch("store.group_messages_store._links_of", return_value={}),
     )
 

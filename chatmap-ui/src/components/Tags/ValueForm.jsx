@@ -123,7 +123,7 @@ export default function ValueForm({ value, loading, onSave, onArchive, onCancel 
 
       <div className="tags__words">
         <span className="tags__wordsLabel">
-          <FormattedMessage id="app.tags.wordsLabel" defaultMessage="Words and emojis that say it" />
+          <FormattedMessage id="app.tags.wordsLabel" defaultMessage="Words and emojis for it" />
         </span>
         <Values
           condition={{ field: CONTENT, operator: CONTAINS, values: words }}
@@ -135,7 +135,7 @@ export default function ValueForm({ value, loading, onSave, onArchive, onCancel 
         <span className="tags__wordsHelp">
           <FormattedMessage
             id="app.tags.wordsHelp"
-            defaultMessage="As people write it in the chats, in any language: مسكر, cerrado, 🔴. A line that names a place and says one of them suggests this option for it; a person confirms."
+            defaultMessage="How people write it in chats, in any language: مسكر, cerrado, 🔴. When a line names a place and one of these, this option is suggested for it; a person confirms."
           />
         </span>
       </div>

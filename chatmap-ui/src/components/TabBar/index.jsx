@@ -12,6 +12,7 @@ import "./tabBar.css";
 // The name of each tab
 const LABELS = {
     map: { id: "app.tabBar.map", defaultMessage: "Map" },
+    places: { id: "app.places.tab", defaultMessage: "Places" },
     messages: { id: "app.messages.title", defaultMessage: "Messages" },
 };
 
@@ -22,13 +23,17 @@ const LABELS = {
  *
  * @param {object} mapData The map
  * @param {object} data What is shown of it, to know if it is read with its keys
+ * @param {object} places On the map page, its list of places: { open, onToggle }; its tab opens and closes it
  */
-export default function TabBar({ mapData, data }) {
+export default function TabBar({ mapData, data, places }) {
     const intl = useIntl();
     const { config } = useConfigContext();
     const { pathname } = useLocation();
     const withMessages = groupMessagesOn(config) && messagesOn(mapData, usesKeys(data));
-    const tabs = mapTabs({ mapId: mapData && mapData.id, withMessages, path: pathname });
+    const tabs = mapTabs({
+        mapId: mapData && mapData.id, withMessages, path: pathname,
+        withPlaces: Boolean(places) && usesKeys(data), placesOpen: Boolean(places && places.open),
+    });
     if (tabs.length === 0) return null;
 
     return (
@@ -36,14 +41,27 @@ export default function TabBar({ mapData, data }) {
             <ul className="tabBar__tabs">
                 { tabs.map((tab) => (
                     <li key={tab.id}>
-                        <a
-                            className="tabBar__tab"
-                            href={pageOf(tab.path)}
-                            aria-current={tab.active ? "page" : undefined}
-                        >
-                            <SlIcon name={tab.icon} aria-hidden="true" />
-                            <span>{intl.formatMessage(LABELS[tab.id])}</span>
-                        </a>
+                        { tab.toggle ?
+                            <button
+                                type="button"
+                                className="tabBar__tab"
+                                aria-pressed={tab.active}
+                                aria-current={tab.active ? "page" : undefined}
+                                onClick={() => places.onToggle()}
+                            >
+                                <SlIcon name={tab.icon} aria-hidden="true" />
+                                <span>{intl.formatMessage(LABELS[tab.id])}</span>
+                            </button> :
+                            <a
+                                className="tabBar__tab"
+                                href={pageOf(tab.path)}
+                                aria-current={tab.active ? "page" : undefined}
+                                onClick={tab.id === "map" && places && places.open ? (event) => { event.preventDefault(); places.onToggle(); } : undefined}
+                            >
+                                <SlIcon name={tab.icon} aria-hidden="true" />
+                                <span>{intl.formatMessage(LABELS[tab.id])}</span>
+                            </a>
+                        }
                     </li>
                 )) }
             </ul>

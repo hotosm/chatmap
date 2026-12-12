@@ -63,18 +63,18 @@
 }
 
 /* "On the map": dark, the one that rules */
+/* What a change is now (in force, expired, taken out): a word with an icon, not a pill, so it does not read as one more value */
 .placeHistory__state {
-    min-height: 22px;
-    padding-inline: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    color: var(--hot-color-gray-600);
     font-size: var(--hot-font-size-x-small);
-    font-weight: var(--hot-font-weight-bold);
-    letter-spacing: .04em;
-    text-transform: uppercase;
+    font-weight: var(--hot-font-weight-semibold);
 }
 
-.pill.placeHistory__state:not(.pill--outline) {
-    background-color: var(--hot-color-neutral-950);
-    color: var(--hot-color-neutral-0);
+.placeHistory__state--inForce {
+    color: var(--hot-color-success-700, #1B5E20);
 }
 
 .placeHistory__note {

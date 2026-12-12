@@ -4,9 +4,10 @@ from datetime import datetime, timezone
 from sqlalchemy.exc import SQLAlchemyError
 
 from db import session_scope
-from results.error import MapNotFound, StoreUnavailable
+from results.error import StoreUnavailable
 from store.invitations.model import Invitation, new_token
 from store.invitations.repository import insert, lock_owner_of, revoke_current
+from store.permissions import MANAGE_PEOPLE, require
 
 logger = logging.getLogger(__name__)
 
@@ -20,13 +21,12 @@ class InvitationStore:
 
         with session_scope() as db:
             try:
-                owner_id = lock_owner_of(db, map_id)
+                # Locked, so two invitations at once do not both stay current
+                lock_owner_of(db, map_id)
+                require(db, map_id, user_id, MANAGE_PEOPLE)
             except SQLAlchemyError as error:
                 logger.error(f"Fetch map '{map_id}' for invitation failed with: '{error}'")
                 raise StoreUnavailable
-
-            if owner_id != user_id:
-                raise MapNotFound
 
             try:
                 revoke_current(db, map_id, now)

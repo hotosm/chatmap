@@ -56,7 +56,7 @@ export default function MapTagsDialog({ open, setOpen, mapId, keys, inUse, freeT
   const replace = (saved) => keys.map((key) => key.id === saved.id ? saved : key);
   const notSaved = intl.formatMessage({
     id: "app.tags.notSaved",
-    defaultMessage: "It could not be saved. Names cannot repeat, and an option some point has can only be archived.",
+    defaultMessage: "Couldn't save. Names must be unique, and options in use can only be archived.",
   });
 
   const saveKey = (key) => editing.key.id ?
@@ -94,13 +94,13 @@ export default function MapTagsDialog({ open, setOpen, mapId, keys, inUse, freeT
     () => removeKey(mapId, key.id),
     intl.formatMessage({
       id: "app.tags.notRemoved",
-      defaultMessage: "Only a tag never given to a point can be removed. Archive it instead.",
+      defaultMessage: "Only tags no point has used can be deleted. Archive it instead.",
     }),
     () => keys.filter((item) => item.id !== key.id),
   );
 
   const title = !editing ?
-    <FormattedMessage id="app.tags.mapTags" defaultMessage="Tags of the map" /> :
+    <FormattedMessage id="app.tags.mapTags" defaultMessage="Map tags" /> :
     editing.value ?
       (editing.value.id ?
         <FormattedMessage id="app.tags.editOption" defaultMessage="Edit option of {key}" values={{ key: editing.key.key }} /> :
@@ -228,7 +228,7 @@ export default function MapTagsDialog({ open, setOpen, mapId, keys, inUse, freeT
       }}
       okText={{ id: "app.tags.removeKey", defaultMessage: "Remove" }}
     >
-      <FormattedMessage id="app.tags.confirmRemoveText" defaultMessage="It cannot be undone." />
+      <FormattedMessage id="app.tags.confirmRemoveText" defaultMessage="This can't be undone." />
     </ConfirmDialog>
   </>);
 };
@@ -312,7 +312,7 @@ function KeySection({
 
       { keyItem.closed && values.length === 0 &&
         <p className="tags__muted tags__empty">
-          <FormattedMessage id="app.tags.noOptions" defaultMessage="It has no options yet." />
+          <FormattedMessage id="app.tags.noOptions" defaultMessage="No options yet." />
         </p>
       }
       <ul className="tags__values">

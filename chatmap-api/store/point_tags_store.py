@@ -20,6 +20,7 @@ from db import ChatGroup, GroupMessage, Map, MapKey, MapKeyValue, Point, PointTa
 from results.error import (
     ArchivedValue,
     InvalidTagValue,
+    MapNotFound,
     NotAuthorized,
     StoreUnavailable,
     UnknownKey,
@@ -27,6 +28,7 @@ from results.error import (
     UnknownValue,
 )
 from store.map_keys_store import readable
+from store.permissions import READ_MESSAGES, REVIEW, SEE, actions_of, require, role_of
 
 logger = logging.getLogger(__name__)
 
@@ -44,16 +46,21 @@ UNKNOWN = "unknown"
 
 def lock_point(db, point_id: str):
     """
-    The point and the owner of its map, locked until the transaction ends,
-    or None when there is no such point.
+    The point (row.Point), locked until the transaction ends, or None when
+    there is no such point.
     """
-    query = (
-        select(Point, Map.owner_id)
-        .join(Map, Map.id == Point.map_id)
-        .where(Point.id == point_id)
-        .with_for_update(of=Point)
-    )
+    query = select(Point).where(Point.id == point_id).with_for_update()
     return db.execute(query).one_or_none()
+
+
+def _may(db, row, user_id: str, action: str) -> None:
+    """When there is the point of a locked row and the person can do the action in its map; else not authorized."""
+    if row is None:
+        raise NotAuthorized
+    try:
+        require(db, row.Point.map_id, user_id, action)
+    except MapNotFound:
+        raise NotAuthorized
 
 
 def _identity(change: PointTagChange, key: MapKey):
@@ -205,20 +212,21 @@ class PointTagsStore:
         """
         The changes of the tags of a point, newest first, with the name of
         their key, and the text of the message they come from and the name of
-        its group (None when they come from none, or it is gone). It tells
-        who did what, so only the owner of the map sees it.
+        its group (None when they come from none, or it is gone, or the
+        person cannot read the messages of the map). It tells who did what,
+        so only people with a role in the map see it.
         """
         with session_scope() as db:
             try:
-                owner_id = db.execute(
-                    select(Map.owner_id).join(Point, Point.map_id == Map.id).where(Point.id == point_id)
+                map_obj = db.execute(
+                    select(Map).join(Point, Point.map_id == Map.id).where(Point.id == point_id)
                 ).scalar_one_or_none()
-
-                if owner_id is None or owner_id != user_id:
+                actions = actions_of(role_of(db, map_obj, user_id)) if map_obj is not None else set()
+                if SEE not in actions:
                     raise NotAuthorized
 
                 # Changes of the keys of a map the point was in before are not this map's
-                return list(db.execute(
+                changes = list(db.execute(
                     select(PointTagChange, MapKey.key, GroupMessage.text, ChatGroup.name)
                     .join(MapKey, MapKey.id == PointTagChange.key_id)
                     .join(Point, Point.id == PointTagChange.point_id)
@@ -227,6 +235,9 @@ class PointTagsStore:
                     .where(PointTagChange.point_id == point_id, MapKey.map_id == Point.map_id)
                     .order_by(PointTagChange.happened_at.desc(), PointTagChange.id.desc())
                 ).tuples())
+                if READ_MESSAGES not in actions:
+                    return [(change, key, None, None) for change, key, _, _ in changes]
+                return changes
             except SQLAlchemyError as error:
                 logger.error(f"Fetch tag history of point '{point_id}' failed with: '{error}'")
                 raise StoreUnavailable
@@ -245,8 +256,7 @@ class PointTagsStore:
                     raise UnknownTagChange(change_id)
 
                 row = lock_point(db, change.point_id)
-                if row is None or row.owner_id != user_id:
-                    raise NotAuthorized
+                _may(db, row, user_id, REVIEW)
 
                 key = db.get(MapKey, change.key_id)
                 # A change of a map the point was in before cannot come back
@@ -310,7 +320,7 @@ class PointTagsStore:
         """
         with session_scope() as db:
             try:
-                map_obj, owner = readable(db, map_id, user_id)
+                map_obj, edits_places = readable(db, map_id, user_id)
                 if map_obj is None:
                     return None
                 # A point only shows tags of the keys of its own map
@@ -324,8 +334,8 @@ class PointTagsStore:
                     .where(Point.map_id == map_id, MapKey.map_id == map_id)
                     .order_by(PointTag.point_id, MapKey.position, PointTag.id)
                 )
-                # Removed points are only shown to the owner of the map
-                if not owner:
+                # Removed points are only shown to who can bring them back
+                if not edits_places:
                     query = query.where(Point.removed.is_(False))
                 return db.execute(query).all()
             except SQLAlchemyError as error:
@@ -346,8 +356,7 @@ class PointTagsStore:
         with session_scope() as db:
             try:
                 row = lock_point(db, point_id)
-                if row is None or row.owner_id != user_id:
-                    raise NotAuthorized
+                _may(db, row, user_id, REVIEW)
 
                 key = db.get(MapKey, key_id)
                 # A point only takes keys of its own map

@@ -39,10 +39,10 @@ function MessageLocation({ location, near, alone }) {
                         near ?
                             <FormattedMessage
                                 id="app.messages.onlyLocationNear"
-                                defaultMessage="A location, without text, {distance} from {place}"
+                                defaultMessage="Location only, {distance} from {place}"
                                 values={{ distance: <Distance meters={near.meters} />, place: <strong>{near.name}</strong> }}
                             /> :
-                            <FormattedMessage id="app.messages.onlyLocation" defaultMessage="A location, without text" />
+                            <FormattedMessage id="app.messages.onlyLocation" defaultMessage="Location only, no text" />
                     : near ?
                         <FormattedMessage
                             id="app.messages.locationNear"
@@ -58,7 +58,7 @@ function MessageLocation({ location, near, alone }) {
             { coords &&
                 <SlIconButton
                     name="copy"
-                    label={intl.formatMessage({ id: "app.messages.copyLocation", defaultMessage: "Copy the coordinates" })}
+                    label={intl.formatMessage({ id: "app.messages.copyLocation", defaultMessage: "Copy coordinates" })}
                     onClick={() => navigator.clipboard?.writeText(coords.join(","))}
                 />
             }
@@ -75,7 +75,7 @@ function DismissBlocked() {
     const why = useId();
     const reason = intl.formatMessage({
         id: "app.messages.dismissLinked",
-        defaultMessage: "It is linked to a place. Undo its links to dismiss it.",
+        defaultMessage: "This message is linked to a place. Undo the link to dismiss it.",
     });
 
     return (
@@ -84,7 +84,7 @@ function DismissBlocked() {
                 type="button"
                 className="messageCard__dismissBlocked"
                 aria-disabled="true"
-                aria-label={intl.formatMessage({ id: "app.messages.dismiss", defaultMessage: "Dismiss: it says nothing about the places" })}
+                aria-label={intl.formatMessage({ id: "app.messages.dismiss", defaultMessage: "Dismiss (not about any place)" })}
                 aria-describedby={why}
             >
                 <SlIcon name="x-lg" />
@@ -131,7 +131,7 @@ export default function MessageCard({ message, groupName, near, onDismiss, linke
                     <SlIconButton
                         className="messageCard__dismiss"
                         name="x-lg"
-                        label={intl.formatMessage({ id: "app.messages.dismiss", defaultMessage: "Dismiss: it says nothing about the places" })}
+                        label={intl.formatMessage({ id: "app.messages.dismiss", defaultMessage: "Dismiss (not about any place)" })}
                         onClick={onDismiss}
                     /> :
                     linked && <DismissBlocked />

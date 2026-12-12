@@ -5,7 +5,7 @@ import { useIntl } from "react-intl";
 export default function useGroupName() {
     const intl = useIntl();
     return useCallback(
-        (name) => name || intl.formatMessage({ id: "app.messages.groupWithoutName", defaultMessage: "Group without a name" }),
+        (name) => name || intl.formatMessage({ id: "app.messages.groupWithoutName", defaultMessage: "Unnamed group" }),
         [intl],
     );
 }

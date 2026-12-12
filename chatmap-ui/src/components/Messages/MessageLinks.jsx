@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { FormattedMessage } from "react-intl";
 
-import { ValueChip } from "../Tags";
+import { ValueChip, placeName } from "../Tags";
 import { liveLinks } from "./messages.js";
 
 /**
@@ -18,9 +18,9 @@ export default function MessageLinks({ message, mapData, onUndo, shown = [] }) {
     const links = liveLinks(message).filter((link) => !shown.includes(link.change_id));
     if (links.length === 0) return null;
 
-    const placeName = (pointId) => {
+    const placeNameOf = (pointId) => {
         const feature = (mapData.features || []).find((item) => item.properties.id === pointId);
-        return feature ? feature.properties.message : "";
+        return placeName(feature);
     };
     const valueOf = (link) => {
         const key = (mapData.keys || []).find((item) => item.id === link.key_id);
@@ -39,7 +39,7 @@ export default function MessageLinks({ message, mapData, onUndo, shown = [] }) {
             { links.map((link) =>
                 <li key={link.change_id} className="messageLinks__link">
                     <span aria-hidden="true" className="messageLinks__arrow">→</span>
-                    <strong>{placeName(link.point_id)}</strong>
+                    <strong>{placeNameOf(link.point_id)}</strong>
                     <ValueChip value={valueOf(link)} />
                     <button
                         type="button"
@@ -53,7 +53,7 @@ export default function MessageLinks({ message, mapData, onUndo, shown = [] }) {
             )}
             { failed &&
                 <li className="messageLinker__notice messageLinker__notice--error" role="alert">
-                    <FormattedMessage id="app.messages.notUndone" defaultMessage="It could not be undone. Try again." />
+                    <FormattedMessage id="app.messages.notUndone" defaultMessage="Couldn't undo. Try again." />
                 </li>
             }
         </ul>

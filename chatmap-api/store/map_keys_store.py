@@ -10,17 +10,19 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
-from db import Map, MapKey, MapKeyValue, PointTag, PointTagChange, SharePermission, session_scope
+from db import Map, MapKey, MapKeyValue, PointTag, PointTagChange, session_scope
 from results.error import (
     InvalidTagValue,
     KeyInUse,
     KeyNameTaken,
+    MapNotFound,
     NotAuthorized,
     StoreUnavailable,
     TooManyKeys,
     UnknownKey,
     ValueInUse,
 )
+from store.permissions import CONFIGURE, EDIT_PLACES, SEE, actions_of, require, role_of
 
 logger = logging.getLogger(__name__)
 
@@ -78,19 +80,19 @@ def save_values(db, key: MapKey, values: list[dict]) -> None:
 
 
 def readable(db, map_id: str, user_id: str | None) -> tuple[Map | None, bool]:
-    """The map when the user can see it (its owner, or anyone if public), and if it is the owner."""
-    map_obj = db.get(Map, map_id)
-    if map_obj is None:
+    """The map when the user can see it (a role in it, or anyone if public), and if they can edit its places."""
+    try:
+        map_obj = require(db, map_id, user_id, SEE)
+    except MapNotFound:
         return None, False
-    owner = map_obj.owner_id == user_id
-    if map_obj.sharing != SharePermission.PUBLIC and not owner:
-        return None, False
-    return map_obj, owner
+    return map_obj, EDIT_PLACES in actions_of(role_of(db, map_obj, user_id))
 
 
 def _owned(db, map_id: str, user_id: str) -> None:
-    map_obj = db.get(Map, map_id)
-    if map_obj is None or map_obj.owner_id != user_id:
+    """The keys of a map are set up by who can configure it."""
+    try:
+        require(db, map_id, user_id, CONFIGURE)
+    except MapNotFound:
         raise NotAuthorized
 
 
