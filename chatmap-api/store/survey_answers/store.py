@@ -13,7 +13,7 @@ from store.survey_responses_store import SurveyResponsesStore
 logger = logging.getLogger(__name__)
 
 
-def _point_for(point_id: str, credentials: Credentials):
+def _authorized_point(point_id: str, credentials: Credentials):
     with session_scope() as db:
         try:
             target = answer_target(db, point_id)
@@ -40,7 +40,7 @@ class SurveyAnswerStore:
     async def answer(cls, point_id: str, credentials: Credentials, question_id: str, question: str,
                      answer: str, answered_at: datetime | None = None, option_number: int | None = None,
                      options: list[str] | None = None) -> None:
-        target = _point_for(point_id, credentials)
+        target = _authorized_point(point_id, credentials)
 
         # Decided when the answer arrives, whenever it was answered: the phone may have kept it offline
         if not (target.bot_active and target.on_app):
@@ -53,6 +53,6 @@ class SurveyAnswerStore:
 
     @classmethod
     async def delete_answers(cls, point_id: str, credentials: Credentials) -> None:
-        target = _point_for(point_id, credentials)
+        target = _authorized_point(point_id, credentials)
 
         await SurveyResponsesStore.delete_responses(map_id=target.map_id, point_id=point_id)
