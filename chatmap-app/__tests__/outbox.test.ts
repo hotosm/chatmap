@@ -8,6 +8,7 @@ import {
     type Outbox,
     type Outcome,
     type PerformRequest,
+    type RejectedEvent,
     type SettledEvent,
 } from '@/points/outbox';
 import {createStorage, type Driver, type Storage} from '@/storage';
@@ -25,6 +26,7 @@ type Harness = {
     outbox: Outbox;
     performed: PerformRequest[];
     settled: SettledEvent[];
+    rejected: RejectedEvent[];
     logged: string[];
     online: {value: boolean};
     respond: {current: (request: PerformRequest) => Promise<Outcome> | Outcome};
@@ -34,6 +36,7 @@ async function startHarness(driver: Driver = openNodeSqliteDriver()): Promise<Ha
     const storage = await createStorage(driver, MODULES);
     const performed: PerformRequest[] = [];
     const settled: SettledEvent[] = [];
+    const rejected: RejectedEvent[] = [];
     const logged: string[] = [];
     const online = {value: true};
     const respond: Harness['respond'] = {current: () => DONE};
@@ -47,13 +50,17 @@ async function startHarness(driver: Driver = openNodeSqliteDriver()): Promise<Ha
 
             return respond.current(request);
         },
+        onRejected: async (db, event) => {
+            rejected.push(event);
+            await db.run('UPDATE owners SET note = ? WHERE id = ?', [`rejected ${event.kind}`, event.lane]);
+        },
         onSettled: async (db, event) => {
             settled.push(event);
             await db.run('UPDATE owners SET note = ? WHERE id = ?', [`settled ${event.completed}`, event.lane]);
         },
     });
 
-    return {storage, outbox, performed, settled, logged, online, respond};
+    return {storage, outbox, performed, settled, rejected, logged, online, respond};
 }
 
 async function addLane(
@@ -323,6 +330,66 @@ describe('a rejection', () => {
     });
 });
 
+describe('telling the owner about a rejection', () => {
+    it('gives the kind of the operation, the reason, and whether it ends the lane, in the same transaction', async () => {
+        const harness = await startHarness();
+        harness.respond.current = (request) =>
+            request.kind === 'media' ? {status: 'rejected', reason: 'unsupported_media_type'} : DONE;
+
+        await addLane(harness, 'point-1', ['location', 'media'], {close: false});
+        await harness.outbox.whenIdle();
+
+        expect(harness.rejected).toEqual([
+            {lane: 'point-1', kind: 'media', reason: 'unsupported_media_type', ends_lane: false},
+        ]);
+        expect(
+            await harness.storage.read((db) => db.first('SELECT note FROM owners WHERE id = ?', ['point-1'])),
+        ).toEqual({note: 'rejected media'});
+    });
+
+    it('says when the rejection ends the lane', async () => {
+        const harness = await startHarness();
+        harness.respond.current = () => ({status: 'rejected', reason: 'not_authorized', ends_lane: true});
+
+        await addLane(harness, 'point-1', ['location'], {close: false});
+        await harness.outbox.whenIdle();
+
+        expect(harness.rejected).toEqual([
+            {lane: 'point-1', kind: 'location', reason: 'not_authorized', ends_lane: true},
+        ]);
+    });
+
+    it('says nothing about what was done, what is to be retried, or what got stuck', async () => {
+        const harness = await startHarness();
+        harness.respond.current = (request) => {
+            if (request.lane === 'point-2') {
+                return {status: 'stuck'};
+            }
+
+            return DONE;
+        };
+
+        await addLane(harness, 'point-1', ['location']);
+        await addLane(harness, 'point-2', ['location']);
+        await harness.outbox.whenIdle();
+
+        expect(harness.rejected).toEqual([]);
+    });
+
+    it('says nothing when the lane was removed while the operation was being sent', async () => {
+        const harness = await startHarness();
+        const gate = deferred<Outcome>();
+        harness.respond.current = () => gate.released;
+        await addLane(harness, 'point-1', ['location']);
+
+        await harness.storage.transaction((db) => harness.outbox.remove(db, 'point-1'));
+        gate.release({status: 'rejected', reason: 'not_authorized'});
+        await harness.outbox.whenIdle();
+
+        expect(harness.rejected).toEqual([]);
+    });
+});
+
 describe('telling the owner once', () => {
     it('does not tell again when a lane that was ended is closed afterwards', async () => {
         const harness = await startHarness();
@@ -545,6 +612,20 @@ describe('what is on the phone', () => {
                 expect.objectContaining({kind: 'answer', state: 'waiting', reason: null}),
             ],
         });
+    });
+
+    it('gives the payloads of the operations of one kind, of every lane', async () => {
+        const harness = await startHarness();
+        harness.online.value = false;
+        await addLane(harness, 'point-1', ['location', 'media']);
+        await addLane(harness, 'point-2', ['media']);
+
+        const payloads = await harness.storage.read((db) => harness.outbox.payloads(db, 'media'));
+
+        expect(payloads).toEqual([
+            {of: 'point-1', kind: 'media'},
+            {of: 'point-2', kind: 'media'},
+        ]);
     });
 
     it('has nothing for a lane that does not exist', async () => {

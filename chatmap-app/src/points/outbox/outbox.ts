@@ -78,7 +78,7 @@ function firstRunnable(db: ReadConnection): Promise<NextOperation | null> {
 }
 
 export function createOutbox(options: OutboxOptions): Outbox {
-    const {storage, perform, isOnline, onSettled} = options;
+    const {storage, perform, isOnline, onRejected, onSettled} = options;
     const log = options.log ?? ((message, error) => console.warn(message, error));
     let running: Promise<void> | null = null;
     let again = false;
@@ -128,6 +128,15 @@ export function createOutbox(options: OutboxOptions): Outbox {
 
         if (marked.changes === 0) {
             return;
+        }
+
+        if (outcome.status === 'rejected') {
+            await onRejected?.(db, {
+                lane: next.lane,
+                kind: next.kind,
+                reason: outcome.reason,
+                ends_lane: outcome.ends_lane === true,
+            });
         }
 
         if (outcome.status === 'done' && outcome.values !== undefined) {
@@ -276,6 +285,14 @@ export function createOutbox(options: OutboxOptions): Outbox {
                 operations: viewsOf(await operationRowsOf(db, laneRow.id)),
                 values: JSON.parse(laneRow.values_json) as Values,
             };
+        },
+        async payloads(db: ReadConnection, kind: string) {
+            const rows = await db.all<{payload: string}>(
+                'SELECT payload FROM outbox_operations WHERE kind = ? ORDER BY id',
+                [kind],
+            );
+
+            return rows.map((row) => JSON.parse(row.payload));
         },
         wake,
         reconnected() {
