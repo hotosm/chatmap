@@ -64,10 +64,43 @@ class Template:
     name: str | None
 
 
-class SurveyQuestion(BaseModel):
-    model_config = ConfigDict(frozen=True, from_attributes=True)
+class QuestionKind(str, Enum):
+    SINGLE_CHOICE = "single_choice"
+    FREE_TEXT = "free_text"
+
+
+class AppBotStep(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    prompt: str
+    error_message: str
+
+
+class AppBotQuestion(BaseModel):
+    model_config = ConfigDict(frozen=True)
 
     id: str
-    kind: BotStep
+    kind: QuestionKind
     prompt: str
+    error_message: str
     options: list[str]
+
+
+class AppBotMaxAttempts(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    max_attempts_quantity: int
+    notify_message: str
+    to_restart: str
+    to_cancel: str
+
+
+class AppBot(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    start: str
+    location: AppBotStep
+    media: AppBotStep
+    end: str
+    max_attempts: AppBotMaxAttempts
+    survey_questions: list[AppBotQuestion]

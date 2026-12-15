@@ -1,6 +1,5 @@
 from sqlalchemy import delete, exists, insert, or_, select, update
 
-from bot.configured_messages import SURVEY_STEPS
 from db import Map
 from store.bot_configured_messages_store import BotMessage
 from store.bot_setup.model import BotChannel, Channel
@@ -44,22 +43,13 @@ def channels_of_maps(db, map_ids: list[str]):
     return db.execute(select(BotChannel.map_id, BotChannel.channel).where(BotChannel.map_id.in_(map_ids))).all()
 
 
-def app_survey_questions(db, map_ids: list[str]):
-    """The survey questions of the maps whose bot is on and works on the app, in the order they are asked."""
+def map_ids_with_the_bot_on_the_app(db, map_ids: list[str]) -> list[str]:
     query = (
-        select(
-            BotMessage.map_id,
-            BotMessage.id,
-            BotMessage.bot_step.label("kind"),
-            BotMessage.content.label("prompt"),
-            BotMessage.options,
-        )
-        .join(Map, Map.id == BotMessage.map_id)
-        .join(BotChannel, (BotChannel.map_id == BotMessage.map_id) & (BotChannel.channel == Channel.APP))
-        .where(BotMessage.map_id.in_(map_ids), Map.bot_active, BotMessage.bot_step.in_(SURVEY_STEPS))
-        .order_by(BotMessage.map_id, BotMessage.position, BotMessage.id)
+        select(Map.id)
+        .join(BotChannel, BotChannel.map_id == Map.id)
+        .where(Map.id.in_(map_ids), Map.bot_active, BotChannel.channel == Channel.APP)
     )
-    return db.execute(query).all()
+    return list(db.execute(query).scalars())
 
 
 def works_on_whatsapp():

@@ -1,5 +1,4 @@
 from datetime import datetime, timedelta
-from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -10,8 +9,11 @@ from bot.configured_messages import BotStep
 from db import Map
 from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnavailable
 from store.bot_configured_messages_store import BotMessage
-from store.bot_setup.model import BotChannel, Channel, MaxAttempts, Setup, SetupMessage, SurveyQuestion, Template
-from store.bot_setup.repository import app_survey_questions, works_on_whatsapp
+from store.bot_setup.model import (
+    AppBot, AppBotMaxAttempts, AppBotQuestion, AppBotStep, BotChannel, Channel, MaxAttempts, QuestionKind, Setup,
+    SetupMessage, Template,
+)
+from store.bot_setup.repository import works_on_whatsapp
 from store.bot_setup.store import BotSetupStore, bot_active_after_unlinking
 
 _STORE = "store.bot_setup.store"
@@ -291,66 +293,127 @@ def test_a_bot_that_was_on_stays_on_after_unlinking_only_if_it_works_on_the_app(
     assert bot_active_after_unlinking(database_session, _MAP_ID, True) is expected
 
 
-def _survey_row(kind, item_id, map_id, prompt, options=()):
-    return SimpleNamespace(id=item_id, map_id=map_id, kind=kind, prompt=prompt, options=list(options))
+def _question_row(map_id, question_id, position: int | None, kind=BotStep.SINGLE_CHOICE, prompt="Condition?",
+                  error_message: str | None = "Pick a number", options=("Good", "Bad")):
+    return BotMessage(id=question_id, map_id=map_id, bot_step=kind, position=position, content=prompt,
+                      error_message=error_message, options=list(options))
 
 
-def _patch_scope(db=None):
-    scope = MagicMock()
-    scope.return_value.__enter__.return_value = db or MagicMock()
-    scope.return_value.__exit__.return_value = False
-    return patch(f"{_STORE}.session_scope", scope)
+def _complete_app_bot_map(database_session, map_id=_MAP_ID, **overrides):
+    _store_map(database_session, map_id, bot_active=True, channels={Channel.APP},
+               messages=_complete_bot_rows(map_id, with_question=False), **overrides)
 
 
-def _patch(name, **kwargs):
-    return patch(f"{_STORE}.{name}", MagicMock(**kwargs))
-
-
-async def test_app_surveys_without_maps_does_not_touch_the_database():
-    with patch(f"{_STORE}.session_scope") as session_scope:
-        assert await BotSetupStore.app_surveys([]) == {}
-
-    session_scope.assert_not_called()
-
-
-async def test_app_surveys_groups_the_questions_by_map_in_order():
-    rows = [
-        _survey_row(BotStep.SINGLE_CHOICE, "q-1", "map-1", prompt="Condition?", options=["Good", "Bad"]),
-        _survey_row(BotStep.FREE_TEXT, "q-2", "map-1", prompt="Any comment?"),
-        _survey_row(BotStep.FREE_TEXT, "q-3", "map-2", prompt="Who lives there?"),
+async def test_app_bots_gives_the_complete_bot_of_a_map_with_the_bot_on_the_app_with_its_questions_in_order(
+        database_session):
+    questions_stored_out_of_order = [
+        _question_row(_MAP_ID, "q-text", 1, BotStep.FREE_TEXT, "Any comment?", "Send a text", options=()),
+        _question_row(_MAP_ID, "q-choice", 0),
     ]
+    _store_map(database_session, bot_active=True, channels={Channel.APP},
+               messages=_complete_bot_rows(with_question=False) + questions_stored_out_of_order)
 
-    with _patch_scope(), _patch("app_survey_questions", return_value=rows):
-        result = await BotSetupStore.app_surveys(["map-1", "map-2", "map-3"])
+    result = await BotSetupStore.app_bots([_MAP_ID])
 
     assert result == {
-        "map-1": [
-            SurveyQuestion(id="q-1", kind=BotStep.SINGLE_CHOICE, prompt="Condition?", options=["Good", "Bad"]),
-            SurveyQuestion(id="q-2", kind=BotStep.FREE_TEXT, prompt="Any comment?", options=[]),
-        ],
-        "map-2": [SurveyQuestion(id="q-3", kind=BotStep.FREE_TEXT, prompt="Who lives there?", options=[])],
+        _MAP_ID: AppBot(
+            start="Hi, I'm the ChatMap bot",
+            location=AppBotStep(prompt="Share the location", error_message="That is not a location"),
+            media=AppBotStep(prompt="Send the content", error_message="That is not a photo"),
+            end="Done, it is on the map",
+            max_attempts=AppBotMaxAttempts(
+                max_attempts_quantity=3, notify_message="Too many tries", to_restart="Restart", to_cancel="Cancel",
+            ),
+            survey_questions=[
+                AppBotQuestion(id="q-choice", kind=QuestionKind.SINGLE_CHOICE, prompt="Condition?",
+                               error_message="Pick a number", options=["Good", "Bad"]),
+                AppBotQuestion(id="q-text", kind=QuestionKind.FREE_TEXT, prompt="Any comment?",
+                               error_message="Send a text", options=[]),
+            ],
+        ),
     }
 
 
-async def test_app_surveys_reports_the_store_unavailable_when_the_lookup_fails():
-    with (
-        _patch_scope(),
-        _patch("app_survey_questions", side_effect=SQLAlchemyError("boom")),
-        pytest.raises(StoreUnavailable),
-    ):
-        await BotSetupStore.app_surveys(["map-1"])
+async def test_app_bots_asks_a_question_without_a_position_first_as_the_bot_does_on_whatsapp(database_session):
+    _store_map(database_session, bot_active=True, channels={Channel.APP},
+               messages=_complete_bot_rows(with_question=False) + [
+                   _question_row(_MAP_ID, "q-with-position", 0),
+                   _question_row(_MAP_ID, "q-without-position", None),
+               ])
+
+    result = await BotSetupStore.app_bots([_MAP_ID])
+
+    assert [question.id for question in result[_MAP_ID].survey_questions] == ["q-without-position", "q-with-position"]
 
 
-def test_the_app_survey_only_takes_questions_of_maps_with_the_bot_on_and_the_app_channel():
-    db = MagicMock()
+async def test_app_bots_gives_a_bot_without_questions_with_an_empty_survey(database_session):
+    _complete_app_bot_map(database_session)
 
-    app_survey_questions(db, ["map-1"])
+    result = await BotSetupStore.app_bots([_MAP_ID])
 
-    sql = str(db.execute.call_args.args[0].compile(dialect=postgresql.dialect()))
-    assert "JOIN bot_channels" in sql
-    assert "bot_channels.channel = %(channel_1)s" in sql
-    assert "maps.bot_active" in sql
-    assert "bot_configured_messages.bot_step IN" in sql
+    assert result[_MAP_ID].survey_questions == []
+
+
+async def test_app_bots_gives_the_bot_of_a_map_that_also_works_on_whatsapp(database_session):
+    _store_map(database_session, bot_active=True, channels={Channel.WHATSAPP, Channel.APP},
+               messages=_complete_bot_rows())
+
+    assert list(await BotSetupStore.app_bots([_MAP_ID])) == [_MAP_ID]
+
+
+@pytest.mark.parametrize("bot_active, channels", [
+    (False, {Channel.APP}),
+    (True, {Channel.WHATSAPP}),
+    (True, set()),
+])
+async def test_app_bots_leaves_out_a_bot_that_is_off_or_does_not_work_on_the_app(database_session, bot_active,
+                                                                                 channels):
+    _store_map(database_session, bot_active=bot_active, channels=channels, messages=_complete_bot_rows())
+
+    assert await BotSetupStore.app_bots([_MAP_ID]) == {}
+
+
+@pytest.mark.parametrize("missing", [BotStep.START, BotStep.LOCATION, BotStep.MEDIA, BotStep.END,
+                                     BotStep.MAX_ATTEMPTS])
+async def test_app_bots_leaves_out_a_bot_without_one_of_its_messages(database_session, missing):
+    messages = [row for row in _complete_bot_rows() if row.bot_step != missing]
+    _store_map(database_session, bot_active=True, channels={Channel.APP}, messages=messages)
+
+    assert await BotSetupStore.app_bots([_MAP_ID]) == {}
+
+
+async def test_app_bots_leaves_out_a_bot_with_a_question_without_its_incorrect_answer_message(database_session):
+    question_without_error = _question_row(_MAP_ID, "q-1", 0, error_message=None)
+    _store_map(database_session, bot_active=True, channels={Channel.APP},
+               messages=_complete_bot_rows(with_question=False) + [question_without_error])
+
+    assert await BotSetupStore.app_bots([_MAP_ID]) == {}
+
+
+async def test_app_bots_gives_only_the_bots_of_the_maps_it_is_asked_for_that_qualify(database_session):
+    _complete_app_bot_map(database_session, "map-asked-with-bot")
+    _store_map(database_session, "map-asked-with-the-bot-off", bot_active=False, channels={Channel.APP},
+               messages=_complete_bot_rows("map-asked-with-the-bot-off"))
+    _complete_app_bot_map(database_session, "map-asked-with-another-bot")
+    _complete_app_bot_map(database_session, "map-not-asked")
+
+    result = await BotSetupStore.app_bots(
+        ["map-asked-with-bot", "map-asked-with-the-bot-off", "map-asked-with-another-bot", "map-that-does-not-exist"],
+    )
+
+    assert set(result) == {"map-asked-with-bot", "map-asked-with-another-bot"}
+
+
+@pytest.mark.usefixtures("database_session")
+async def test_app_bots_gives_none_when_asked_for_no_maps():
+    assert await BotSetupStore.app_bots([]) == {}
+
+
+async def test_app_bots_reports_the_store_unavailable_when_the_database_fails():
+    _, failing_database = _database_that_fails()
+
+    with failing_database, pytest.raises(StoreUnavailable):
+        await BotSetupStore.app_bots([_MAP_ID])
 
 
 def test_works_on_whatsapp_takes_the_whatsapp_channel_or_no_channels_at_all():

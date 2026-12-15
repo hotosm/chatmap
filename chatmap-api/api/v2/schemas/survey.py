@@ -1,15 +1,4 @@
-from typing import Literal
-
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
-
-
-class SurveyQuestionItem(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: str
-    kind: Literal["single_choice", "free_text"]
-    prompt: str
-    options: list[str]
+from pydantic import AwareDatetime, BaseModel, Field
 
 
 class SurveyAnswerItem(BaseModel):
