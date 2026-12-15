@@ -5,24 +5,26 @@ from sqlalchemy.exc import SQLAlchemyError
 from db import session_scope, Base, Map
 from results.error import StoreUnavailable
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import synonym
+from sqlalchemy.orm import Mapped, mapped_column, synonym
 from bot.configured_messages import (
     BotStep, BotConfiguredMessages, BotMaxAttemptsMessages,
     BotMessage as DomainBotMessage,
 )
 from sqlalchemy import (
-    Column, String, select, ForeignKey,
+    String, select, ForeignKey,
     Enum as SqlEnum, Integer, delete,
 )
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_MAX_ATTEMPTS_QUANTITY = 3
+
 
 class BotMessage(Base):
     __tablename__ = "bot_configured_messages"
-    id = Column(String, primary_key=True, index=True, default=lambda: str(uuid.uuid4()))
-    map_id = Column(String, ForeignKey("maps.id", ondelete="CASCADE"), index=True, nullable=False)
-    bot_step = Column(
+    id: Mapped[str] = mapped_column(String, primary_key=True, index=True, default=lambda: str(uuid.uuid4()))
+    map_id: Mapped[str] = mapped_column(String, ForeignKey("maps.id", ondelete="CASCADE"), index=True, nullable=False)
+    bot_step: Mapped[BotStep] = mapped_column(
         SqlEnum(
             BotStep, name="bot_step",
             values_callable=lambda enum: [member.value for member in enum]
@@ -30,16 +32,27 @@ class BotMessage(Base):
         nullable=False,
     )
     # Ordering among SINGLE_CHOICE questions; null for every other kind
-    position = Column(Integer, nullable=True)
-    content = Column(String, nullable=False, default="")
+    position: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    content: Mapped[str] = mapped_column(String, nullable=False, default="")
     # The name the bot setup and the survey read the content by
     prompt = synonym("content")
-    error_message = Column(String, nullable=True)
-    options = Column(JSONB, nullable=False, default=list)
+    error_message: Mapped[str | None] = mapped_column(String, nullable=True)
+    options: Mapped[list[str]] = mapped_column(JSONB, nullable=False, default=list)
     # The three below are only set on the MAX_ATTEMPTS row; null for every other kind
-    max_attempts_quantity = Column(Integer, nullable=True)
-    to_restart = Column(String, nullable=True)
-    to_cancel = Column(String, nullable=True)
+    max_attempts_quantity: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    to_restart: Mapped[str | None] = mapped_column(String, nullable=True)
+    to_cancel: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
+def max_attempts_of(row: BotMessage) -> BotMaxAttemptsMessages:
+    quantity = DEFAULT_MAX_ATTEMPTS_QUANTITY if row.max_attempts_quantity is None else row.max_attempts_quantity
+
+    return BotMaxAttemptsMessages(
+        max_attempts_quantity=quantity,
+        notify_message=row.content,
+        to_restart=row.to_restart or "",
+        to_cancel=row.to_cancel or "",
+    )
 
 
 class BotConfiguredMessagesStore:
@@ -59,12 +72,7 @@ class BotConfiguredMessagesStore:
                 rows = list(db.execute(query).scalars())
 
                 attempts_row = next((row for row in rows if row.bot_step == BotStep.MAX_ATTEMPTS), None)
-                max_attempts_messages = BotMaxAttemptsMessages(
-                    max_attempts_quantity=attempts_row.max_attempts_quantity,
-                    notify_message=attempts_row.content,
-                    to_restart=attempts_row.to_restart,
-                    to_cancel=attempts_row.to_cancel,
-                ) if attempts_row else None
+                max_attempts_messages = max_attempts_of(attempts_row) if attempts_row else None
 
                 return BotConfiguredMessages(
                     max_attempts_messages=max_attempts_messages,
