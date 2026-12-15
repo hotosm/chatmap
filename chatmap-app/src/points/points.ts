@@ -247,6 +247,11 @@ export function createPoints(options: PointsOptions): Points {
 
             return statuses;
         },
+        async pendingCount(db, mapId) {
+            const row = await db.first<{total: number}>('SELECT COUNT(*) AS total FROM points WHERE map_id = ?', [mapId]);
+
+            return row === null ? 0 : row.total;
+        },
         onEvent(listener) {
             listeners.add(listener);
 
