@@ -125,8 +125,8 @@ shared with the WhatsApp bot run on the server too (see
 
 **Does:** builds the items of a map's chat.
 
-**Interface:** `build(transcript, point statuses, history pages, online) →
-items`
+**Interface:** `buildTimeline({transcript, points, deliveries, history, online,
+options_are_tappable}) → items`. Every item has a stable `key`.
 
 **Hides**
 
