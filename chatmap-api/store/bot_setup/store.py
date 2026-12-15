@@ -10,7 +10,7 @@ from store.bot_configured_messages_store import BotMessage, configured_messages,
 from store.bot_setup.model import Channel, MapSetup, MaxAttempts, Setup, SetupMessage, SurveyQuestion, Template
 from store.bot_setup.repository import (
     app_survey_questions, channels_of_maps, map_state, messages_of_maps, owned_maps_newest_first,
-    replace_channels, set_bot_active, stored_channels, survey_question_count,
+    replace_channels, set_bot_active, stored_channels,
 )
 from store.bot_setup.rules import effective_channels, setup_problem, stays_on_after_unlinking
 
@@ -76,7 +76,7 @@ def bot_active_after_unlinking(db, map_id: str, bot_active: bool) -> bool:
     if not bot_active:
         return False
 
-    return stays_on_after_unlinking(stored_channels(db, map_id), survey_question_count(db, map_id))
+    return stays_on_after_unlinking(stored_channels(db, map_id))
 
 
 class BotSetupStore:

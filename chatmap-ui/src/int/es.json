@@ -20,7 +20,6 @@
   "app.botSetup.maxAttemptsTitle": "Cancelar o reiniciar",
   "app.botSetup.media": "Contenido",
   "app.botSetup.messagePlaceholder": "Lo que el bot envía en este paso",
-  "app.botSetup.noQuestionsError": "Agrega al menos una pregunta para activar el bot en la app.",
   "app.botSetup.notLinked": "Este mapa no está vinculado a WhatsApp.",
   "app.botSetup.notifyMessage": "Mensaje de aviso",
   "app.botSetup.notifyMessagePlaceholder": "Lo que el bot envía cuando el usuario llega a ese límite",

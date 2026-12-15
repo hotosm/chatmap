@@ -278,13 +278,13 @@ def test_a_bot_that_was_off_stays_off_after_unlinking(database_session):
 
 @pytest.mark.parametrize("channels, with_question, expected", [
     ({Channel.APP}, True, True),
+    ({Channel.APP}, False, True),
     ({Channel.WHATSAPP, Channel.APP}, True, True),
     ({Channel.WHATSAPP}, True, False),
     (set(), True, False),
-    ({Channel.APP}, False, False),
 ])
-def test_a_bot_that_was_on_stays_on_after_unlinking_if_the_app_has_something_to_ask(database_session, channels,
-                                                                                    with_question, expected):
+def test_a_bot_that_was_on_stays_on_after_unlinking_only_if_it_works_on_the_app(database_session, channels,
+                                                                                with_question, expected):
     _store_map(database_session, bot_active=True, channels=channels,
                messages=_complete_bot_rows(with_question=with_question))
 

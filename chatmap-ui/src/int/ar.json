@@ -20,7 +20,6 @@
   "app.botSetup.maxAttemptsTitle": "الإلغاء أو البدء من جديد",
   "app.botSetup.media": "الوسائط",
   "app.botSetup.messagePlaceholder": "ما يرسله البوت في هذه الخطوة",
-  "app.botSetup.noQuestionsError": "أضف سؤالًا واحدًا على الأقل لتفعيل البوت في التطبيق.",
   "app.botSetup.notLinked": "هذه الخريطة غير مرتبطة بواتساب.",
   "app.botSetup.notifyMessage": "رسالة التنبيه",
   "app.botSetup.notifyMessagePlaceholder": "ما يرسله البوت حين يبلغ المستخدم هذا الحد",
