@@ -367,15 +367,23 @@ What `chatmap-api` needs, beyond the table in
 
 ## Testing
 
-- Pick the test runner on day one. The current app has none.
+- **Runner:** Jest with `jest-expo`, the preset Expo recommends, run with
+  `npm test`. The tests live in `chatmap-app/__tests__/`, and a test imports
+  modules through the `@/` alias of `src`.
 - **Pure modules:** tables of scenarios, plus the shared conversation
   scenarios.
 - **Modules with data:** Storage on Node's SQLite, with fake API client, clock
-  and Connectivity.
+  and Connectivity. Node's SQLite runs inside Jest, with foreign keys on.
 - **Screens:** a few tests of what they show for a given input, and no domain
-  logic to test there.
+  logic to test there. They use React Native Testing Library, added when the
+  screens are written.
+- **Happy paths on a device:** Maestro, added after the screens exist. Its
+  flows live in a folder of their own, apart from the Jest tests, and the
+  screens carry stable test ids for them to find.
 - **The phone:** the manual cases of [app_behavior.md](app_behavior.md), at
   the end.
+- Before calling a change done: `npm run typecheck`, `npm run lint` and
+  `npm test`.
 
 ## Order of work
 
