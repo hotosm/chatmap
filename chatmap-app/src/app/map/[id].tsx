@@ -11,6 +11,7 @@ import {CaptureHost} from '@/ui/chat/capture-host';
 import {ChatHeader} from '@/ui/chat/chat-header';
 import {ChatItem, type ChatActions} from '@/ui/chat/chat-item';
 import {InputBar} from '@/ui/chat/input-bar';
+import {showPermissionNotice} from '@/ui/show-permission-notice';
 import {useChat} from '@/ui/chat/use-chat';
 import {colors} from '@/ui/theme';
 
@@ -62,25 +63,42 @@ export default function ChatScreen() {
         }
     }, [status]);
 
-    function send(input: SendInput) {
+    async function send(input: SendInput): Promise<boolean> {
         stickToBottom.current = true;
-        mapping.send(id, input).catch((error: unknown) => {
+
+        try {
+            await mapping.send(id, input);
+
+            return true;
+        } catch (error) {
             console.error('Sending to the chat failed', error);
             Alert.alert('Not saved', 'What you sent could not be saved on this device.');
-        });
+
+            return false;
+        }
     }
 
     async function shareLocation() {
         const result = await capture.location();
 
         if (result.kind === 'captured') {
-            send({type: 'location', latitude: result.latitude, longitude: result.longitude});
+            await send({type: 'location', latitude: result.latitude, longitude: result.longitude});
+        }
+    }
+
+    async function shareMedia() {
+        const result = await capture.photoOrVideo();
+
+        if (result.kind === 'no_permission') {
+            showPermissionNotice('camera', result.can_ask_again, capture.openSettings);
+        } else if (result.kind === 'captured' && (await send({type: 'media', media: result.media, file: result.file}))) {
+            await capture.release(result.file);
         }
     }
 
     const actions: ChatActions = {
-        choose: (questionId, optionNumber) => send({type: 'choose_option', question_id: questionId, option_number: optionNumber}),
-        chooseRecovery: (optionNumber) => send({type: 'choose_recovery_option', option_number: optionNumber}),
+        choose: (questionId, optionNumber) => void send({type: 'choose_option', question_id: questionId, option_number: optionNumber}),
+        chooseRecovery: (optionNumber) => void send({type: 'choose_recovery_option', option_number: optionNumber}),
         loadMore: () => {
             stickToBottom.current = false;
             void mapping.loadMore(id);
@@ -147,9 +165,10 @@ export default function ChatScreen() {
             <ChatHeader onLogoPress={goHome} />
             <InputBar
                 allowed={chat.allowed}
-                onSendText={(text) => send({type: 'text', text})}
-                onSkipMedia={() => send({type: 'skip_media'})}
+                onSendText={(text) => void send({type: 'text', text})}
+                onSkipMedia={() => void send({type: 'skip_media'})}
                 onLocation={() => void shareLocation()}
+                onCamera={() => void shareMedia()}
             />
             <CaptureHost capture={capture} connectivity={connectivity} />
         </KeyboardAvoidingView>

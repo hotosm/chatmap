@@ -543,6 +543,14 @@ map, and one component for each kind of message.
   tested. The picker opens even without the location permission, and the map
   needs a connection but stays once it is shown. Leaving the chat cancels what
   is open.
+- *The camera:* the host also shows the camera for a photo or a video. Video
+  is cut at the limit of Capture, with the time left counting down, and closing
+  the camera while recording discards the video. Switching to video asks for
+  the microphone through Capture. When a permission is denied the mapper gets a
+  notice that says what it is for and, if the phone no longer asks, a way to
+  its settings. The close and stop buttons carry their color in the SVG,
+  because `tintColor` does not recolor these icons on Android. After the chat
+  has saved what was captured, the temporary file is released.
 - *No time under the messages:* the current app showed when each location,
   media or answer was captured. The items of Timeline carry no time yet.
 

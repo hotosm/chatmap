@@ -8,12 +8,14 @@ import {IconButton} from '@/ui/icon-button';
 import {colors} from '@/ui/theme';
 
 const chatHeart = require('@/assets/icons/chat-heart.svg');
+const camera = require('@/assets/icons/camera.svg');
 
-export function InputBar({allowed, onSendText, onSkipMedia, onLocation}: {
+export function InputBar({allowed, onSendText, onSkipMedia, onLocation, onCamera}: {
     allowed: Action[];
     onSendText: (text: string) => void;
     onSkipMedia: () => void;
     onLocation: () => void;
+    onCamera: () => void;
 }) {
     const insets = useSafeAreaInsets();
     const [text, setText] = useState('');
@@ -50,7 +52,18 @@ export function InputBar({allowed, onSendText, onSkipMedia, onLocation}: {
                     placeholder={canType ? 'Type a message' : 'Share location, then a photo, video or audio.'}
                     placeholderTextColor="#344F7B"
                 />
-                {text.trim() !== '' && <Button label="Send" testID="send-message" onPress={send} />}
+                {text.trim() !== '' ? (
+                    <Button label="Send" testID="send-message" onPress={send} />
+                ) : (
+                    <IconButton
+                        testID="take-photo-or-video"
+                        label="Take a photo or a video"
+                        source={camera}
+                        size={32}
+                        disabled={!allowed.includes('media')}
+                        onPress={onCamera}
+                    />
+                )}
             </View>
         </View>
     );
