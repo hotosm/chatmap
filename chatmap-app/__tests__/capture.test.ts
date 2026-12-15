@@ -269,6 +269,43 @@ describe('the microphone for a video', () => {
     });
 });
 
+describe('the camera permission, for what the screens do with the camera themselves', () => {
+    it('is granted when it is, without asking', async () => {
+        const harness = startHarness();
+
+        expect(await harness.capture.cameraPermission()).toEqual({granted: true});
+        expect(harness.camera.asked).not.toHaveBeenCalled();
+    });
+
+    it('is asked for when it is not granted yet', async () => {
+        const camera = permission({granted: false, can_ask_again: true}, {granted: true, can_ask_again: true});
+        const harness = startHarness({camera});
+
+        expect(await harness.capture.cameraPermission()).toEqual({granted: true});
+        expect(camera.asked).toHaveBeenCalledTimes(1);
+    });
+
+    it('says whether it can be asked again when it is not given', async () => {
+        const blocked = startHarness({camera: permission({granted: false, can_ask_again: false})});
+        const denied = startHarness({
+            camera: permission({granted: false, can_ask_again: true}, {granted: false, can_ask_again: true}),
+        });
+
+        expect(await blocked.capture.cameraPermission()).toEqual({granted: false, can_ask_again: false});
+        expect(blocked.camera.asked).not.toHaveBeenCalled();
+        expect(await denied.capture.cameraPermission()).toEqual({granted: false, can_ask_again: true});
+    });
+
+    it('does not use the microphone, nor open anything for the screen', async () => {
+        const harness = startHarness({microphone: permission({granted: false, can_ask_again: false})});
+
+        await harness.capture.cameraPermission();
+
+        expect(harness.microphone.asked).not.toHaveBeenCalled();
+        expect(harness.capture.current()).toBeNull();
+    });
+});
+
 describe('one capture at a time', () => {
     it('cancels at once what is asked while another is open, and keeps the first', async () => {
         const harness = startHarness();
