@@ -26,8 +26,9 @@ files. Other modules ask it through its interface. A foreign key to another
 module's table is declared by the module that holds the reference.
 
 **Problems are designed away, not handled.** The current app has code that
-exists only to work around its own design: linking the server's point id
-back to the phone, merging two tables by timestamp, keeping two flows in step.
+exists only to work around its own design: the server's point id copied into
+several tables, with a trick so the point does not flicker, merging two tables
+by timestamp, keeping two flows in step.
 The design below removes the cause, so that code is not needed.
 
 **A pure core.** The decisions that matter most (the conversation and how the
@@ -84,7 +85,7 @@ only module that knows which step the mapping is at.
 - `start(configuration) → first state`, where the configuration is either a
   bot's or the empty one of a map without a bot.
 
-**Inputs:** a text, a location (with the id the new point would take), a media
+**Inputs:** a text, a location (with the local id the new point would take), a media
 file, "continue without media", the choice of an option (naming the question
 it answers, so a late or double tap cannot answer another one).
 
@@ -121,8 +122,9 @@ items`
 
 - *Order:* points built from the server first, oldest to newest, then the
   transcript in the order it was recorded. Clocks are never compared.
-- *Matching:* a point is the same on both sides because it carries the same id.
-  A point with a transcript is not shown again from the history.
+- *Matching:* the transcript names each point by its local id. Points, and
+  Mapping after delivery, say which server id that point got; a point of the
+  history with that server id is the same point, and is not shown again.
 - *Marks:* clock, check or alert for each part, taken from Points while the
   point is there, and a check once Mapping knows it was delivered. Answers
   cancelled by the mapper show with no mark.
@@ -146,11 +148,11 @@ through Conversation and carries out the result.
 
 **Hides:** inside one transaction for each input, it loads the conversation
 state, calls Conversation, saves the new state, appends to the transcript,
-and passes the orders to Points. It makes the ids and reads the clock that
-Conversation needs. It prunes the transcript 30 days after a point's delivery,
-and keeps the delivery time of each point it recorded, so the chat keeps its
-check after the point leaves Points. Through Timeline, it puts together what
-`watch` returns.
+and passes the orders to Points. It makes the local ids and reads the clock
+that Conversation needs. It prunes the transcript 30 days after a point's
+delivery. It keeps, for each point it recorded, its server id and when it was
+delivered, so the chat keeps recognising it and keeps its check after the
+point leaves Points. Through Timeline, it puts together what `watch` returns.
 
 **Owns**
 
@@ -158,7 +160,7 @@ check after the point leaves Points. Through Timeline, it puts together what
 - The transcript: an ordered log per map of what the mapper sent and what the
   bot said. Each entry has its position, sender and kind, its content, whether
   it was used, and the point and question it belongs to.
-- The delivery time of each point it recorded.
+- The server id and the delivery time of each point it recorded.
 
 **Depends on:** Conversation, Timeline, Points, History, Maps (for each map's
 configuration).
@@ -179,8 +181,8 @@ configuration).
 deleting it after delivery or discard; and everything about sending, through
 the Outbox inside it.
 
-**Owns:** points, their media files, their answers, and the Outbox's
-operations.
+**Owns:** points, each with its local id and, once the server creates it, the
+server's id; their media files, their answers, and the Outbox's operations.
 
 **There is no step here:** a point only knows the state of each part:
 waiting, sent, rejected or stuck. The step lives only in Conversation.
@@ -201,6 +203,9 @@ as the data it sends; be woken up.
   and the others go on.
 - *Classification:* every answer becomes delivered, rejected with a reason, a
   failure to retry, or stuck.
+- *Values between operations:* an operation's outcome can give a value that
+  later operations of the same lane need, such as the point's server id for
+  its media and answers. Until then they wait.
 - *Retries:* waits of 5 seconds doubling up to one minute, sending only while
   online and while the app is open.
 - *Cleanup:* when a point is delivered it leaves the queue.
@@ -309,7 +314,7 @@ above, it raises an event that the module above listens to.
 
 | Event | Raised by | Heard by | What follows |
 |---|---|---|---|
-| A point was delivered | Points | Mapping | Mapping saves when, for the check and the 30 days, and asks History for its first page again |
+| A point was delivered | Points | Mapping | Mapping saves its server id and when it was delivered, for the check and the 30 days, and asks History for its first page again |
 | A point was rejected | Points | Mapping | The conversation in progress on that point ends |
 | An answer was rejected because the survey is off | Points | Mapping | Mapping ends the surveys in progress on that map and calls `Maps.forgetBot` |
 | The list changed | Maps | Mapping, screens | A map whose bot is gone drops a conversation that has no point yet |
@@ -325,8 +330,11 @@ above, it raises an event that the module above listens to.
   bot.
 - **A location sent before the start:** Conversation does not use it. Its
   transcript entry is marked unused, so Timeline shows "not saved".
-- **The same point on the phone and the server:** Mapping gives the id when
-  the location is recorded, and it travels with every request.
+- **The same point on the phone and the server:** on the phone a point always
+  goes by its local id. When the server creates it, Points keeps the server's
+  id next to it, and Mapping keeps it after delivery. Timeline uses it to
+  recognise the point in the history. It is stored in one place and never
+  copied into the transcript.
 - **A double tap on an option:** the choice names its question, so
   Conversation ignores it once that question is answered.
 - **Cancelling while an answer is being sent:** the cancellation is an
@@ -371,9 +379,8 @@ What `chatmap-api` needs, beyond the table in
 
 ## Order of work
 
-1. Server changes: the point's id from the phone, rejections with a reason,
-   one bot configuration, history pages of 10. They are small, and compatible
-   with the current app.
+1. Server changes: rejections with a reason, one bot configuration, history
+   pages of 10. They are small.
 2. The shared conversation scenarios.
 3. Conversation and Timeline, test first.
 4. Storage, then Outbox against a fake API client.
@@ -384,5 +391,5 @@ What `chatmap-api` needs, beyond the table in
    and the User-Agent for map tiles.
 7. The WhatsApp flow as a step function, running the same scenarios.
 
-The new app grows in its own folder or branch, and replaces the current one
-once it meets [app_behavior.md](app_behavior.md).
+The current app was removed; the new one is written in its place, in
+`chatmap-app`.
