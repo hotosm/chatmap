@@ -1,14 +1,14 @@
 from datetime import timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, Form, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 from starlette.background import BackgroundTask
 
 from api.v2.credentials import RequestCredentials, require_credential
+from api.v2.errors import ApiError, call_store
 from api.v2.schemas.media import MapMediaResponse, MediaResponse, PointMediaResponse
-from results.error import MapNotFound, NotAuthorized, PointAlreadyHasMedia, StoreUnavailable, UnsupportedMediaType
 from store.contributors.authorization import Owner
 from store.contributors.model import Contributor
 from store.media.model import Media
@@ -27,12 +27,7 @@ def _media_fields(media: Media) -> dict:
 
 
 async def media_uploader(point_id: str, credentials: RequestCredentials) -> Owner | Contributor:
-    try:
-        return await MediaStore.uploader_of(point_id, credentials)
-    except NotAuthorized:
-        raise HTTPException(status_code=403, detail="Not authorized.")
-    except StoreUnavailable:
-        raise HTTPException(status_code=503, detail="Media storage unavailable.")
+    return await call_store(MediaStore.uploader_of(point_id, credentials))
 
 
 MediaUploader = Annotated[Owner | Contributor, Depends(media_uploader)]
@@ -48,16 +43,7 @@ async def add_media(
     filename = file.filename or ""
     data = await file.read()
 
-    try:
-        media = await MediaStore.add_media(point_id, uploader, filename, data, captured_at)
-    except NotAuthorized:
-        raise HTTPException(status_code=403, detail="Not authorized.")
-    except UnsupportedMediaType as error:
-        raise HTTPException(status_code=415, detail=f"Unsupported media type '{error.extension}'.")
-    except PointAlreadyHasMedia:
-        raise HTTPException(status_code=409, detail="Point already has media.")
-    except StoreUnavailable:
-        raise HTTPException(status_code=503, detail="Media storage unavailable.")
+    media = await call_store(MediaStore.add_media(point_id, uploader, filename, data, captured_at))
 
     return MediaResponse(**_media_fields(media))
 
@@ -67,14 +53,7 @@ async def list_map_media(
         map_id: str,
         credentials: RequestCredentials,
 ) -> MapMediaResponse:
-    try:
-        media = await MediaStore.media_of_map(map_id, credentials)
-    except MapNotFound:
-        raise HTTPException(status_code=404, detail="Map not found.")
-    except NotAuthorized:
-        raise HTTPException(status_code=403, detail="Not authorized.")
-    except StoreUnavailable:
-        raise HTTPException(status_code=503, detail="Media storage unavailable.")
+    media = await call_store(MediaStore.media_of_map(map_id, credentials))
 
     return MapMediaResponse(
         media=[PointMediaResponse(point_id=item.point_id, **_media_fields(item)) for item in media],
@@ -86,13 +65,10 @@ async def read_media(
         media_id: str,
         credentials: RequestCredentials,
 ):
-    try:
-        result = await MediaStore.read_media(media_id, credentials)
-    except StoreUnavailable:
-        raise HTTPException(status_code=503, detail="Media storage unavailable.")
+    result = await call_store(MediaStore.read_media(media_id, credentials))
 
     if result is None:
-        raise HTTPException(status_code=404, detail="Media not found.")
+        raise ApiError(status_code=404, code="media_not_found", detail="Media not found.")
 
     media, body = result
     return StreamingResponse(
