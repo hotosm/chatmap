@@ -118,7 +118,7 @@ describe('joining a map', () => {
         expect((await world.app.storage.read((db) => world.app.maps.list(db))).maps).toEqual([
             {map_id: 'map-1', map_name: 'Trees', nickname: 'Ana'},
         ]);
-        expect((await chatOf(world)).ready).toBe(true);
+        expect((await chatOf(world)).status).toBe('ready');
     });
 
     it('is told the invitation is not valid when the server does not know it', async () => {

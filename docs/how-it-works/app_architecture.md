@@ -526,6 +526,19 @@ The chat shows Mapping's items and one input bar, whose buttons follow what
 Mapping says the screen may offer. There is a single bar for both kinds of
 map, and one component for each kind of message.
 
+- *States of the map:* Mapping says whether the chat is ready, not ready yet
+  (the configuration has not come: the screen asks to try again) or missing
+  (the map is gone: a mapper who was inside is taken back to the list).
+- *What the screen writes:* the reason shown for a rejection (from the reason
+  names, as plain functions that are tested), the notices, the marks, and the
+  media: a photo, a video or an audio from the phone's own file or from the
+  server, asked with the credential (`mediaSource`), or "Not available
+  offline".
+- *What it keeps from the current app:* scrolling to the end on the next
+  frame, the keyboard on Android, and the User-Agent for the map tiles.
+- *No time under the messages:* the current app showed when each location,
+  media or answer was captured. The items of Timeline carry no time yet.
+
 ### Wiring
 
 **Does:** joins the modules into the application.

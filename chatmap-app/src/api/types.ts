@@ -73,4 +73,5 @@ export type ApiClient = {
     answer(pointId: string, answer: NewAnswer): Promise<Result<null>>;
     deleteAnswers(pointId: string): Promise<Result<null>>;
     history(mapId: string, cursor: string | null): Promise<Result<HistoryPage>>;
+    mediaSource(mediaId: string): Promise<{uri: string; headers: Record<string, string>}>;
 };

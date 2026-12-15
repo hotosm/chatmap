@@ -271,8 +271,12 @@ export function createMapping(options: MappingOptions): Mapping {
     async function view(db: ReadConnection, mapId: string): Promise<ChatView> {
         const configuration = await maps.configuration(db, mapId);
 
-        if (configuration === null || !configuration.ready) {
-            return {ready: false, items: [], allowed: []};
+        if (configuration === null) {
+            return {status: 'missing', items: [], allowed: []};
+        }
+
+        if (!configuration.ready) {
+            return {status: 'not_ready', items: [], allowed: []};
         }
 
         const conversation = await loadConversation(db, mapId);
@@ -291,7 +295,7 @@ export function createMapping(options: MappingOptions): Mapping {
             options_are_tappable: actions.includes('options'),
         });
 
-        return {ready: true, items, allowed: actions};
+        return {status: 'ready', items, allowed: actions};
     }
 
     async function endConversationOfPoint(db: WriteConnection, mapId: string, pointId: string): Promise<void> {
