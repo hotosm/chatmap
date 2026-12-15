@@ -415,11 +415,27 @@ and `secret.ts`, and is only checked by the compiler.
 
 **Does:** says whether the server can be reached.
 
-**Interface:** `online()`, `watch()`, `onReconnect(listener)`
+**Interface:** `createConnectivity({check})`, and then `online()`,
+`subscribe(listener)`, `onReconnect(listener)`, `start()` and `stop()` (the app
+is in front or not), `networkChanged()` and `reachability(answered)`, which is
+what the API client calls after each request. `check` is the API client's
+`health`.
 
-**Hides:** checks every 30 seconds and when the network changes or the app
-comes back; two failures in a row mean offline. The current monitor already
-works this way and can be kept almost as it is.
+**Hides**
+
+- It starts online, and checks as soon as it is started and every 30 seconds.
+- Two failed checks in a row mean offline. After a failed check it asks again
+  after 5 seconds, then twice as long each time, up to one minute.
+- A request that got an answer clears the failures and postpones the next
+  check; a request that got none does not make it offline, it asks for a check.
+- Reconnection listeners hear only the change from offline to online.
+- One check at a time, and no timers while the app is not in front.
+
+**On the phone:** `phone.ts` starts and stops it with the app's state and the
+network changes, and gives the hook the screens use. Only the compiler checks
+it.
+
+**Tested by:** a fake `check` and a fake clock.
 
 ### Capture
 
