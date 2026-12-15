@@ -96,9 +96,8 @@ the choice of cancel or restart.
 
 **Outputs**
 
-- *Messages* the bot sends: a text, a survey question (with its options; its
-  place, as "1 of 2", comes from the bot), the max attempts message with its
-  two options.
+- *Messages* the bot sends: a text, a survey question (with its options), the
+  max attempts message with its two options.
 - *Orders* for the point, each naming it by its local id: create it, attach the
   media, record an answer, cancel the answers, finish it. Creating and
   attaching carry no data: Mapping adds the coordinates or the file from the
@@ -145,6 +144,9 @@ options_are_tappable}) → items`. Every item has a stable `key`.
   server's copy; offline, "Not available offline".
 - *Notices:* "Tap to load more", offline and error notices, and which question
   can still be tapped (from Conversation's `allowed`).
+- *Time:* the messages of the mapper carry the time they were sent: the time
+  Mapping recorded for an entry of the transcript, or the time of the point for
+  one that comes from the history. The messages of the bot carry none.
 
 **Tested by:** tables of inputs and expected items.
 
@@ -551,8 +553,17 @@ map, and one component for each kind of message.
   its settings. The close and stop buttons carry their color in the SVG,
   because `tintColor` does not recolor these icons on Android. After the chat
   has saved what was captured, the temporary file is released.
-- *No time under the messages:* the current app showed when each location,
-  media or answer was captured. The items of Timeline carry no time yet.
+- *The recorder:* while an audio is being asked for, the recording bar takes
+  the place of the input bar: the trash discards, the red stop sends, and the
+  time counts up. It sets the audio mode to recording and back (every field on
+  each call, because Android replaces the whole mode), and deletes the file it
+  discards or leaves behind. What happens to a recording when it ends is a
+  plain function that is tested.
+- *Time under the messages:* each message of the mapper shows, in the row of
+  its marks, when it was sent: the clock for today ("14:32"), the day and the
+  clock for another day of this year ("12 Dec 14:32"), and the year too for an
+  older one. It is a plain function, tested with local dates, and it does not
+  use `Intl`. Each bubble takes the current time once, when it is shown.
 
 ### Wiring
 

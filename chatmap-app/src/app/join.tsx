@@ -15,7 +15,7 @@ function Done({message}: {message: string}) {
             <Text style={styles.message} testID="join-result">
                 {message}
             </Text>
-            <Button label="Done" testID="join-done" onPress={() => router.replace('/')} />
+            <Button label="Done" testID="join-done" onPress={() => router.dismissTo('/')} />
         </View>
     );
 }

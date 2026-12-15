@@ -1,28 +1,40 @@
-import type {ReactNode} from 'react';
+import {useState, type ReactNode} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import {colors} from '@/ui/theme';
 
-export function SentBubble({children, marks}: {children: ReactNode; marks?: ReactNode}) {
+import {formatMessageTime} from './format-message-time';
+
+function Footer({time, marks}: {time: number; marks?: ReactNode}) {
+    const [now] = useState(() => Date.now());
+
+    return (
+        <View style={styles.markRow}>
+            <Text style={styles.time}>{formatMessageTime(time, now)}</Text>
+            {marks}
+        </View>
+    );
+}
+
+export function SentBubble({children, time, marks}: {children: ReactNode; time: number; marks?: ReactNode}) {
     return (
         <View style={styles.message}>
             {children}
-            {marks !== undefined && marks !== null && <View style={styles.markRow}>{marks}</View>}
+            <Footer time={time} marks={marks} />
         </View>
     );
 }
 
-export function TextBubble({text, marks}: {text: string; marks?: ReactNode}) {
+export function TextBubble({text, time, marks}: {text: string; time: number; marks?: ReactNode}) {
     return (
         <View style={[styles.message, styles.textMessage]}>
             <Text style={styles.text}>{text}</Text>
-            {marks !== undefined && marks !== null && <View style={styles.markRow}>{marks}</View>}
+            <Footer time={time} marks={marks} />
         </View>
     );
 }
 
-export function BotBubble({label, text, options, chosen, tappable, onChoose}: {
-    label?: string;
+export function BotBubble({text, options, chosen, tappable, onChoose}: {
     text: string;
     options?: string[];
     chosen?: number | null;
@@ -31,7 +43,6 @@ export function BotBubble({label, text, options, chosen, tappable, onChoose}: {
 }) {
     return (
         <View style={styles.bot}>
-            {label !== undefined && <Text style={styles.botLabel}>{label}</Text>}
             <Text style={styles.text}>{text}</Text>
             {options !== undefined && options.length > 0 && (
                 <View style={styles.options}>
@@ -104,7 +115,7 @@ const styles = StyleSheet.create({
         backgroundColor: '#E8EEF7',
         borderRadius: 3,
     },
-    botLabel: {
+    time: {
         color: colors.textMuted,
         fontSize: 12,
     },

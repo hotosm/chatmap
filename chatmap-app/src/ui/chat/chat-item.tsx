@@ -50,7 +50,6 @@ function Body({item, actions}: {item: Item; actions: ChatActions}) {
         case 'bot_question':
             return (
                 <BotBubble
-                    label={`Survey · ${item.number} of ${item.of}`}
                     text={item.prompt}
                     options={item.options}
                     chosen={item.chosen_option_number}
@@ -69,11 +68,11 @@ function Body({item, actions}: {item: Item; actions: ChatActions}) {
                 />
             );
         case 'user_text':
-            return <TextBubble text={item.text} />;
+            return <TextBubble text={item.text} time={item.time} />;
         case 'user_location':
             return (
                 <>
-                    <SentBubble marks={<MarkView mark={item.mark} what="Location" />}>
+                    <SentBubble time={item.time} marks={<MarkView mark={item.mark} what="Location" />}>
                         <LocationPicture latitude={item.latitude} longitude={item.longitude} />
                     </SentBubble>
                     {item.mark.state === 'rejected' || item.mark.state === 'stuck' ? (
@@ -88,7 +87,7 @@ function Body({item, actions}: {item: Item; actions: ChatActions}) {
         case 'user_media':
             return (
                 <>
-                    <SentBubble marks={<MarkView mark={item.mark} what={`The ${item.media_kind}`} />}>
+                    <SentBubble time={item.time} marks={<MarkView mark={item.mark} what={`The ${item.media_kind}`} />}>
                         <MediaPicture media={item.media_kind} source={item.source} />
                     </SentBubble>
                     {item.mark.state === 'rejected' || item.mark.state === 'stuck' ? (
@@ -107,7 +106,7 @@ function Body({item, actions}: {item: Item; actions: ChatActions}) {
         case 'user_answer':
             return (
                 <>
-                    <TextBubble text={item.text} marks={<MarkView mark={item.mark} what="Answer" />} />
+                    <TextBubble text={item.text} time={item.time} marks={<MarkView mark={item.mark} what="Answer" />} />
                     {item.mark.state === 'rejected' || item.mark.state === 'stuck' ? (
                         <AlertBelow
                             mark={item.mark}

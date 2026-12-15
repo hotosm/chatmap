@@ -96,6 +96,11 @@ does not depend on them.
   time.
 - While there is text typed, the camera and microphone buttons are replaced by
   "Send".
+- Each message of the mapper shows, under it, the time it was sent: the clock
+  for today ("14:32"), the day and the clock for another day of this year
+  ("12 Dec 14:32"), and the year too for an older one. A point that comes from
+  the server shows the time of the point on all its messages. The bot's
+  messages show no time.
 - **Change:** text with nothing but spaces counts as empty, in every step:
   "Send" does not show.
 
@@ -104,8 +109,7 @@ does not depend on them.
 1. Any text: the bot sends the start message and asks for the location.
 2. The location creates the point; the bot asks for the media.
 3. The mapper sends a photo, video or audio, or taps "Continue without media".
-4. The survey questions follow, one at a time, each showing its place, such
-   as "1 of 2".
+4. The survey questions follow, one at a time.
 5. The bot sends the end message, and the conversation starts over.
 
 **Questions**

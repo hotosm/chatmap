@@ -1,13 +1,13 @@
 import type {App} from '@/wiring';
 import {createPhoneApp} from '@/wiring/phone';
 
-let opening: Promise<App> | null = null;
+const kept = globalThis as {chatmapApp?: Promise<App>};
 
 export function openApp(): Promise<App> {
-    opening ??= createPhoneApp().catch((error: unknown) => {
-        opening = null;
+    kept.chatmapApp ??= createPhoneApp().catch((error: unknown) => {
+        kept.chatmapApp = undefined;
         throw error;
     });
 
-    return opening;
+    return kept.chatmapApp;
 }

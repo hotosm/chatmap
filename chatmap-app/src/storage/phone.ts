@@ -21,9 +21,13 @@ function driverOver(database: SQLite.SQLiteDatabase): Driver {
     };
 }
 
+function asUri(path: string): string {
+    return path.startsWith('file:') ? path : `file://${path}`;
+}
+
 function deleteWhatTheOldAppLeft(): void {
     for (const name of OLD_DATABASE_FILES) {
-        const file = new File(SQLite.defaultDatabaseDirectory, name);
+        const file = new File(asUri(`${SQLite.defaultDatabaseDirectory}/${name}`));
 
         if (file.exists) {
             file.delete();

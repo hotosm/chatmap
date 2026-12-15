@@ -228,7 +228,7 @@ function summary(items: Item[]): string[] {
             case 'user_text':
                 return `${item.kind}: ${item.text}`;
             case 'bot_question':
-                return `bot_question: ${item.question_id} ${item.number}/${item.of}`;
+                return `bot_question: ${item.question_id}`;
             case 'bot_recovery':
                 return `bot_recovery: ${item.text}`;
             case 'user_answer':
@@ -353,10 +353,26 @@ describe('a conversation with a bot', () => {
             'user_location: waiting',
             'bot_text: Send a photo, video or audio',
             'user_media: waiting',
-            'bot_question: condition 1/2',
+            'bot_question: condition',
             'user_answer: 2. Bad',
-            'bot_question: comment 2/2',
+            'bot_question: comment',
         ]);
+    });
+
+    it('gives each message of the mapper the time at which it was sent', async () => {
+        const harness = await startHarness();
+        const start = harness.clock.value;
+
+        await send(harness, text('hello'));
+        harness.clock.value = start + 60000;
+        await send(harness, location);
+        harness.clock.value = start + 120000;
+        await send(harness, photo());
+
+        const items = await itemsOf(harness);
+        const times = items.map((item) => (item.kind === 'user_text' || item.kind === 'user_location' || item.kind === 'user_media' ? item.time : null));
+
+        expect(times).toEqual([start, null, null, start + 60000, null, start + 120000, null]);
     });
 
     it('writes an answer typed or tapped the same way, and a free text as it was typed', async () => {
@@ -414,7 +430,7 @@ describe('a conversation with a bot', () => {
         await send(harness, skipMedia);
 
         expect(callsNamed(harness, 'attachMedia')).toEqual([]);
-        expect(summary(await itemsOf(harness)).slice(-2)).toEqual(['bot_text: Send a photo, video or audio', 'bot_question: condition 1/2']);
+        expect(summary(await itemsOf(harness)).slice(-2)).toEqual(['bot_text: Send a photo, video or audio', 'bot_question: condition']);
     });
 
     it('finishes the point when the bot has no survey, after the media', async () => {
