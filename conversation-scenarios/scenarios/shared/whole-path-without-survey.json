@@ -1,0 +1,31 @@
+{
+  "name": "the whole path without a survey ends right after the media",
+  "bot": "without-survey",
+  "steps": [
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 0}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Send a photo, video or audio"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_media", "mistakes": 0}
+    },
+    {
+      "input": {"type": "media", "media": "video"},
+      "bot_says": [
+        {"kind": "text", "text": "Thanks, your point is on the map"}
+      ],
+      "orders": [],
+      "then": {"step": "idle", "mistakes": 0}
+    }
+  ]
+}

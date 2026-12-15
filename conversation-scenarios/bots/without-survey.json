@@ -1,0 +1,19 @@
+{
+  "start": "Welcome",
+  "location": {
+    "prompt": "Send your location",
+    "error_message": "That is not a location"
+  },
+  "media": {
+    "prompt": "Send a photo, video or audio",
+    "error_message": "That is not a photo, video or audio"
+  },
+  "end": "Thanks, your point is on the map",
+  "max_attempts": {
+    "max_attempts_quantity": 3,
+    "notify_message": "Too many mistakes",
+    "to_restart": "Start again",
+    "to_cancel": "Cancel"
+  },
+  "survey_questions": []
+}
