@@ -357,10 +357,13 @@ What `chatmap-api` needs, beyond the table in
   mirrors Conversation.
 - **Shared conversation scenarios.** The bot's rules exist twice, in Python and
   TypeScript, because the app must answer offline. To keep them from drifting,
-  the scenarios they share are written once, as data files outside both apps,
-  and both test suites run them. Inputs that only the app has, such as tapping
-  an option or "continue without media", and its "not saved" marks, get
-  scenarios of their own.
+  the scenarios they share are written once, as JSON files in
+  `conversation-scenarios/` at the root of the repository, outside both apps,
+  and both test suites run them. Where the two differ, WhatsApp is the
+  reference, and each difference is decided case by case. Inputs that only the
+  app has, such as tapping an option or "continue without media", and its "not
+  saved" marks, get scenarios of their own in the same folder. The format is
+  described in the README of the folder.
 - **One rule for a complete bot.** The rule that validates saving a
   configuration also decides whether the app receives it.
 - **An OpenAPI the app's client can be generated from.**

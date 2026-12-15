@@ -1,0 +1,32 @@
+{
+  "name": "a location before the greeting is a mistake, and the bot greets and asks for the location",
+  "bot": "with-survey",
+  "steps": [
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 1}
+    },
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a location"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 2}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Send a photo, video or audio"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_media", "mistakes": 0}
+    }
+  ]
+}

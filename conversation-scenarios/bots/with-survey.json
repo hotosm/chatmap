@@ -1,0 +1,34 @@
+{
+  "start": "Welcome",
+  "location": {
+    "prompt": "Send your location",
+    "error_message": "That is not a location"
+  },
+  "media": {
+    "prompt": "Send a photo, video or audio",
+    "error_message": "That is not a photo, video or audio"
+  },
+  "end": "Thanks, your point is on the map",
+  "max_attempts": {
+    "max_attempts_quantity": 3,
+    "notify_message": "Too many mistakes",
+    "to_restart": "Start again",
+    "to_cancel": "Cancel"
+  },
+  "survey_questions": [
+    {
+      "id": "condition",
+      "kind": "single_choice",
+      "prompt": "Condition of the place?",
+      "error_message": "Pick a number from the list",
+      "options": ["Good", "Bad", "Unknown"]
+    },
+    {
+      "id": "comment",
+      "kind": "free_text",
+      "prompt": "Any comment?",
+      "error_message": "Send a text",
+      "options": []
+    }
+  ]
+}
