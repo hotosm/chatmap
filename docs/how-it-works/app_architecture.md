@@ -80,36 +80,46 @@ only module that knows which step the mapping is at.
 
 **Interface**
 
-- `step(state, input) → new state, messages, orders, use of the input`
-- `allowed(state) → what the screen may offer now`
-- `start(configuration) → first state`, where the configuration is either a
-  bot's or the empty one of a map without a bot.
+- `startConversation() → a conversation that has not begun`
+- `step(conversation, input, current bot) → new conversation, messages,
+  orders, bubble`
+- `allowed(conversation, current bot) → what the screen may offer now`
 
-**Inputs:** a text, a location (with the local id the new point would take), a media
-file, "continue without media", the choice of an option (naming the question
-it answers, so a late or double tap cannot answer another one).
+The current bot is the one the map has now, or none for a map without a bot. A
+conversation in progress follows the bot it started with; the current bot
+starts the next conversation, and a restart.
+
+**Inputs:** a text, a location (with the local id the new point would take), a
+media file, "continue without media", the choice of an option (naming the
+question it answers, so a late or double tap cannot answer another one), and
+the choice of cancel or restart.
 
 **Outputs**
 
-- *Messages* the bot sends: a text, a survey question (with its options and its
-  place, as "1 of 2"), the max attempts message with its two options.
-- *Orders* for the point: create it with its location and a copy of the
-  survey, attach the media, record an answer, cancel the answers, finish it.
-- *Use of the input:* whether what the mapper sent was used, so the chat can
-  mark a location or a file as "not saved".
+- *Messages* the bot sends: a text, a survey question (with its options; its
+  place, as "1 of 2", comes from the bot), the max attempts message with its
+  two options.
+- *Orders* for the point, each naming it by its local id: create it, attach the
+  media, record an answer, cancel the answers, finish it. Creating and
+  attaching carry no data: Mapping adds the coordinates or the file from the
+  input it gave, and the survey from the bot of the conversation.
+- *Bubble:* what the chat shows for what the mapper sent: the message, the
+  message marked "not saved" (a location or a file the bot did not use), or
+  nothing (what is ignored).
 
 **Hides:** the steps, the count of mistakes and when it resets, how "2" is read
-as an option, the max attempts recovery, which configuration a conversation
-in progress follows, and how a map without a bot behaves (location first, then
-media or none, no texts, no mistakes).
+as an option, the max attempts recovery, which bot a conversation in progress
+follows, a text with only spaces being ignored, and how a map without a bot
+behaves (location first, then media or none, no texts, no mistakes).
 
-**State:** self-contained. It holds the configuration the conversation started
-with, the current point's id, which questions are answered, and the count of
-mistakes. It never asks another module where things are.
+**State:** self-contained. It holds the bot the conversation follows, the
+step, the count of mistakes, which questions are answered, and the id of the
+point. It never asks another module where things are.
 
-**Tested by:** tables of scenarios: a configuration, a list of inputs, and the
-expected messages, orders and state. The scenarios shared with the WhatsApp
-bot run on the server too (see [Server side](#server-side)).
+**Tested by:** the scenarios of `conversation-scenarios/`, with every input
+frozen to show that nothing is changed, and a few direct cases. The scenarios
+shared with the WhatsApp bot run on the server too (see
+[Server side](#server-side)).
 
 ### Timeline (pure)
 
