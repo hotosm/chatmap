@@ -1,0 +1,388 @@
+# App architecture — modules for the rewrite of `chatmap-app`
+
+## Purpose
+
+How the rewritten `chatmap-app` is split into modules, and why.
+[app_behavior.md](app_behavior.md) says *what* the app does; this document
+says *where* each part of it lives. Operations are named, not coded: names
+and arguments here describe the interface, not its final spelling.
+
+## Principles
+
+**Deep modules.** A module is worth having when its interface is small
+compared with what it does behind it. "Record this answer" is one call; saving
+it, sending it, retrying, and handling a rejection all happen inside. The
+current app does the opposite in several places: one exported function per SQL
+statement, a sync engine wired with seventeen functions, screens that know
+step names and HTTP statuses. Each of those makes the caller carry knowledge
+that should have stayed inside.
+
+**Every decision lives in one module.** Which step the mapping is at, how a
+server answer is classified, how the chat is ordered: each is decided in
+exactly one place, and nobody else repeats it.
+
+**Each module owns its data.** Only the owner reads or writes its tables and
+files. Other modules ask it through its interface. A foreign key to another
+module's table is declared by the module that holds the reference.
+
+**Problems are designed away, not handled.** The current app has code that
+exists only to work around its own design: linking the server's point id
+back to the phone, merging two tables by timestamp, keeping two flows in step.
+The design below removes the cause, so that code is not needed.
+
+**A pure core.** The decisions that matter most (the conversation and how the
+chat is put together) are pure functions: no database, no network, no clock,
+no screen. Ids and times come in as arguments. They are the easiest code to
+test, and they hold most of the behavior.
+
+## Rules every module follows
+
+1. Dependencies only point down the map below. No module calls one above it;
+   it raises an event instead (see [Events between modules](#events-between-modules)).
+2. No module touches another module's tables or files.
+3. HTTP statuses never leave the API client.
+4. Screens make no domain decisions: they show what they are given and pass on
+   what the mapper did.
+5. Nothing reads the clock or makes an id inside the pure modules.
+
+## Map
+
+```
+ Screens ───────────── Capture
+    │
+    ├── Maps ◄───────────┐
+    │                    │
+    └── Mapping ─────────┤
+          │  │  │        │
+          │  │  └──► Conversation (pure)
+          │  └─────► Timeline (pure)
+          ├────────► Points ──► Outbox ──┐
+          └────────► History ────────────┤
+                                         ▼
+                     Connectivity ◄── API client
+                                         │
+         every module with data ──► Storage
+```
+
+- **Pure:** Conversation, Timeline.
+- **With data:** Mapping, Points (with Outbox inside), Maps, History.
+- **Infrastructure:** Storage, API client, Connectivity, Capture.
+- **Screens:** map list, scanner, join, map chat.
+
+## Modules
+
+### Conversation (pure)
+
+**Does:** decides what happens with each thing the mapper sends: what the bot
+answers, what gets recorded, and what the screen may offer next. It is the
+only module that knows which step the mapping is at.
+
+**Interface**
+
+- `step(state, input) → new state, messages, orders, use of the input`
+- `allowed(state) → what the screen may offer now`
+- `start(configuration) → first state`, where the configuration is either a
+  bot's or the empty one of a map without a bot.
+
+**Inputs:** a text, a location (with the id the new point would take), a media
+file, "continue without media", the choice of an option (naming the question
+it answers, so a late or double tap cannot answer another one).
+
+**Outputs**
+
+- *Messages* the bot sends: a text, a survey question (with its options and its
+  place, as "1 of 2"), the max attempts message with its two options.
+- *Orders* for the point: create it with its location and a copy of the
+  survey, attach the media, record an answer, cancel the answers, finish it.
+- *Use of the input:* whether what the mapper sent was used, so the chat can
+  mark a location or a file as "not saved".
+
+**Hides:** the steps, the count of mistakes and when it resets, how "2" is read
+as an option, the max attempts recovery, which configuration a conversation
+in progress follows, and how a map without a bot behaves (location first, then
+media or none, no texts, no mistakes).
+
+**State:** self-contained. It holds the configuration the conversation started
+with, the current point's id, which questions are answered, and the count of
+mistakes. It never asks another module where things are.
+
+**Tested by:** tables of scenarios: a configuration, a list of inputs, and the
+expected messages, orders and state. The scenarios shared with the WhatsApp
+bot run on the server too (see [Server side](#server-side)).
+
+### Timeline (pure)
+
+**Does:** builds the items of a map's chat.
+
+**Interface:** `build(transcript, point statuses, history pages, online) →
+items`
+
+**Hides**
+
+- *Order:* points built from the server first, oldest to newest, then the
+  transcript in the order it was recorded. Clocks are never compared.
+- *Matching:* a point is the same on both sides because it carries the same id.
+  A point with a transcript is not shown again from the history.
+- *Marks:* clock, check or alert for each part, taken from Points while the
+  point is there, and a check once Mapping knows it was delivered. Answers
+  cancelled by the mapper show with no mark.
+- *Media source:* the local file while it is on the phone; after delivery, the
+  server's copy; offline, "Not available offline".
+- *Notices:* "Tap to load more", offline and error notices, and which question
+  can still be tapped (from Conversation's `allowed`).
+
+**Tested by:** tables of inputs and expected items.
+
+### Mapping
+
+**Does:** is the only thing the chat screen talks to. It runs each input
+through Conversation and carries out the result.
+
+**Interface**
+
+- `send(map, input)`
+- `watch(map) → the chat's items and what the screen may offer`
+- `dismiss(point)`, `retry(point)`, `discard(point)`
+
+**Hides:** inside one transaction for each input, it loads the conversation
+state, calls Conversation, saves the new state, appends to the transcript,
+and passes the orders to Points. It makes the ids and reads the clock that
+Conversation needs. It prunes the transcript 30 days after a point's delivery,
+and keeps the delivery time of each point it recorded, so the chat keeps its
+check after the point leaves Points. Through Timeline, it puts together what
+`watch` returns.
+
+**Owns**
+
+- The conversation state of each map.
+- The transcript: an ordered log per map of what the mapper sent and what the
+  bot said. Each entry has its position, sender and kind, its content, whether
+  it was used, and the point and question it belongs to.
+- The delivery time of each point it recorded.
+
+**Depends on:** Conversation, Timeline, Points, History, Maps (for each map's
+configuration).
+
+**Tested by:** a fake Points and History, and Storage on Node's SQLite.
+
+### Points
+
+**Does:** keeps the mapper's points on the phone until the server has them.
+
+**Interface**
+
+- `record(order)`: the orders that Conversation produces.
+- `watch(map) → each point with the state of each part`
+- `dismiss(point)`, `retry(point)`, `discard(point)`
+
+**Hides:** its tables; copying each media file into the app's folder and
+deleting it after delivery or discard; and everything about sending, through
+the Outbox inside it.
+
+**Owns:** points, their media files, their answers, and the Outbox's
+operations.
+
+**There is no step here:** a point only knows the state of each part:
+waiting, sent, rejected or stuck. The step lives only in Conversation.
+
+**Tested by:** a fake API client and a fake clock, and Storage on Node's
+SQLite.
+
+### Outbox (inside Points)
+
+**Does:** sends Points' operations to the server.
+
+**Interface:** used by Points only. Add an operation in the same transaction
+as the data it sends; be woken up.
+
+**Hides**
+
+- *Lanes:* one lane per point, in order. A stuck point waits in its own lane
+  and the others go on.
+- *Classification:* every answer becomes delivered, rejected with a reason, a
+  failure to retry, or stuck.
+- *Retries:* waits of 5 seconds doubling up to one minute, sending only while
+  online and while the app is open.
+- *Cleanup:* when a point is delivered it leaves the queue.
+
+It is generic: it knows operations and outcomes, not points or surveys.
+
+**Tested by:** scenarios against a fake API client and a fake clock, such as
+"a file the server does not expect leaves its point stuck, and the next point
+is still sent".
+
+### Maps
+
+**Does:** keeps the maps the mapper contributes to.
+
+**Interface**
+
+- `join(invitation, nickname) → the outcome`
+- `watch() → the list`
+- `refresh()`
+- `configuration(map)`
+- `forgetBot(map)`: stops asking questions on a map until the next refresh.
+
+**Hides:** the saved copy of the list and of each map's configuration, when
+the list was last refreshed, and what happens when a map is gone.
+
+**Owns:** the maps table. Points' and Mapping's tables reference it and are
+deleted with it.
+
+**Tested by:** a fake API client and Storage on Node's SQLite.
+
+### History
+
+**Does:** brings the mapper's delivered points of a map from the server, ten
+at a time.
+
+**Interface:** `first(map)`, `more(map)`, `watch(map) → loaded pages and
+status`
+
+**Hides:** cursors, and keeping the loaded pages while the chat is open.
+Nothing is saved: offline there is no history, as today.
+
+### Storage
+
+**Does:** the database, with one place for every quirk of `expo-sqlite`.
+
+**Interface:** `transaction(work)`, `read(work)`
+
+**Hides**
+
+- One write at a time.
+- Foreign keys on, on every connection.
+- The migrations, listed per module, append only.
+- On the first start, deleting the old app's database and media folder.
+
+**Tested by:** its interface also runs on Node's SQLite, so every module above
+it is tested without a phone.
+
+### API client
+
+**Does:** talks to `chatmap-api`.
+
+**Interface:** one typed call per endpoint, generated from the API's OpenAPI.
+Each returns one of: the data, a rejection with its reason, a failure to retry
+later, or an unexpected answer.
+
+**Hides:** URLs, the contributor's secret and the authorization header, time
+limits (20 seconds, or 2 minutes for a file), and reporting to Connectivity
+whether the server answered.
+
+**Identity:** the secret is kept in the phone's secure store under the same
+key as the current app (`contributor-secret`), so updating keeps it.
+
+### Connectivity
+
+**Does:** says whether the server can be reached.
+
+**Interface:** `online()`, `watch()`, `onReconnect(listener)`
+
+**Hides:** checks every 30 seconds and when the network changes or the app
+comes back; two failures in a row mean offline. The current monitor already
+works this way and can be kept almost as it is.
+
+### Capture
+
+**Does:** gets a location, a photo or video, or an audio from the phone.
+
+**Interface:** `location()`, `photoOrVideo()`, `audio()`. Each returns the
+result, "cancelled", or "no permission".
+
+**Hides:** permissions, including the notice and the way to the phone's
+settings when the app can no longer ask; the 30 second limit on videos; the
+audio mode while recording; and temporary files.
+
+### Screens
+
+The map list, the scanner, the join screen, and the map chat.
+
+The chat shows Mapping's items and one input bar, whose buttons follow what
+Mapping says the screen may offer. There is a single bar for both kinds of
+map, and one component for each kind of message.
+
+## Events between modules
+
+A module never calls one above it. When something there matters to a module
+above, it raises an event that the module above listens to.
+
+| Event | Raised by | Heard by | What follows |
+|---|---|---|---|
+| A point was delivered | Points | Mapping | Mapping saves when, for the check and the 30 days, and asks History for its first page again |
+| A point was rejected | Points | Mapping | The conversation in progress on that point ends |
+| An answer was rejected because the survey is off | Points | Mapping | Mapping ends the surveys in progress on that map and calls `Maps.forgetBot` |
+| The list changed | Maps | Mapping, screens | A map whose bot is gone drops a conversation that has no point yet |
+| Maps were removed | Maps | Screens | The notice, and going back to the list |
+| Reconnected | Connectivity | Outbox, Maps, History | Send, refresh the list, refresh the history |
+
+## How the hard cases of the behavior fit
+
+- **A map without a bot:** Conversation with the empty configuration. There is
+  no second flow.
+- **The bot turned on while a point waits for its media:** the conversation
+  keeps the configuration it started with, so that point finishes without a
+  bot.
+- **A location sent before the start:** Conversation does not use it. Its
+  transcript entry is marked unused, so Timeline shows "not saved".
+- **The same point on the phone and the server:** Mapping gives the id when
+  the location is recorded, and it travels with every request.
+- **A double tap on an option:** the choice names its question, so
+  Conversation ignores it once that question is answered.
+- **Cancelling while an answer is being sent:** the cancellation is an
+  operation in the same lane, after the answers, so the deletion reaches the
+  server last.
+- **Losing access to a map:** Maps deletes the map, and the foreign keys,
+  working on every connection, delete its points, operations, transcript and
+  state.
+- **Dismiss and Discard:** Mapping removes the point from Points, and its
+  entries from the transcript.
+
+## Server side
+
+What `chatmap-api` needs, beyond the table in
+[app_behavior.md](app_behavior.md#server-changes-this-needs):
+
+- **The WhatsApp flow as a pure step function and an adapter.** Today its
+  handlers call the stores directly. As a step function (state and event in;
+  new state, messages and orders out) with an adapter that does the I/O, it
+  mirrors Conversation.
+- **Shared conversation scenarios.** The bot's rules exist twice, in Python and
+  TypeScript, because the app must answer offline. To keep them from drifting,
+  the scenarios they share are written once, as data files outside both apps,
+  and both test suites run them. Inputs that only the app has, such as tapping
+  an option or "continue without media", and its "not saved" marks, get
+  scenarios of their own.
+- **One rule for a complete bot.** The rule that validates saving a
+  configuration also decides whether the app receives it.
+- **An OpenAPI the app's client can be generated from.**
+
+## Testing
+
+- Pick the test runner on day one. The current app has none.
+- **Pure modules:** tables of scenarios, plus the shared conversation
+  scenarios.
+- **Modules with data:** Storage on Node's SQLite, with fake API client, clock
+  and Connectivity.
+- **Screens:** a few tests of what they show for a given input, and no domain
+  logic to test there.
+- **The phone:** the manual cases of [app_behavior.md](app_behavior.md), at
+  the end.
+
+## Order of work
+
+1. Server changes: the point's id from the phone, rejections with a reason,
+   one bot configuration, history pages of 10. They are small, and compatible
+   with the current app.
+2. The shared conversation scenarios.
+3. Conversation and Timeline, test first.
+4. Storage, then Outbox against a fake API client.
+5. Points, Maps, History, Mapping.
+6. Capture and the screens. The platform workarounds found in the current
+   app's comments carry over here: the keyboard on Android, scrolling on the
+   next frame, colors fixed in the SVG icons, players keyed by their source,
+   and the User-Agent for map tiles.
+7. The WhatsApp flow as a step function, running the same scenarios.
+
+The new app grows in its own folder or branch, and replaces the current one
+once it meets [app_behavior.md](app_behavior.md).
