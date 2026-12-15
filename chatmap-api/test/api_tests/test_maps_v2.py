@@ -40,35 +40,73 @@ def no_bots():
 
 def _bot_of_the_app():
     return AppBot(
-        start="HOLANDA",
-        location=AppBotStep(prompt="MANDA UBICACION", error_message="eso no es ubicacion"),
-        media=AppBotStep(prompt="MANDA FOTO", error_message="eso no es foto"),
-        end="TERMINASTE",
+        start="Welcome! Let's add a new place to the map.",
+        location=AppBotStep(
+            prompt="Please share the location of the place.",
+            error_message="That message does not contain a location. Please share one using the attachment menu.",
+        ),
+        media=AppBotStep(
+            prompt="Please send a photo of the place.",
+            error_message="That message does not contain a photo. Please send a photo of the place.",
+        ),
+        end="Thank you! The place has been added to the map.",
         max_attempts=AppBotMaxAttempts(
-            max_attempts_quantity=3, notify_message="estas fallando", to_restart="reiniciar", to_cancel="cancelar",
+            max_attempts_quantity=3,
+            notify_message="We could not understand your replies. Send 'restart' to start over or 'cancel' to stop.",
+            to_restart="restart",
+            to_cancel="cancel",
         ),
         survey_questions=[
-            AppBotQuestion(id="q-1", kind=QuestionKind.SINGLE_CHOICE, prompt="de que equipo sos?",
-                           error_message="fallastee", options=["river", "boca"]),
-            AppBotQuestion(id="q-2", kind=QuestionKind.FREE_TEXT, prompt="deci algo", error_message="fallastee",
-                           options=[]),
+            AppBotQuestion(
+                id="q-1",
+                kind=QuestionKind.SINGLE_CHOICE,
+                prompt="What is the condition of the place?",
+                error_message="Please choose one of the listed options.",
+                options=["Good", "Needs repair"],
+            ),
+            AppBotQuestion(
+                id="q-2",
+                kind=QuestionKind.FREE_TEXT,
+                prompt="Is there anything else you would like to report about this place?",
+                error_message="Please reply with a text message.",
+                options=[],
+            ),
         ],
     )
 
 
 _BOT_OF_THE_APP_AS_JSON = {
-    "start": "HOLANDA",
-    "location": {"prompt": "MANDA UBICACION", "error_message": "eso no es ubicacion"},
-    "media": {"prompt": "MANDA FOTO", "error_message": "eso no es foto"},
-    "end": "TERMINASTE",
+    "start": "Welcome! Let's add a new place to the map.",
+    "location": {
+        "prompt": "Please share the location of the place.",
+        "error_message": "That message does not contain a location. Please share one using the attachment menu.",
+    },
+    "media": {
+        "prompt": "Please send a photo of the place.",
+        "error_message": "That message does not contain a photo. Please send a photo of the place.",
+    },
+    "end": "Thank you! The place has been added to the map.",
     "max_attempts": {
-        "max_attempts_quantity": 3, "notify_message": "estas fallando", "to_restart": "reiniciar",
-        "to_cancel": "cancelar",
+        "max_attempts_quantity": 3,
+        "notify_message": "We could not understand your replies. Send 'restart' to start over or 'cancel' to stop.",
+        "to_restart": "restart",
+        "to_cancel": "cancel",
     },
     "survey_questions": [
-        {"id": "q-1", "kind": "single_choice", "prompt": "de que equipo sos?", "error_message": "fallastee",
-         "options": ["river", "boca"]},
-        {"id": "q-2", "kind": "free_text", "prompt": "deci algo", "error_message": "fallastee", "options": []},
+        {
+            "id": "q-1",
+            "kind": "single_choice",
+            "prompt": "What is the condition of the place?",
+            "error_message": "Please choose one of the listed options.",
+            "options": ["Good", "Needs repair"],
+        },
+        {
+            "id": "q-2",
+            "kind": "free_text",
+            "prompt": "Is there anything else you would like to report about this place?",
+            "error_message": "Please reply with a text message.",
+            "options": [],
+        },
     ],
 }
 
@@ -84,7 +122,7 @@ def _client(user=None):
 
 async def test_list_with_a_secret_returns_each_joined_map_as_contributor_with_its_nickname():
     maps = [
-        ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana"),
+        ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana"),
         ContributedMap(map_id="map-2", map_name=None, nickname="Anita"),
     ]
 
@@ -93,7 +131,7 @@ async def test_list_with_a_secret_returns_each_joined_map_as_contributor_with_it
 
     assert result.model_dump() == {
         "maps": [
-            {"map_id": "map-1", "map_name": "Mapa uno", "role": "contributor", "nickname": "Ana", "bot": None},
+            {"map_id": "map-1", "map_name": "Riverside Trails", "role": "contributor", "nickname": "Ana", "bot": None},
             {"map_id": "map-2", "map_name": None, "role": "contributor", "nickname": "Anita", "bot": None},
         ],
     }
@@ -101,7 +139,7 @@ async def test_list_with_a_secret_returns_each_joined_map_as_contributor_with_it
 
 async def test_list_with_a_session_returns_each_owned_map_as_owner_without_nickname():
     maps = [
-        OwnedMap(map_id="map-1", map_name="Mapa uno"),
+        OwnedMap(map_id="map-1", map_name="Riverside Trails"),
         OwnedMap(map_id="map-2", map_name=None),
     ]
 
@@ -110,7 +148,7 @@ async def test_list_with_a_session_returns_each_owned_map_as_owner_without_nickn
 
     assert result.model_dump() == {
         "maps": [
-            {"map_id": "map-1", "map_name": "Mapa uno", "role": "owner", "nickname": None, "bot": None},
+            {"map_id": "map-1", "map_name": "Riverside Trails", "role": "owner", "nickname": None, "bot": None},
             {"map_id": "map-2", "map_name": None, "role": "owner", "nickname": None, "bot": None},
         ],
     }
@@ -118,7 +156,7 @@ async def test_list_with_a_session_returns_each_owned_map_as_owner_without_nickn
 
 async def test_list_adds_to_each_map_its_bot_for_the_app(no_bots):
     maps = [
-        ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana"),
+        ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana"),
         ContributedMap(map_id="map-2", map_name=None, nickname="Ana"),
     ]
     no_bots.return_value = {"map-1": _bot_of_the_app()}
@@ -185,14 +223,14 @@ async def test_list_answers_unavailable_when_the_owner_store_fails():
 # ---- GET /v2/maps over HTTP ----
 
 def test_http_with_a_contributor_secret_lists_the_joined_maps():
-    maps = [ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana")]
+    maps = [ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana")]
 
     with _patch_contributor_store(return_value=maps) as store:
         response = _client().get("/v2/maps", headers={"Authorization": f"Contributor {_SECRET}"})
 
     assert response.status_code == 200
     assert response.json() == {
-        "maps": [{"map_id": "map-1", "map_name": "Mapa uno", "role": "contributor", "nickname": "Ana",
+        "maps": [{"map_id": "map-1", "map_name": "Riverside Trails", "role": "contributor", "nickname": "Ana",
                   "bot": None}],
     }
     store.assert_awaited_once_with(_AS_CONTRIBUTOR)
@@ -200,7 +238,7 @@ def test_http_with_a_contributor_secret_lists_the_joined_maps():
 
 def test_http_gives_the_app_the_bot_of_a_map_with_each_part_by_its_name(no_bots):
     no_bots.return_value = {"map-1": _bot_of_the_app()}
-    maps = [ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana")]
+    maps = [ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana")]
 
     with _patch_contributor_store(return_value=maps):
         response = _client().get("/v2/maps", headers={"Authorization": f"Contributor {_SECRET}"})
@@ -209,14 +247,14 @@ def test_http_gives_the_app_the_bot_of_a_map_with_each_part_by_its_name(no_bots)
 
 
 def test_http_with_only_a_session_lists_the_owned_maps():
-    maps = [OwnedMap(map_id="map-1", map_name="Mapa uno")]
+    maps = [OwnedMap(map_id="map-1", map_name="Riverside Trails")]
 
     with _patch_owner_store(return_value=maps) as store:
         response = _client(user=_USER).get("/v2/maps")
 
     assert response.status_code == 200
     assert response.json() == {
-        "maps": [{"map_id": "map-1", "map_name": "Mapa uno", "role": "owner", "nickname": None, "bot": None}],
+        "maps": [{"map_id": "map-1", "map_name": "Riverside Trails", "role": "owner", "nickname": None, "bot": None}],
     }
     store.assert_awaited_once_with("user-1")
 

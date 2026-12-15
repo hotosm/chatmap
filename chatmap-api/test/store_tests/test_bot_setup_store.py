@@ -139,6 +139,18 @@ async def test_setup_of_a_map_without_messages_returns_none_and_the_default_max_
     assert result.setup.max_attempts_messages == MaxAttempts()
 
 
+async def test_setup_of_a_max_attempts_row_without_values_reads_three_attempts_and_empty_answers(database_session):
+    attempts_without_values = BotMessage(id="attempts", map_id=_MAP_ID, bot_step=BotStep.MAX_ATTEMPTS,
+                                         content="Too many tries")
+    _store_map(database_session, messages=[attempts_without_values])
+
+    result = await BotSetupStore.setup_of(_MAP_ID, _OWNER_ID)
+
+    assert result.setup.max_attempts_messages == MaxAttempts(
+        id="attempts", max_attempts_quantity=3, notify_message="Too many tries", to_restart="", to_cancel="",
+    )
+
+
 @pytest.mark.parametrize("stored, is_live, expected", [
     (set(), True, {Channel.WHATSAPP}),
     (set(), False, {Channel.APP}),

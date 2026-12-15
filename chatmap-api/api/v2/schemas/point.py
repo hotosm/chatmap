@@ -3,7 +3,7 @@ from datetime import datetime
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from api.v2.schemas.media import MediaResponse
-from api.v2.schemas.survey import SurveyAnswerItem
+from api.v2.schemas.survey import HistoryPointSurveyAnswer
 
 
 class CreatePointRequest(BaseModel):
@@ -27,7 +27,7 @@ class HistoryPointResponse(BaseModel):
     longitude: float
     message: str | None
     media: MediaResponse | None
-    survey_answers: list[SurveyAnswerItem] = []
+    survey_answers: list[HistoryPointSurveyAnswer] = []
 
 
 class HistoryResponse(BaseModel):

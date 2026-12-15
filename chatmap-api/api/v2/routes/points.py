@@ -14,7 +14,7 @@ from api.v2.schemas.point import (
     HistoryPointResponse,
     HistoryResponse,
 )
-from api.v2.schemas.survey import SurveyAnswerItem
+from api.v2.schemas.survey import HistoryPointSurveyAnswer
 from store.contributors.authorization import Owner
 from store.contributors.model import Contributor
 from store.contributors.store import ContributorStore
@@ -74,7 +74,7 @@ async def list_points(
         point_answers = answers.get(history_point.id, [])
 
         point = HistoryPointResponse.model_validate(history_point)
-        point.survey_answers = [SurveyAnswerItem(**answer) for answer in point_answers]
+        point.survey_answers = [HistoryPointSurveyAnswer(**answer) for answer in point_answers]
         points.append(point)
 
     return HistoryResponse(points=points, next=page.next)

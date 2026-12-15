@@ -11,7 +11,7 @@ from pydantic import ValidationError
 from api.v2 import router as v2_router
 from api.v2.errors import ApiError, api_error_response
 from api.v2.routes.survey import add_survey_answer, delete_survey_answers
-from api.v2.schemas.survey import SurveyAnswerRequest
+from api.v2.schemas.survey import AddSurveyAnswerRequest
 from results.error import NotAuthorized, StoreUnavailable, SurveyClosed
 from store.credentials import Credentials
 
@@ -42,7 +42,7 @@ def _client(user=None):
 async def test_add_passes_the_answer_to_the_store_and_returns_it():
     with _patch_store() as store:
         result = await add_survey_answer(
-            point_id="p-1", request=SurveyAnswerRequest(**_BODY), credentials=_AS_CONTRIBUTOR,
+            point_id="p-1", request=AddSurveyAnswerRequest(**_BODY), credentials=_AS_CONTRIBUTOR,
         )
 
     store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", None, None, None)
@@ -54,7 +54,7 @@ async def test_add_passes_the_answer_to_the_store_and_returns_it():
 async def test_add_passes_the_time_the_phone_answered_to_the_store_and_returns_it():
     with _patch_store() as store:
         result = await add_survey_answer(
-            point_id="p-1", request=SurveyAnswerRequest(**_BODY, answered_at=_ANSWERED_AT),
+            point_id="p-1", request=AddSurveyAnswerRequest(**_BODY, answered_at=_ANSWERED_AT),
             credentials=_AS_CONTRIBUTOR,
         )
 
@@ -67,7 +67,7 @@ async def test_add_passes_the_time_the_phone_answered_to_the_store_and_returns_i
 async def test_add_passes_the_number_of_the_chosen_option_to_the_store_and_returns_it():
     with _patch_store() as store:
         result = await add_survey_answer(
-            point_id="p-1", request=SurveyAnswerRequest(**_BODY, option_number=2), credentials=_AS_CONTRIBUTOR,
+            point_id="p-1", request=AddSurveyAnswerRequest(**_BODY, option_number=2), credentials=_AS_CONTRIBUTOR,
         )
 
     store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR, "q-1", "Condition of the place?", "Good", None, 2, None)
@@ -79,7 +79,7 @@ async def test_add_passes_the_options_the_mapper_saw_to_the_store_and_returns_th
 
     with _patch_store() as store:
         result = await add_survey_answer(
-            point_id="p-1", request=SurveyAnswerRequest(**_BODY, option_number=1, options=options),
+            point_id="p-1", request=AddSurveyAnswerRequest(**_BODY, option_number=1, options=options),
             credentials=_AS_CONTRIBUTOR,
         )
 
@@ -96,7 +96,7 @@ async def test_add_maps_store_errors_to_http(error, status_code):
     with _patch_store(side_effect=error):
         with pytest.raises(HTTPException) as raised:
             await add_survey_answer(
-                point_id="p-1", request=SurveyAnswerRequest(**_BODY), credentials=_AS_CONTRIBUTOR,
+                point_id="p-1", request=AddSurveyAnswerRequest(**_BODY), credentials=_AS_CONTRIBUTOR,
             )
 
     assert raised.value.status_code == status_code
@@ -105,14 +105,14 @@ async def test_add_maps_store_errors_to_http(error, status_code):
 @pytest.mark.parametrize("field", ["question_id", "question", "answer"])
 def test_an_answer_needs_every_field_filled(field):
     with pytest.raises(ValidationError):
-        SurveyAnswerRequest(**{**_BODY, field: ""})
+        AddSurveyAnswerRequest(**{**_BODY, field: ""})
 
     with pytest.raises(ValidationError):
-        SurveyAnswerRequest(**{key: value for key, value in _BODY.items() if key != field})
+        AddSurveyAnswerRequest(**{key: value for key, value in _BODY.items() if key != field})
 
 
 def test_a_free_text_answer_is_kept_as_typed():
-    assert SurveyAnswerRequest(**{**_BODY, "answer": "  "}).answer == "  "
+    assert AddSurveyAnswerRequest(**{**_BODY, "answer": "  "}).answer == "  "
 
 
 def test_http_with_a_contributor_secret_stores_the_answer():

@@ -9,6 +9,7 @@ from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnav
 from store.bot_configured_messages_store import (
     BotMessage,
     configured_messages,
+    max_attempts_of,
     replace_messages,
 )
 from store.bot_setup.model import (
@@ -43,6 +44,18 @@ from store.bot_setup.rules import (
 logger = logging.getLogger(__name__)
 
 
+def _setup_max_attempts(row: BotMessage) -> MaxAttempts:
+    values = max_attempts_of(row)
+
+    return MaxAttempts(
+        id=row.id,
+        max_attempts_quantity=values.max_attempts_quantity,
+        notify_message=values.notify_message,
+        to_restart=values.to_restart,
+        to_cancel=values.to_cancel,
+    )
+
+
 def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> Setup:
     attempts = next((row for row in rows if row.bot_step == BotStep.MAX_ATTEMPTS), None)
 
@@ -50,13 +63,7 @@ def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> 
         bot_active=bot_active,
         channels=frozenset(channels),
         messages=[SetupMessage.model_validate(row) for row in rows if row.bot_step != BotStep.MAX_ATTEMPTS],
-        max_attempts_messages=MaxAttempts(
-            id=attempts.id,
-            max_attempts_quantity=attempts.max_attempts_quantity,
-            notify_message=attempts.content,
-            to_restart=attempts.to_restart,
-            to_cancel=attempts.to_cancel,
-        ) if attempts else MaxAttempts(),
+        max_attempts_messages=_setup_max_attempts(attempts) if attempts else MaxAttempts(),
     )
 
 
@@ -99,7 +106,7 @@ def _map_setup(db, map_id: str, is_live: bool, bot_active: bool) -> MapSetup:
 
 
 def _app_step(row: BotMessage) -> AppBotStep:
-    return AppBotStep(prompt=row.content, error_message=row.error_message)
+    return AppBotStep(prompt=row.content, error_message=row.error_message or "")
 
 
 def _app_question(row: BotMessage) -> AppBotQuestion:
@@ -107,7 +114,7 @@ def _app_question(row: BotMessage) -> AppBotQuestion:
         id=row.id,
         kind=QuestionKind(row.bot_step.value),
         prompt=row.content,
-        error_message=row.error_message,
+        error_message=row.error_message or "",
         options=list(row.options),
     )
 
@@ -118,7 +125,7 @@ def _app_bot(rows: list[BotMessage]) -> AppBot | None:
 
     row_of_step = {row.bot_step: row for row in rows if row.bot_step not in SURVEY_STEPS}
     questions = [row for row in rows if row.bot_step in SURVEY_STEPS]
-    max_attempts = row_of_step[BotStep.MAX_ATTEMPTS]
+    max_attempts = max_attempts_of(row_of_step[BotStep.MAX_ATTEMPTS])
 
     return AppBot(
         start=row_of_step[BotStep.START].content,
@@ -127,7 +134,7 @@ def _app_bot(rows: list[BotMessage]) -> AppBot | None:
         end=row_of_step[BotStep.END].content,
         max_attempts=AppBotMaxAttempts(
             max_attempts_quantity=max_attempts.max_attempts_quantity,
-            notify_message=max_attempts.content,
+            notify_message=max_attempts.notify_message,
             to_restart=max_attempts.to_restart,
             to_cancel=max_attempts.to_cancel,
         ),
