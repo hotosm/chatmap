@@ -358,16 +358,13 @@ chat, the app asks the server for it again: that is the history.
 - **Change:** a delivered point shows with its conversation for 30 days after
   delivery, and after that built from the server's data. Points built from the
   server show before the conversation, because they are the oldest.
-- **Change:** the phone gives each point its id when the location is recorded,
-  and the server keeps it. A point is the same on both sides from the start.
-  Today the phone waits for the id the server assigns, and works around the
-  wait so the point does not show twice.
+- A point shows once. When it comes back in the history, it is recognised as
+  the same point, and it changes to the server's data without flickering.
 
 ## Server changes this needs
 
 | Change | Why |
 |---|---|
-| The point's id comes from the phone; creating the same point twice keeps one point | One point is the same on the phone and on the server from the start (section 8) |
 | Each rejection carries its reason by name; a 4xx is final, a 5xx or a network failure is retried | The app tells rejections apart without knowing each endpoint (section 7) |
 | The bot's configuration is sent once per map, or nothing without a bot; whether it is complete is decided by the same rule that validates saving it | Today the survey questions are sent twice and completeness is checked in two places |
 | The history comes in pages of 10 | Section 8 |
