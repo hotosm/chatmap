@@ -27,7 +27,7 @@ export type SendInput =
 
 export type SendOutcome = 'sent' | 'not_ready';
 
-export type ChatView = {ready: boolean; items: Item[]; allowed: Action[]};
+export type ChatView = {status: 'ready' | 'not_ready' | 'missing'; items: Item[]; allowed: Action[]};
 
 export type MappingOptions = {
     storage: Storage;

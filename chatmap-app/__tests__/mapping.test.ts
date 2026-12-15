@@ -634,15 +634,16 @@ describe('a map that is not ready', () => {
         harness.configuration.current = {ready: false};
 
         expect(await send(harness, text('hello'))).toBe('not_ready');
-        expect(await viewOf(harness)).toEqual({ready: false, items: [], allowed: []});
+        expect(await viewOf(harness)).toEqual({status: 'not_ready', items: [], allowed: []});
         expect(await conversationOf(harness)).toBeNull();
     });
 
-    it('is not ready when the map is not there', async () => {
+    it('is missing, and takes nothing, when the map is not there', async () => {
         const harness = await startHarness();
         harness.configuration.current = null;
 
         expect(await send(harness, text('hello'))).toBe('not_ready');
+        expect(await viewOf(harness)).toEqual({status: 'missing', items: [], allowed: []});
     });
 });
 

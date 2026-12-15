@@ -199,6 +199,12 @@ export function createApiClient(dependencies: ApiDependencies): ApiClient {
                 },
                 nothing,
             ),
+        async mediaSource(mediaId) {
+            return {
+                uri: `${baseUrl}/v2/media/${encodeURIComponent(mediaId)}`,
+                headers: {Authorization: `Contributor ${await dependencies.secret()}`},
+            };
+        },
         history: (mapId, cursor) =>
             call(
                 {

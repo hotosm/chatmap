@@ -1,0 +1,78 @@
+import {useState} from 'react';
+import {StyleSheet, TextInput, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+
+import type {Action} from '@/conversation';
+import {Button} from '@/ui/button';
+import {colors} from '@/ui/theme';
+
+export function InputBar({allowed, onSendText, onSkipMedia}: {
+    allowed: Action[];
+    onSendText: (text: string) => void;
+    onSkipMedia: () => void;
+}) {
+    const insets = useSafeAreaInsets();
+    const [text, setText] = useState('');
+    const canType = allowed.includes('text');
+
+    function send() {
+        onSendText(text);
+        setText('');
+    }
+
+    return (
+        <View>
+            {allowed.includes('skip_media') && (
+                <View style={styles.skip}>
+                    <Button label="Continue without media" testID="skip-media" onPress={onSkipMedia} />
+                </View>
+            )}
+            <View style={[styles.bar, {paddingBottom: insets.bottom + 10}]}>
+                <TextInput
+                    testID="message-input"
+                    style={[styles.input, !canType && styles.inputQuiet]}
+                    value={text}
+                    onChangeText={setText}
+                    editable={canType}
+                    multiline
+                    placeholder={canType ? 'Type a message' : 'Share location, then a photo, video or audio.'}
+                    placeholderTextColor="#344F7B"
+                />
+                {text.trim() !== '' && <Button label="Send" testID="send-message" onPress={send} />}
+            </View>
+        </View>
+    );
+}
+
+const styles = StyleSheet.create({
+    bar: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 12,
+        paddingTop: 10,
+        paddingHorizontal: 10,
+        backgroundColor: colors.surface,
+    },
+    input: {
+        flex: 1,
+        minHeight: 40,
+        maxHeight: 120,
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        fontSize: 16,
+        color: colors.text,
+        textAlignVertical: 'center',
+        borderWidth: 1,
+        borderColor: colors.textMuted,
+        borderRadius: 4,
+    },
+    inputQuiet: {
+        backgroundColor: '#BFC8D6',
+        opacity: 0.5,
+    },
+    skip: {
+        alignItems: 'flex-end',
+        paddingHorizontal: 10,
+        paddingBottom: 10,
+    },
+});

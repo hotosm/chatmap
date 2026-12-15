@@ -599,6 +599,24 @@ describe('the history of a map', () => {
     });
 });
 
+describe('where a media of the server is', () => {
+    it('gives its address and the credential to ask for it, without asking the server', async () => {
+        const harness = startClient();
+
+        expect(await harness.client.mediaSource('media-1')).toEqual({
+            uri: 'https://api.test/v2/media/media-1',
+            headers: {Authorization: 'Contributor the-secret'},
+        });
+        expect(harness.calls).toEqual([]);
+    });
+
+    it('encodes the id, and does not double the slash of the address', async () => {
+        const harness = startClient('https://api.test/');
+
+        expect((await harness.client.mediaSource('a/b c')).uri).toBe('https://api.test/v2/media/a%2Fb%20c');
+    });
+});
+
 describe('writing the secret as text', () => {
     it.each([
         [[], ''],

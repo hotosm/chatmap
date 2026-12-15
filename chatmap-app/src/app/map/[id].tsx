@@ -1,0 +1,170 @@
+import {router, useLocalSearchParams} from 'expo-router';
+import {Stack} from 'expo-router/stack';
+import {useEffect, useRef} from 'react';
+import {Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
+
+import type {SendInput} from '@/mapping';
+import {useApp} from '@/ui/app-context';
+import {Button} from '@/ui/button';
+import {ChatHeader} from '@/ui/chat/chat-header';
+import {ChatItem, type ChatActions} from '@/ui/chat/chat-item';
+import {InputBar} from '@/ui/chat/input-bar';
+import {useChat} from '@/ui/chat/use-chat';
+import {colors} from '@/ui/theme';
+
+function goHome() {
+    if (router.canGoBack()) {
+        router.back();
+    } else {
+        router.replace('/');
+    }
+}
+
+function Message({text, children}: {text: string; children?: React.ReactNode}) {
+    return (
+        <View style={styles.message}>
+            <Stack.Screen options={{title: 'Map'}} />
+            <Text style={styles.messageText}>{text}</Text>
+            {children}
+        </View>
+    );
+}
+
+export default function ChatScreen() {
+    const {id} = useLocalSearchParams<{id: string}>();
+    const app = useApp();
+    const {mapping, maps} = app;
+    const insets = useSafeAreaInsets();
+    const chat = useChat(app, id);
+    const scrollRef = useRef<ScrollView>(null);
+    const stickToBottom = useRef(true);
+    const wasReady = useRef(false);
+    // The sizes React Native reports for the chat, to scroll to its end by them: the history grows in several
+    // steps as it loads, and the end the native view computes can be one step behind
+    const contentHeight = useRef(0);
+    const viewHeight = useRef(0);
+
+    useEffect(() => {
+        void mapping.open(id);
+
+        return () => mapping.close(id);
+    }, [mapping, id]);
+
+    const status = chat?.status ?? null;
+
+    useEffect(() => {
+        if (status === 'ready') {
+            wasReady.current = true;
+        } else if (status === 'missing' && wasReady.current) {
+            goHome();
+        }
+    }, [status]);
+
+    function send(input: SendInput) {
+        stickToBottom.current = true;
+        mapping.send(id, input).catch((error: unknown) => {
+            console.error('Sending to the chat failed', error);
+            Alert.alert('Not saved', 'What you sent could not be saved on this device.');
+        });
+    }
+
+    const actions: ChatActions = {
+        choose: (questionId, optionNumber) => send({type: 'choose_option', question_id: questionId, option_number: optionNumber}),
+        chooseRecovery: (optionNumber) => send({type: 'choose_recovery_option', option_number: optionNumber}),
+        loadMore: () => {
+            stickToBottom.current = false;
+            void mapping.loadMore(id);
+        },
+        reload: () => void mapping.open(id),
+        dismiss: (pointId) => void mapping.dismiss(id, pointId),
+        discard: (pointId) => void mapping.dismiss(id, pointId),
+        retry: (pointId) => void mapping.retry(pointId),
+    };
+
+    // Opening the chat, a new message and the keyboard all leave the last messages in view.
+    // On the next frame: React reports the new size before the native view has applied it, and a scroll ordered
+    // in between is cut to the old size
+    function keepAtTheEnd() {
+        if (!stickToBottom.current) {
+            return;
+        }
+
+        requestAnimationFrame(() => {
+            scrollRef.current?.scrollTo({y: Math.max(0, contentHeight.current - viewHeight.current), animated: false});
+        });
+    }
+
+    if (chat === null) {
+        return <View style={styles.chat} />;
+    }
+
+    if (chat.status === 'missing') {
+        return (
+            <Message text="This map is not in your list anymore.">
+                <Button label="Back to my maps" testID="back-to-maps" onPress={() => router.replace('/')} />
+            </Message>
+        );
+    }
+
+    if (chat.status === 'not_ready') {
+        return (
+            <Message text="Getting this map ready…">
+                <Button label="Try again" testID="refresh-map" onPress={() => void maps.refresh()} />
+            </Message>
+        );
+    }
+
+    return (
+        // The window no longer resizes for the keyboard on Android, so the field would stay under it
+        <KeyboardAvoidingView behavior="padding" style={styles.chat} testID="chat">
+            <Stack.Screen options={{headerShown: false}} />
+            <ScrollView
+                ref={scrollRef}
+                contentContainerStyle={[styles.items, {paddingTop: insets.top + 70}]}
+                onLayout={(event) => {
+                    viewHeight.current = event.nativeEvent.layout.height;
+                    keepAtTheEnd();
+                }}
+                onContentSizeChange={(_, height) => {
+                    contentHeight.current = height;
+                    keepAtTheEnd();
+                }}
+            >
+                {chat.items.map((item) => (
+                    <ChatItem key={item.key} item={item} actions={actions} />
+                ))}
+            </ScrollView>
+            <ChatHeader onLogoPress={goHome} />
+            <InputBar
+                allowed={chat.allowed}
+                onSendText={(text) => send({type: 'text', text})}
+                onSkipMedia={() => send({type: 'skip_media'})}
+            />
+        </KeyboardAvoidingView>
+    );
+}
+
+const styles = StyleSheet.create({
+    chat: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    items: {
+        paddingHorizontal: 20,
+        paddingBottom: 10,
+        gap: 24,
+    },
+    message: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 16,
+        padding: 24,
+        backgroundColor: colors.background,
+    },
+    messageText: {
+        color: colors.textMuted,
+        fontSize: 14,
+    },
+});
