@@ -3,16 +3,42 @@ from collections import defaultdict
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from bot.configured_messages import BotStep
+from bot.configured_messages import SURVEY_STEPS, BotStep
 from db import session_scope
 from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnavailable
-from store.bot_configured_messages_store import BotMessage, configured_messages, replace_messages
-from store.bot_setup.model import Channel, MapSetup, MaxAttempts, Setup, SetupMessage, SurveyQuestion, Template
-from store.bot_setup.repository import (
-    app_survey_questions, channels_of_maps, map_state, messages_of_maps, owned_maps_newest_first,
-    replace_channels, set_bot_active, stored_channels,
+from store.bot_configured_messages_store import (
+    BotMessage,
+    configured_messages,
+    replace_messages,
 )
-from store.bot_setup.rules import effective_channels, setup_problem, stays_on_after_unlinking
+from store.bot_setup.model import (
+    AppBot,
+    AppBotMaxAttempts,
+    AppBotQuestion,
+    AppBotStep,
+    Channel,
+    MapSetup,
+    MaxAttempts,
+    QuestionKind,
+    Setup,
+    SetupMessage,
+    Template,
+)
+from store.bot_setup.repository import (
+    channels_of_maps,
+    map_ids_with_the_bot_on_the_app,
+    map_state,
+    messages_of_maps,
+    owned_maps_newest_first,
+    replace_channels,
+    set_bot_active,
+    stored_channels,
+)
+from store.bot_setup.rules import (
+    effective_channels,
+    setup_problem,
+    stays_on_after_unlinking,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +96,43 @@ def _map_setup(db, map_id: str, is_live: bool, bot_active: bool) -> MapSetup:
     channels = effective_channels(stored_channels(db, map_id), is_live) or {Channel.APP}
 
     return MapSetup(is_live=is_live, setup=_setup(bot_active, channels, configured_messages(db, map_id)))
+
+
+def _app_step(row: BotMessage) -> AppBotStep:
+    return AppBotStep(prompt=row.content, error_message=row.error_message)
+
+
+def _app_question(row: BotMessage) -> AppBotQuestion:
+    return AppBotQuestion(
+        id=row.id,
+        kind=QuestionKind(row.bot_step.value),
+        prompt=row.content,
+        error_message=row.error_message,
+        options=list(row.options),
+    )
+
+
+def _app_bot(rows: list[BotMessage]) -> AppBot | None:
+    if setup_problem(_setup(True, {Channel.APP}, rows)) is not None:
+        return None
+
+    row_of_step = {row.bot_step: row for row in rows if row.bot_step not in SURVEY_STEPS}
+    questions = [row for row in rows if row.bot_step in SURVEY_STEPS]
+    max_attempts = row_of_step[BotStep.MAX_ATTEMPTS]
+
+    return AppBot(
+        start=row_of_step[BotStep.START].content,
+        location=_app_step(row_of_step[BotStep.LOCATION]),
+        media=_app_step(row_of_step[BotStep.MEDIA]),
+        end=row_of_step[BotStep.END].content,
+        max_attempts=AppBotMaxAttempts(
+            max_attempts_quantity=max_attempts.max_attempts_quantity,
+            notify_message=max_attempts.content,
+            to_restart=max_attempts.to_restart,
+            to_cancel=max_attempts.to_cancel,
+        ),
+        survey_questions=[_app_question(question) for question in questions],
+    )
 
 
 def bot_active_after_unlinking(db, map_id: str, bot_active: bool) -> bool:
@@ -150,19 +213,16 @@ class BotSetupStore:
                 raise StoreUnavailable
 
     @classmethod
-    async def app_surveys(cls, map_ids: list[str]) -> dict[str, list[SurveyQuestion]]:
-        if not map_ids:
-            return {}
-
+    async def app_bots(cls, map_ids: list[str]) -> dict[str, AppBot]:
         with session_scope() as db:
             try:
-                rows = app_survey_questions(db, map_ids)
+                rows_of_map = defaultdict(list)
+                for row in messages_of_maps(db, map_ids_with_the_bot_on_the_app(db, map_ids)):
+                    rows_of_map[row.map_id].append(row)
             except SQLAlchemyError as error:
-                logger.error(f"Fetch the surveys of {len(map_ids)} map(s) failed with: '{error}'")
+                logger.error(f"Fetch the bots of {len(map_ids)} map(s) for the app failed with: '{error}'")
                 raise StoreUnavailable
 
-        surveys = defaultdict(list)
-        for row in rows:
-            surveys[row.map_id].append(SurveyQuestion.model_validate(row))
+            bots = {map_id: _app_bot(rows) for map_id, rows in rows_of_map.items()}
 
-        return dict(surveys)
+        return {map_id: bot for map_id, bot in bots.items() if bot is not None}

@@ -2,7 +2,7 @@ from typing import Literal
 
 from pydantic import BaseModel
 
-from api.v2.schemas.survey import SurveyQuestionItem
+from store.bot_setup.model import AppBot
 from store.contributors.store import ContributedMap
 from store.maps.store import OwnedMap
 
@@ -12,8 +12,7 @@ class MapResponse(BaseModel):
     map_name: str | None
     role: Literal["owner", "contributor"]
     nickname: str | None
-    # Empty unless the bot of the map is on and works on the app
-    survey_questions: list[SurveyQuestionItem] = []
+    bot: AppBot | None = None
 
     @classmethod
     def from_contributed_map(cls, contributed_map: ContributedMap) -> "MapResponse":

@@ -3,7 +3,6 @@ from fastapi import APIRouter, Depends
 from api.v2.credentials import RequestCredentials, require_credential
 from api.v2.errors import ApiError, call_store
 from api.v2.schemas.map import MapResponse, MapsResponse
-from api.v2.schemas.survey import SurveyQuestionItem
 from store.bot_setup.store import BotSetupStore
 from store.contributors.store import ContributorStore
 from store.maps.store import MapStore
@@ -25,10 +24,9 @@ async def list_maps(credentials: RequestCredentials) -> MapsResponse:
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    surveys = await call_store(BotSetupStore.app_surveys([item.map_id for item in maps]))
+    bots = await call_store(BotSetupStore.app_bots([item.map_id for item in maps]))
 
     for item in maps:
-        map_questions = surveys.get(item.map_id, [])
-        item.survey_questions = [SurveyQuestionItem.model_validate(question) for question in map_questions]
+        item.bot = bots.get(item.map_id)
 
     return MapsResponse(maps=maps)
