@@ -82,7 +82,7 @@ only module that knows which step the mapping is at.
 
 - `startConversation() → a conversation that has not begun`
 - `step(conversation, input, current bot) → new conversation, messages,
-  orders, bubble`
+  orders, bubble, and which option of the max attempts recovery was chosen`
 - `allowed(conversation, current bot) → what the screen may offer now`
 
 The current bot is the one the map has now, or none for a map without a bot. A
@@ -106,6 +106,9 @@ the choice of cancel or restart.
 - *Bubble:* what the chat shows for what the mapper sent: the message, the
   message marked "not saved" (a location or a file the bot did not use), or
   nothing (what is ignored).
+- *Recovery choice:* 1 (cancel) or 2 (restart) when the mapper chose in the
+  recovery, by tapping or by typing the number; otherwise nothing. Mapping
+  uses it to show the choice without reading the text itself.
 
 **Hides:** the steps, the count of mistakes and when it resets, how "2" is read
 as an option, the max attempts recovery, which bot a conversation in progress
@@ -150,32 +153,63 @@ options_are_tappable}) → items`. Every item has a stable `key`.
 **Does:** is the only thing the chat screen talks to. It runs each input
 through Conversation and carries out the result.
 
-**Interface**
+**Interface:** `createMapping({storage, points, maps, history, connectivity,
+files, now, newId})`, and then:
 
-- `send(map, input)`
-- `watch(map) → the chat's items and what the screen may offer`
-- `dismiss(point)`, `retry(point)`, `discard(point)`
+- `send(map, input) → sent, or not ready`: the inputs are the ones of
+  Conversation, with the data of the phone added (the coordinates, the file).
+  A map whose configuration has not come yet takes nothing.
+- `view(db, map)` and `watch(map, listener) → the chat`: the chat's items, what
+  the screen may offer, and whether the map is ready. `watch` gives the chat
+  at once, and again after each commit of Storage and each change of History
+  and Connectivity.
+- `open(map)`, `loadMore(map)` and `close(map)`: the chat's history. Opening
+  again is also how the mapper retries when it failed.
+- `retry(point)` and `dismiss(map, point)`. Dismissing a rejection and
+  discarding a stuck point are the same thing.
+- `prune()` and `sweepMedia()`.
 
 **Hides:** inside one transaction for each input, it loads the conversation
-state, calls Conversation, saves the new state, appends to the transcript,
-and passes the orders to Points. It makes the local ids and reads the clock
-that Conversation needs. It prunes the transcript 30 days after a point's
-delivery. It keeps, for each point it recorded, its server id and when it was
-delivered, so the chat keeps recognising it and keeps its check after the
-point leaves Points. Through Timeline, it puts together what `watch` returns.
+state, calls Conversation, saves the new state if it changed, appends to the
+transcript, and passes the orders to Points. If anything fails, nothing of the
+input is kept. It makes the local id (only for a location) and reads the clock
+that Conversation needs. It keeps, for each point it recorded, its server id
+and when it was delivered, so the chat keeps recognising it and keeps its
+check after the point leaves Points. Through Timeline, it puts together what
+`watch` returns.
+
+- *The transcript:* what the mapper sent, what the bot said, and what it did
+  not use. A location or a media the bot did not use has no point, and shows
+  "not saved"; the media is copied into a folder of its own, so it can be shown
+  for 30 days. An answer typed and an answer tapped are written the same way
+  (`2. Bad`); cancelling marks the answers of that point as cancelled, so they
+  show no mark.
+- *What Points tells:* a point delivered is recorded, and History is asked to
+  look again; a point rejected ends the conversation that was on it; a survey
+  turned off ends the one in progress, finishes its point and has Maps forget
+  the bot.
+- *What Maps tells:* a bot turned off drops a conversation that has no point
+  yet.
+- *Pruning:* 30 days after a point is delivered, its conversation and its
+  delivery are deleted; messages that belong to no point go 30 days after they
+  were sent; then the copies of media that nothing refers to.
 
 **Owns**
 
 - The conversation state of each map.
 - The transcript: an ordered log per map of what the mapper sent and what the
   bot said. Each entry has its position, sender and kind, its content, whether
-  it was used, and the point and question it belongs to.
+  it was cancelled, and the point it belongs to.
 - The server id and the delivery time of each point it recorded.
+- The folder of the media that was not used.
+
+All of it refers to `maps (map_id)` and is deleted with the map.
 
 **Depends on:** Conversation, Timeline, Points, History, Maps (for each map's
-configuration).
+configuration), Connectivity.
 
-**Tested by:** a fake Points and History, and Storage on Node's SQLite.
+**Tested by:** a fake Points, History, Maps and Connectivity, and Storage on
+Node's SQLite.
 
 ### Points
 
