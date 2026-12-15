@@ -379,8 +379,8 @@ What `chatmap-api` needs, beyond the table in
 
 ## Order of work
 
-1. Server changes: rejections with a reason, one bot configuration, history
-   pages of 10. They are small.
+1. Server changes: rejections with a reason, history pages of 10, deleting a
+   point's answers, and the bot's configuration for the app. They are small.
 2. The shared conversation scenarios.
 3. Conversation and Timeline, test first.
 4. Storage, then Outbox against a fake API client.
