@@ -177,6 +177,33 @@ describe('the recovery choice', () => {
         expect(result).toMatchObject({conversation: waiting, bot_says: [], orders: [], bubble: 'none'});
     });
 
+    it.each([
+        ['typing the number of the first option', text('1'), 1],
+        ['typing the number of the second option', text(' 2 '), 2],
+        ['tapping the first option', {type: 'choose_recovery_option', option_number: 1} as ConversationInput, 1],
+        ['tapping the second option', {type: 'choose_recovery_option', option_number: 2} as ConversationInput, 2],
+    ])('tells which option was chosen by %s', (_description, input, chosen) => {
+        const result = step(conversationWaitingForTheRecoveryChoice(), input, bots['with-survey']);
+
+        expect(result.recovery_choice).toBe(chosen);
+    });
+
+    it.each([
+        ['typing what is not a number of an option', text('cancel')],
+        ['tapping an option that does not exist', {type: 'choose_recovery_option', option_number: 3} as ConversationInput],
+        ['sending a location', {type: 'location', point_id: 'point-9'} as ConversationInput],
+    ])('tells no option was chosen by %s', (_description, input) => {
+        const result = step(conversationWaitingForTheRecoveryChoice(), input, bots['with-survey']);
+
+        expect(result.recovery_choice).toBeNull();
+    });
+
+    it('tells no option was chosen in the steps that have no recovery', () => {
+        const result = step(conversationAtTheFirstQuestion(), text('1'), bots['with-survey']);
+
+        expect(result.recovery_choice).toBeNull();
+    });
+
     it('restarts without a greeting when the map has no bot any more, and finishes the earlier point', () => {
         const result = step(
             conversationWaitingForTheRecoveryChoice(),

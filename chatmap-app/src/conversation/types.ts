@@ -61,4 +61,5 @@ export type StepResult = {
     bot_says: BotMessage[];
     orders: Order[];
     bubble: Bubble;
+    recovery_choice: number | null;
 };

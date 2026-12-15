@@ -16,6 +16,7 @@ type TextInput = Extract<ConversationInput, {type: 'text'}>;
 type OptionTap = Extract<ConversationInput, {type: 'choose_option'}>;
 
 const CANCEL = 0;
+const RESTART = 1;
 const OPTIONS_OF_THE_RECOVERY = 2;
 
 export function startConversation(): Conversation {
@@ -27,8 +28,9 @@ function result(
     bubble: Bubble,
     botSays: BotMessage[] = [],
     orders: Order[] = [],
+    recoveryChoice: number | null = null,
 ): StepResult {
-    return {conversation, bot_says: botSays, orders, bubble};
+    return {conversation, bot_says: botSays, orders, bubble, recovery_choice: recoveryChoice};
 }
 
 function ignored(conversation: Conversation): StepResult {
@@ -152,12 +154,12 @@ function cancel(conversation: Conversation, bubble: Bubble): StepResult {
             ? []
             : [{type: 'cancel_answers', point_id: conversation.point_id}, ...finishOrderOf(conversation)];
 
-    return result(startConversation(), bubble, [], orders);
+    return result(startConversation(), bubble, [], orders, CANCEL + 1);
 }
 
 function restart(conversation: Conversation, currentBot: Bot | null, bubble: Bubble): StepResult {
     if (currentBot === null) {
-        return result(startConversation(), bubble, [], finishOrderOf(conversation));
+        return result(startConversation(), bubble, [], finishOrderOf(conversation), RESTART + 1);
     }
 
     return result(
@@ -165,6 +167,7 @@ function restart(conversation: Conversation, currentBot: Bot | null, bubble: Bub
         bubble,
         greeting(currentBot),
         finishOrderOf(conversation),
+        RESTART + 1,
     );
 }
 
