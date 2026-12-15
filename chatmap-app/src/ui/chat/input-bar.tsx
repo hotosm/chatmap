@@ -9,13 +9,15 @@ import {colors} from '@/ui/theme';
 
 const chatHeart = require('@/assets/icons/chat-heart.svg');
 const camera = require('@/assets/icons/camera.svg');
+const microphone = require('@/assets/icons/mic.svg');
 
-export function InputBar({allowed, onSendText, onSkipMedia, onLocation, onCamera}: {
+export function InputBar({allowed, onSendText, onSkipMedia, onLocation, onCamera, onMicrophone}: {
     allowed: Action[];
     onSendText: (text: string) => void;
     onSkipMedia: () => void;
     onLocation: () => void;
     onCamera: () => void;
+    onMicrophone: () => void;
 }) {
     const insets = useSafeAreaInsets();
     const [text, setText] = useState('');
@@ -55,14 +57,24 @@ export function InputBar({allowed, onSendText, onSkipMedia, onLocation, onCamera
                 {text.trim() !== '' ? (
                     <Button label="Send" testID="send-message" onPress={send} />
                 ) : (
-                    <IconButton
-                        testID="take-photo-or-video"
-                        label="Take a photo or a video"
-                        source={camera}
-                        size={32}
-                        disabled={!allowed.includes('media')}
-                        onPress={onCamera}
-                    />
+                    <>
+                        <IconButton
+                            testID="take-photo-or-video"
+                            label="Take a photo or a video"
+                            source={camera}
+                            size={32}
+                            disabled={!allowed.includes('media')}
+                            onPress={onCamera}
+                        />
+                        <IconButton
+                            testID="record-audio"
+                            label="Record an audio"
+                            source={microphone}
+                            size={32}
+                            disabled={!allowed.includes('media')}
+                            onPress={onMicrophone}
+                        />
+                    </>
                 )}
             </View>
         </View>

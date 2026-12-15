@@ -23,34 +23,37 @@ function inputWith(changes: Partial<TimelineInput> = {}): TimelineInput {
     };
 }
 
+function timeOf(id: number): number {
+    return id * 1000;
+}
+
 function botText(id: number, text: string): TranscriptEntry {
-    return {id, sender: 'bot', kind: 'text', text};
+    return {id, time: timeOf(id), sender: 'bot', kind: 'text', text};
 }
 
 function botQuestion(id: number, pointId: string, questionId: string, options: string[] = ['Good', 'Bad']): TranscriptEntry {
     return {
         id,
+        time: timeOf(id),
         sender: 'bot',
         kind: 'question',
         point_id: pointId,
         question_id: questionId,
         prompt: `Prompt of ${questionId}`,
         options,
-        number: 1,
-        of: 2,
     };
 }
 
 function botRecovery(id: number): TranscriptEntry {
-    return {id, sender: 'bot', kind: 'recovery', text: 'Too many mistakes', options: ['Cancel', 'Start again']};
+    return {id, time: timeOf(id), sender: 'bot', kind: 'recovery', text: 'Too many mistakes', options: ['Cancel', 'Start again']};
 }
 
 function userLocation(id: number, pointId: string | null): TranscriptEntry {
-    return {id, sender: 'user', kind: 'location', latitude: -34.6, longitude: -58.38, point_id: pointId};
+    return {id, time: timeOf(id), sender: 'user', kind: 'location', latitude: -34.6, longitude: -58.38, point_id: pointId};
 }
 
 function userMedia(id: number, pointId: string | null, file: string | null = null): TranscriptEntry {
-    return {id, sender: 'user', kind: 'media', media_kind: 'photo', point_id: pointId, file};
+    return {id, time: timeOf(id), sender: 'user', kind: 'media', media_kind: 'photo', point_id: pointId, file};
 }
 
 function userAnswer(
@@ -62,6 +65,7 @@ function userAnswer(
 ): TranscriptEntry {
     return {
         id,
+        time: timeOf(id),
         sender: 'user',
         kind: 'answer',
         point_id: pointId,
@@ -73,7 +77,7 @@ function userAnswer(
 }
 
 function recoveryChoice(id: number, optionNumber: number): TranscriptEntry {
-    return {id, sender: 'user', kind: 'recovery_choice', option_number: optionNumber, text: `${optionNumber}. a choice`};
+    return {id, time: timeOf(id), sender: 'user', kind: 'recovery_choice', option_number: optionNumber, text: `${optionNumber}. a choice`};
 }
 
 function pointStatus(pointId: string, changes: Partial<PointStatus> = {}): PointStatus {
@@ -165,10 +169,11 @@ describe('a point of the server', () => {
         );
 
         expect(items).toEqual([
-            {kind: 'user_location', key: 'history:server-1:location', latitude: -34.7, longitude: -58.4, mark: SENT},
+            {kind: 'user_location', key: 'history:server-1:location', time: 1000, latitude: -34.7, longitude: -58.4, mark: SENT},
             {
                 kind: 'user_media',
                 key: 'history:server-1:media',
+                time: 1000,
                 media_kind: 'photo',
                 source: {from: 'server', media_id: 'media-1'},
                 mark: SENT,
@@ -179,25 +184,53 @@ describe('a point of the server', () => {
                 question_id: 'server-1:0',
                 prompt: 'Condition?',
                 options: ['Good', 'Bad', 'Unknown'],
-                number: 1,
-                of: 2,
                 chosen_option_number: 2,
                 tappable: false,
             },
-            {kind: 'user_answer', key: 'history:server-1:answer:0', text: '2. Bad', mark: SENT},
+            {kind: 'user_answer', key: 'history:server-1:answer:0', time: 1000, text: '2. Bad', mark: SENT},
             {
                 kind: 'bot_question',
                 key: 'history:server-1:question:1',
                 question_id: 'server-1:1',
                 prompt: 'Comment?',
                 options: [],
-                number: 2,
-                of: 2,
                 chosen_option_number: null,
                 tappable: false,
             },
-            {kind: 'user_answer', key: 'history:server-1:answer:1', text: 'near the river', mark: SENT},
+            {kind: 'user_answer', key: 'history:server-1:answer:1', time: 1000, text: 'near the river', mark: SENT},
         ]);
+    });
+
+    it('give the messages of the mapper the time of their entry, and no time to the bot', () => {
+        const items = buildTimeline(
+            inputWith({
+                transcript: [botText(1, 'Hi'), userLocation(2, 'point-1'), userAnswer(3, 'point-1', 'condition', 1)],
+                points: [pointStatus('point-1', {answers: [{question_id: 'condition', state: SENT}]})],
+            }),
+        );
+
+        expect(items.map((item) => ('time' in item ? item.time : null))).toEqual([null, 2000, 3000]);
+    });
+
+    it('give every message of a point of the history the time of that point', () => {
+        const items = buildTimeline(
+            inputWith({
+                history: {
+                    points: [
+                        historyPoint('server-1', {
+                            time: 5000,
+                            media: {id: 'media-1', kind: 'photo'},
+                            answers: [{question: 'Comment?', answer: 'near', option_number: null, options: null}],
+                        }),
+                    ],
+                    status: 'ready',
+                    has_more: false,
+                },
+            }),
+        );
+
+        expect(items.filter((item) => 'time' in item).map((item) => ('time' in item ? item.time : null))).toEqual([5000, 5000, 5000]);
+        expect(kindsOf(items)).toEqual(['user_location', 'user_media', 'bot_question', 'user_answer']);
     });
 
     it.each([
@@ -366,21 +399,22 @@ describe('the marks of what the mapper sent', () => {
                 transcript: [
                     userLocation(1, null),
                     userMedia(2, null, 'file:///unused.jpg'),
-                    {id: 3, sender: 'user', kind: 'text', text: 'hello'},
+                    {id: 3, time: timeOf(3), sender: 'user', kind: 'text', text: 'hello'},
                 ],
             }),
         );
 
         expect(items).toEqual([
-            {kind: 'user_location', key: 'entry:1', latitude: -34.6, longitude: -58.38, mark: {state: 'not_saved'}},
+            {kind: 'user_location', key: 'entry:1', time: 1000, latitude: -34.6, longitude: -58.38, mark: {state: 'not_saved'}},
             {
                 kind: 'user_media',
                 key: 'entry:2',
+                time: 2000,
                 media_kind: 'photo',
                 source: {from: 'file', file: 'file:///unused.jpg'},
                 mark: {state: 'not_saved'},
             },
-            {kind: 'user_text', key: 'entry:3', text: 'hello'},
+            {kind: 'user_text', key: 'entry:3', time: 3000, text: 'hello'},
         ]);
     });
 
@@ -560,7 +594,7 @@ describe('the questions of the bot', () => {
     it('show what the mapper chose in the recovery as a message of their own', () => {
         const items = buildTimeline(inputWith({transcript: [botRecovery(1), recoveryChoice(2, 1)]}));
 
-        expect(items[1]).toEqual({kind: 'user_text', key: 'entry:2', text: '1. a choice'});
+        expect(items[1]).toEqual({kind: 'user_text', key: 'entry:2', time: 2000, text: '1. a choice'});
     });
 });
 

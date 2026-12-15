@@ -1,4 +1,5 @@
 import {formatDuration} from '@/ui/chat/format-duration';
+import {formatMessageTime} from '@/ui/chat/format-message-time';
 import {rejectionText} from '@/ui/chat/rejection-text';
 import {tileUrl} from '@/ui/chat/tile-url';
 
@@ -58,5 +59,26 @@ describe('the tile of the map under a location', () => {
 
     it('moves east and north with the coordinates', () => {
         expect(tileUrl(2.35, 48.85)).toBe('https://tile.openstreetmap.org/18/132783/90192.png');
+    });
+});
+
+describe('the time shown under a message', () => {
+    const now = new Date(2026, 11, 15, 18, 0).getTime();
+
+    it.each([
+        ['today in the afternoon', new Date(2026, 11, 15, 14, 32), '14:32'],
+        ['today with the hour and the minutes padded', new Date(2026, 11, 15, 9, 5), '09:05'],
+        ['today just after midnight', new Date(2026, 11, 15, 0, 1), '00:01'],
+        ['yesterday just before midnight', new Date(2026, 11, 14, 23, 59), '14 Dec 23:59'],
+        ['another day of the month', new Date(2026, 11, 1, 8, 0), '1 Dec 08:00'],
+        ['another month of the year', new Date(2026, 0, 31, 20, 15), '31 Jan 20:15'],
+        ['the same day number of another month', new Date(2026, 10, 15, 14, 32), '15 Nov 14:32'],
+        ['the last day of another year', new Date(2025, 11, 31, 22, 0), '31 Dec 2025 22:00'],
+    ])('for %s', (_name, time, text) => {
+        expect(formatMessageTime(time.getTime(), now)).toBe(text);
+    });
+
+    it('shows the year for the same day and month of another year', () => {
+        expect(formatMessageTime(new Date(2025, 11, 15, 14, 32).getTime(), now)).toBe('15 Dec 2025 14:32');
     });
 });

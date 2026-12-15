@@ -37,22 +37,22 @@ export type HistoryState = {
 };
 
 export type TranscriptEntry =
-    | {id: number; sender: 'bot'; kind: 'text'; text: string}
+    | {id: number; time: number; sender: 'bot'; kind: 'text'; text: string}
     | {
           id: number;
+          time: number;
           sender: 'bot';
           kind: 'question';
           point_id: string;
           question_id: string;
           prompt: string;
           options: string[];
-          number: number;
-          of: number;
       }
-    | {id: number; sender: 'bot'; kind: 'recovery'; text: string; options: string[]}
-    | {id: number; sender: 'user'; kind: 'text'; text: string}
+    | {id: number; time: number; sender: 'bot'; kind: 'recovery'; text: string; options: string[]}
+    | {id: number; time: number; sender: 'user'; kind: 'text'; text: string}
     | {
           id: number;
+          time: number;
           sender: 'user';
           kind: 'location';
           latitude: number;
@@ -61,6 +61,7 @@ export type TranscriptEntry =
       }
     | {
           id: number;
+          time: number;
           sender: 'user';
           kind: 'media';
           media_kind: MediaKind;
@@ -69,6 +70,7 @@ export type TranscriptEntry =
       }
     | {
           id: number;
+          time: number;
           sender: 'user';
           kind: 'answer';
           point_id: string;
@@ -77,7 +79,7 @@ export type TranscriptEntry =
           option_number: number | null;
           cancelled: boolean;
       }
-    | {id: number; sender: 'user'; kind: 'recovery_choice'; option_number: number; text: string};
+    | {id: number; time: number; sender: 'user'; kind: 'recovery_choice'; option_number: number; text: string};
 
 export type TimelineInput = {
     transcript: TranscriptEntry[];
@@ -112,8 +114,6 @@ export type Item =
           question_id: string;
           prompt: string;
           options: string[];
-          number: number;
-          of: number;
           chosen_option_number: number | null;
           tappable: boolean;
       }
@@ -125,7 +125,7 @@ export type Item =
           chosen_option_number: number | null;
           tappable: boolean;
       }
-    | {kind: 'user_text'; key: string; text: string}
-    | {kind: 'user_location'; key: string; latitude: number; longitude: number; mark: Mark}
-    | {kind: 'user_media'; key: string; media_kind: MediaKind; source: MediaSource; mark: Mark}
-    | {kind: 'user_answer'; key: string; text: string; mark: Mark};
+    | {kind: 'user_text'; key: string; time: number; text: string}
+    | {kind: 'user_location'; key: string; time: number; latitude: number; longitude: number; mark: Mark}
+    | {kind: 'user_media'; key: string; time: number; media_kind: MediaKind; source: MediaSource; mark: Mark}
+    | {kind: 'user_answer'; key: string; time: number; text: string; mark: Mark};

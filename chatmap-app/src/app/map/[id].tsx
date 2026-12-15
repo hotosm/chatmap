@@ -1,11 +1,14 @@
 import {router, useLocalSearchParams} from 'expo-router';
 import {Stack} from 'expo-router/stack';
-import {useEffect, useRef} from 'react';
+import {useEffect, useRef, useSyncExternalStore} from 'react';
 import {Alert, KeyboardAvoidingView, ScrollView, StyleSheet, Text, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
+import type {MediaResult} from '@/capture';
 import type {SendInput} from '@/mapping';
 import {useApp} from '@/ui/app-context';
+import {RecordingBar} from '@/ui/audio/recording-bar';
+import {setRecordingMode} from '@/ui/audio/recording-mode';
 import {Button} from '@/ui/button';
 import {CaptureHost} from '@/ui/chat/capture-host';
 import {ChatHeader} from '@/ui/chat/chat-header';
@@ -19,7 +22,7 @@ function goHome() {
     if (router.canGoBack()) {
         router.back();
     } else {
-        router.replace('/');
+        router.dismissTo('/');
     }
 }
 
@@ -39,6 +42,7 @@ export default function ChatScreen() {
     const {mapping, maps, capture, connectivity} = app;
     const insets = useSafeAreaInsets();
     const chat = useChat(app, id);
+    const capturing = useSyncExternalStore(capture.subscribe, capture.current);
     const scrollRef = useRef<ScrollView>(null);
     const stickToBottom = useRef(true);
     const wasReady = useRef(false);
@@ -46,6 +50,10 @@ export default function ChatScreen() {
     // steps as it loads, and the end the native view computes can be one step behind
     const contentHeight = useRef(0);
     const viewHeight = useRef(0);
+
+    useEffect(() => {
+        setRecordingMode(false).catch((error: unknown) => console.warn('Setting the audio mode failed', error));
+    }, []);
 
     useEffect(() => {
         void mapping.open(id);
@@ -86,11 +94,11 @@ export default function ChatScreen() {
         }
     }
 
-    async function shareMedia() {
-        const result = await capture.photoOrVideo();
+    async function shareMedia(capturingMedia: () => Promise<MediaResult>, device: 'camera' | 'microphone') {
+        const result = await capturingMedia();
 
         if (result.kind === 'no_permission') {
-            showPermissionNotice('camera', result.can_ask_again, capture.openSettings);
+            showPermissionNotice(device, result.can_ask_again, capture.openSettings);
         } else if (result.kind === 'captured' && (await send({type: 'media', media: result.media, file: result.file}))) {
             await capture.release(result.file);
         }
@@ -129,7 +137,7 @@ export default function ChatScreen() {
     if (chat.status === 'missing') {
         return (
             <Message text="This map is not in your list anymore.">
-                <Button label="Back to my maps" testID="back-to-maps" onPress={() => router.replace('/')} />
+                <Button label="Back to my maps" testID="back-to-maps" onPress={() => router.dismissTo('/')} />
             </Message>
         );
     }
@@ -163,13 +171,18 @@ export default function ChatScreen() {
                 ))}
             </ScrollView>
             <ChatHeader onLogoPress={goHome} />
-            <InputBar
-                allowed={chat.allowed}
-                onSendText={(text) => void send({type: 'text', text})}
-                onSkipMedia={() => void send({type: 'skip_media'})}
-                onLocation={() => void shareLocation()}
-                onCamera={() => void shareMedia()}
-            />
+            {capturing?.kind === 'audio' ? (
+                <RecordingBar request={capturing} capture={capture} />
+            ) : (
+                <InputBar
+                    allowed={chat.allowed}
+                    onSendText={(text) => void send({type: 'text', text})}
+                    onSkipMedia={() => void send({type: 'skip_media'})}
+                    onLocation={() => void shareLocation()}
+                    onCamera={() => void shareMedia(() => capture.photoOrVideo(), 'camera')}
+                    onMicrophone={() => void shareMedia(() => capture.audio(), 'microphone')}
+                />
+            )}
             <CaptureHost capture={capture} connectivity={connectivity} />
         </KeyboardAvoidingView>
     );

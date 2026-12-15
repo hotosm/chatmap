@@ -186,11 +186,15 @@ function chosenOptionByEntryId(transcript: TranscriptEntry[]): Map<number, numbe
 }
 
 function lastChoiceEntryId(transcript: TranscriptEntry[]): number | null {
-    const last = transcript.findLast(
-        (entry) => entry.sender === 'bot' && (entry.kind === 'question' || entry.kind === 'recovery'),
-    );
+    for (let index = transcript.length - 1; index >= 0; index -= 1) {
+        const entry = transcript[index];
 
-    return last === undefined ? null : last.id;
+        if (entry.sender === 'bot' && (entry.kind === 'question' || entry.kind === 'recovery')) {
+            return entry.id;
+        }
+    }
+
+    return null;
 }
 
 function transcriptItems(context: Context): Item[] {
@@ -215,8 +219,6 @@ function transcriptItems(context: Context): Item[] {
                         question_id: entry.question_id,
                         prompt: entry.prompt,
                         options: entry.options,
-                        number: entry.number,
-                        of: entry.of,
                         chosen_option_number: chosen.get(entry.id) ?? null,
                         tappable: tappable(entry.id, entry.options),
                     };
@@ -235,11 +237,12 @@ function transcriptItems(context: Context): Item[] {
         switch (entry.kind) {
             case 'text':
             case 'recovery_choice':
-                return {kind: 'user_text', key, text: entry.text};
+                return {kind: 'user_text', key, time: entry.time, text: entry.text};
             case 'location':
                 return {
                     kind: 'user_location',
                     key,
+                    time: entry.time,
                     latitude: entry.latitude,
                     longitude: entry.longitude,
                     mark: locationMarkOf(context, entry.point_id),
@@ -248,12 +251,13 @@ function transcriptItems(context: Context): Item[] {
                 return {
                     kind: 'user_media',
                     key,
+                    time: entry.time,
                     media_kind: entry.media_kind,
                     source: mediaSourceOf(context, entry),
                     mark: mediaMarkOf(context, entry.point_id),
                 };
             case 'answer':
-                return {kind: 'user_answer', key, text: entry.text, mark: answerMarkOf(context, entry)};
+                return {kind: 'user_answer', key, time: entry.time, text: entry.text, mark: answerMarkOf(context, entry)};
         }
     });
 }
@@ -282,13 +286,21 @@ function isOnThePhone(context: Context, point: HistoryPoint): boolean {
 function historyPointItems(point: HistoryPoint, online: boolean): Item[] {
     const prefix = `history:${point.server_id}`;
     const items: Item[] = [
-        {kind: 'user_location', key: `${prefix}:location`, latitude: point.latitude, longitude: point.longitude, mark: SENT},
+        {
+            kind: 'user_location',
+            key: `${prefix}:location`,
+            time: point.time,
+            latitude: point.latitude,
+            longitude: point.longitude,
+            mark: SENT,
+        },
     ];
 
     if (point.media !== null) {
         items.push({
             kind: 'user_media',
             key: `${prefix}:media`,
+            time: point.time,
             media_kind: point.media.kind,
             source: online ? {from: 'server', media_id: point.media.id} : {from: 'unavailable', because: 'offline'},
             mark: SENT,
@@ -303,14 +315,13 @@ function historyPointItems(point: HistoryPoint, online: boolean): Item[] {
                 question_id: `${point.server_id}:${index}`,
                 prompt: answer.question,
                 options: answer.options ?? [],
-                number: index + 1,
-                of: point.answers.length,
                 chosen_option_number: chosenOptionOfHistoryAnswer(answer),
                 tappable: false,
             },
             {
                 kind: 'user_answer',
                 key: `${prefix}:answer:${index}`,
+                time: point.time,
                 text: answer.option_number === null ? answer.answer : `${answer.option_number}. ${answer.answer}`,
                 mark: SENT,
             },
@@ -323,6 +334,6 @@ function historyPointItems(point: HistoryPoint, online: boolean): Item[] {
 function historyItems(context: Context): Item[] {
     return context.input.history.points
         .filter((point) => !isOnThePhone(context, point))
-        .toSorted((first, second) => first.time - second.time)
+        .sort((first, second) => first.time - second.time)
         .flatMap((point) => historyPointItems(point, context.input.online));
 }

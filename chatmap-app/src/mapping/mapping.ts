@@ -15,9 +15,9 @@ import type {ChatView, Mapping, MappingOptions, SendInput, SendOutcome} from './
 
 const KEEP_FOR_MS = 30 * 24 * 60 * 60 * 1000;
 
-type EntryDraft = TranscriptEntry extends infer Entry ? (Entry extends {id: number} ? Omit<Entry, 'id'> : never) : never;
+type EntryDraft = TranscriptEntry extends infer Entry ? (Entry extends {id: number} ? Omit<Entry, 'id' | 'time'> : never) : never;
 
-type TranscriptRow = {id: number; kind: string; cancelled: number; entry_json: string};
+type TranscriptRow = {id: number; at: number; kind: string; cancelled: number; entry_json: string};
 
 type RecordAnswerOrder = Extract<Order, {type: 'record_answer'}>;
 
@@ -43,8 +43,6 @@ function botEntryOf(message: BotMessage, after: Conversation): EntryDraft {
         case 'recovery':
             return {sender: 'bot', kind: 'recovery', text: message.text, options: message.options};
         case 'question': {
-            const questions = after.bot?.survey_questions ?? [];
-
             if (after.point_id === null) {
                 throw new Error('A question was asked in a conversation that has no point');
             }
@@ -56,8 +54,6 @@ function botEntryOf(message: BotMessage, after: Conversation): EntryDraft {
                 question_id: message.question_id,
                 prompt: message.prompt,
                 options: message.options,
-                number: questions.findIndex((question) => question.id === message.question_id) + 1,
-                of: questions.length,
             };
         }
     }
@@ -257,12 +253,12 @@ export function createMapping(options: MappingOptions): Mapping {
 
     async function transcriptOf(db: ReadConnection, mapId: string): Promise<TranscriptEntry[]> {
         const rows = await db.all<TranscriptRow>(
-            'SELECT id, kind, cancelled, entry_json FROM transcript WHERE map_id = ? ORDER BY id',
+            'SELECT id, at, kind, cancelled, entry_json FROM transcript WHERE map_id = ? ORDER BY id',
             [mapId],
         );
 
         return rows.map((row) => {
-            const entry = {id: row.id, ...JSON.parse(row.entry_json)} as TranscriptEntry;
+            const entry = {id: row.id, time: row.at, ...JSON.parse(row.entry_json)} as TranscriptEntry;
 
             return entry.kind === 'answer' && entry.sender === 'user' ? {...entry, cancelled: row.cancelled === 1} : entry;
         });
