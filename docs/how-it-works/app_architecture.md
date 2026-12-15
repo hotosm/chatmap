@@ -322,11 +322,38 @@ refresh. Points' and Mapping's tables reference it and are deleted with it.
 **Does:** brings the mapper's delivered points of a map from the server, ten
 at a time.
 
-**Interface:** `first(map)`, `more(map)`, `watch(map) → loaded pages and
-status`
+**Interface:** `createHistory({api, isOnline, onForbidden})`, and then:
 
-**Hides:** cursors, and keeping the loaded pages while the chat is open.
+- `first(map)`: opens the chat's history, or asks for its first page again.
+  `more(map)`: the next page. `close(map)`: when the chat is left.
+- `state(map)`: the points loaded, newest first, with a status (ready, loading
+  more, failed or forbidden) and whether there is more to load. It is the same
+  object until it changes. `subscribe(listener)` tells when any changes.
+- `deliveredOn(map)` and `reconnected()`: for the application's wiring, from
+  Points' event and from Connectivity.
+- `whenIdle()`.
+
+**Hides**
+
+- Cursors and the pages. The server pages by time and id, so the cursor of the
+  last page keeps working when new points come in at the top.
+- Asking the first page again keeps the older pages already loaded and the
+  cursor after them, so the chat does not jump. Requests made together are one
+  request; one made while another is being answered is made after it.
+- About a second after something is delivered, it asks again for the first
+  page of the map if its chat is open, and several deliveries together make
+  one request.
+- Without a connection it asks nothing and the state does not change; when
+  the connection comes back it asks again for the open chats.
+- When the server says the mapper has no access (`not_authorized` or
+  `contributor_removed`), it drops the points, shows `forbidden` and calls
+  `onForbidden(map)`, which the wiring connects to `Maps.refresh`. The screen
+  decides nothing.
+- An answer that comes after the chat was closed is ignored.
+
 Nothing is saved: offline there is no history, as today.
+
+**Tested by:** a fake API client and a fake clock.
 
 ### Storage
 
