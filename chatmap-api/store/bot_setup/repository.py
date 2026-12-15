@@ -1,4 +1,4 @@
-from sqlalchemy import delete, exists, func, insert, or_, select, update
+from sqlalchemy import delete, exists, insert, or_, select, update
 
 from bot.configured_messages import SURVEY_STEPS
 from db import Map
@@ -23,15 +23,6 @@ def replace_channels(db, map_id: str, channels: frozenset[Channel]) -> None:
 
 def set_bot_active(db, map_id: str, bot_active: bool) -> None:
     db.execute(update(Map).where(Map.id == map_id).values(bot_active=bot_active))
-
-
-def survey_question_count(db, map_id: str) -> int:
-    query = (
-        select(func.count())
-        .select_from(BotMessage)
-        .where(BotMessage.map_id == map_id, BotMessage.bot_step.in_(SURVEY_STEPS))
-    )
-    return db.execute(query).scalar_one()
 
 
 def owned_maps_newest_first(db, user_id: str):

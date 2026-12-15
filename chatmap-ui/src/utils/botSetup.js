@@ -17,9 +17,6 @@ export const WHATSAPP = "whatsapp";
 export const APP = "app";
 export const CHANNELS = [WHATSAPP, APP];
 
-// The problem of turning the bot on without WhatsApp nor a question to ask in the app
-export const NO_QUESTIONS = "no-questions";
-
 // The kinds the owner can add any number of, asked in order while mapping.
 export const QUESTION_STEPS = ["single_choice", "free_text"];
 
@@ -68,15 +65,13 @@ export function questionsOf(messages) {
     return messages.filter((message) => isQuestion(message.bot_step));
 }
 
-export function problemsIn(messages, botActive, channels) {
-    const onWhatsapp = channels.includes(WHATSAPP);
+export function problemsIn(messages, botActive) {
     const problems = new Set();
     const questions = questionsOf(messages);
 
     questions.forEach((question, index) => {
         const key = question.id || `new-question-${index}`;
-        // Only WhatsApp can get a wrong answer; the app offers nothing else to pick
-        if (!filled(question.prompt) || (onWhatsapp && !filled(question.error_message))) {
+        if (!filled(question.prompt) || !filled(question.error_message)) {
             problems.add(key);
             return;
         }
@@ -87,11 +82,6 @@ export function problemsIn(messages, botActive, channels) {
     });
 
     if (!botActive) return problems;
-
-    if (!onWhatsapp) {
-        if (questions.length === 0) problems.add(NO_QUESTIONS);
-        return problems;
-    }
 
     REQUIRED_STEPS.forEach((botStep) => {
         const message = messageOf(messages, botStep);
@@ -106,8 +96,8 @@ export function problemsIn(messages, botActive, channels) {
     return problems;
 }
 
-export function maxAttemptsHasProblems(maxAttempts, botActive, channels) {
-    if (!botActive || !channels.includes(WHATSAPP)) return false;
+export function maxAttemptsHasProblems(maxAttempts, botActive) {
+    if (!botActive) return false;
     return !filled(maxAttempts.notify_message)
         || !filled(maxAttempts.to_restart)
         || !filled(maxAttempts.to_cancel)
