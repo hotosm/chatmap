@@ -32,7 +32,6 @@ def _patch_delete(**kwargs):
 def _client(user=None):
     app = FastAPI()
     app.include_router(v2_router)
-    # As main.py does, so the errors carry their code as they do in the running API
     app.add_exception_handler(ApiError, api_error_response)
     app.dependency_overrides[get_current_user_optional] = lambda: user
     return TestClient(app)
