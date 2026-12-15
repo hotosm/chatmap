@@ -4,12 +4,16 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {Action} from '@/conversation';
 import {Button} from '@/ui/button';
+import {IconButton} from '@/ui/icon-button';
 import {colors} from '@/ui/theme';
 
-export function InputBar({allowed, onSendText, onSkipMedia}: {
+const chatHeart = require('@/assets/icons/chat-heart.svg');
+
+export function InputBar({allowed, onSendText, onSkipMedia, onLocation}: {
     allowed: Action[];
     onSendText: (text: string) => void;
     onSkipMedia: () => void;
+    onLocation: () => void;
 }) {
     const insets = useSafeAreaInsets();
     const [text, setText] = useState('');
@@ -28,6 +32,14 @@ export function InputBar({allowed, onSendText, onSkipMedia}: {
                 </View>
             )}
             <View style={[styles.bar, {paddingBottom: insets.bottom + 10}]}>
+                <IconButton
+                    testID="share-location"
+                    label="Share location"
+                    source={chatHeart}
+                    size={32}
+                    disabled={!allowed.includes('location')}
+                    onPress={onLocation}
+                />
                 <TextInput
                     testID="message-input"
                     style={[styles.input, !canType && styles.inputQuiet]}

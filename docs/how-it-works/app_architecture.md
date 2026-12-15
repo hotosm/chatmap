@@ -536,6 +536,13 @@ map, and one component for each kind of message.
   offline".
 - *What it keeps from the current app:* scrolling to the end on the next
   frame, the keyboard on Android, and the User-Agent for the map tiles.
+- *The location picker:* the chat shows a host that watches Capture's open
+  request and shows the picker for a location (the camera and the recorder
+  will be shown the same way). What each option of the picker offers and says,
+  and how the page of the map reports back, are plain functions that are
+  tested. The picker opens even without the location permission, and the map
+  needs a connection but stays once it is shown. Leaving the chat cancels what
+  is open.
 - *No time under the messages:* the current app showed when each location,
   media or answer was captured. The items of Timeline carry no time yet.
 

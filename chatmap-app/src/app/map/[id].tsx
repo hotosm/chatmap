@@ -7,6 +7,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {SendInput} from '@/mapping';
 import {useApp} from '@/ui/app-context';
 import {Button} from '@/ui/button';
+import {CaptureHost} from '@/ui/chat/capture-host';
 import {ChatHeader} from '@/ui/chat/chat-header';
 import {ChatItem, type ChatActions} from '@/ui/chat/chat-item';
 import {InputBar} from '@/ui/chat/input-bar';
@@ -34,7 +35,7 @@ function Message({text, children}: {text: string; children?: React.ReactNode}) {
 export default function ChatScreen() {
     const {id} = useLocalSearchParams<{id: string}>();
     const app = useApp();
-    const {mapping, maps} = app;
+    const {mapping, maps, capture, connectivity} = app;
     const insets = useSafeAreaInsets();
     const chat = useChat(app, id);
     const scrollRef = useRef<ScrollView>(null);
@@ -67,6 +68,14 @@ export default function ChatScreen() {
             console.error('Sending to the chat failed', error);
             Alert.alert('Not saved', 'What you sent could not be saved on this device.');
         });
+    }
+
+    async function shareLocation() {
+        const result = await capture.location();
+
+        if (result.kind === 'captured') {
+            send({type: 'location', latitude: result.latitude, longitude: result.longitude});
+        }
     }
 
     const actions: ChatActions = {
@@ -140,7 +149,9 @@ export default function ChatScreen() {
                 allowed={chat.allowed}
                 onSendText={(text) => send({type: 'text', text})}
                 onSkipMedia={() => send({type: 'skip_media'})}
+                onLocation={() => void shareLocation()}
             />
+            <CaptureHost capture={capture} connectivity={connectivity} />
         </KeyboardAvoidingView>
     );
 }
