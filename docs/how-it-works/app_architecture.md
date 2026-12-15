@@ -514,6 +514,39 @@ The chat shows Mapping's items and one input bar, whose buttons follow what
 Mapping says the screen may offer. There is a single bar for both kinds of
 map, and one component for each kind of message.
 
+### Wiring
+
+**Does:** joins the modules into the application.
+
+**Interface:** `createApp(platform) → the app`, with every module, `start()`
+(which returns how to stop it), `wake()` for when the app comes back to the
+front, and `whenIdle()`. `appModules()` lists the migrations in the order the
+tables need.
+
+**Hides**
+
+- *The platform:* what depends on the phone arrives as an argument (the
+  storage, the `fetch`s and the secret, the two folders of media, Capture, the
+  clock and the generator of ids). The same wiring then runs in Jest on Node's
+  SQLite against a fake server.
+- *The cycles:* Connectivity checks through the API client, and the API client
+  tells Connectivity; Maps counts pending points through Points; History tells
+  Maps when the mapper lost access.
+- *Starting:* it deletes old conversations and the files nothing refers to,
+  wakes up the sending, and refreshes the maps.
+- *Reconnecting:* it refreshes the maps first, so that a map lost while there
+  was no connection is gone, with its pending points, before anything is sent;
+  then it sends and refreshes the history.
+
+**On the phone:** `phone.ts` builds the real platform, and joins the state of
+the app (in front or not) with Connectivity and `wake`. Only the compiler
+checks it.
+
+**Tested by:** the whole application through its modules, on a fake server
+that answers as the real one does, with its error codes: joining, the whole
+path with a bot and without one, no connection, rejections, a survey turned
+off, a map lost, the history, and starting.
+
 ## Events between modules
 
 A module never calls one above it. When something there matters to a module
@@ -604,8 +637,8 @@ What `chatmap-api` needs, beyond the table in
 3. Conversation and Timeline, test first.
 4. Storage, then Outbox against a fake API client.
 5. Points, Maps, History, Mapping.
-6. Capture and the screens. The platform workarounds found in the current
-   app's comments carry over here: the keyboard on Android, scrolling on the
+6. Capture, the wiring and the screens. The platform workarounds found in the
+   current app's comments carry over here: the keyboard on Android, scrolling on the
    next frame, colors fixed in the SVG icons, players keyed by their source,
    and the User-Agent for map tiles.
 7. The WhatsApp flow as a step function, running the same scenarios.

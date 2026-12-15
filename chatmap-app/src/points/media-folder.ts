@@ -3,16 +3,14 @@ import {Directory, File, Paths} from 'expo-file-system';
 
 import type {MediaFiles} from './types';
 
-const FOLDER_NAME = 'points-media';
-
 function extensionOf(uri: string): string {
     const match = /\.([A-Za-z0-9]{1,5})(?:\?.*)?$/.exec(uri);
 
     return match ? match[1].toLowerCase() : 'jpg';
 }
 
-export function createMediaFolder(): MediaFiles {
-    const directory = new Directory(Paths.document, FOLDER_NAME);
+export function createMediaFolder(folderName: string): MediaFiles {
+    const directory = new Directory(Paths.document, folderName);
 
     return {
         async keep(temporaryUri) {
