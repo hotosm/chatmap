@@ -6,12 +6,6 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hotosm_auth_fastapi import get_current_user_optional
 
-# main.py wires up hotosm_auth_fastapi at import time, which requires these to
-# be set even though these tests never talk to Hanko. Set only if missing, so
-# real values (e.g. running inside the app container) still take precedence.
-os.environ.setdefault("HANKO_API_URL", "http://localhost:8002")
-os.environ.setdefault("COOKIE_SECRET", "dev-secret-key-min-32-bytes-long!")
-
 from api.v2 import router as v2_router
 from api.v2.errors import ERRORS, ApiError, api_error_response, call_store
 from results.error import (
@@ -38,6 +32,15 @@ from results.error import (
     UnsupportedMediaType,
     ValueInUse,
 )
+
+
+def _main_app():
+    os.environ.setdefault("HANKO_API_URL", "http://localhost:8002")
+    os.environ.setdefault("COOKIE_SECRET", "dev-secret-key-min-32-bytes-long!")
+
+    from main import app
+
+    return app
 
 
 async def _told(error) -> ApiError:
@@ -70,8 +73,6 @@ async def test_store_errors_are_told_over_http_with_their_code(error, status_cod
 
     assert (told.status_code, told.code) == (status_code, code)
 
-
-# ---- the errors the app tells apart ----
 
 @pytest.mark.parametrize("error, status_code, code", [
     (InvitationNotFound(), 404, "invitation_not_found"),
@@ -110,8 +111,6 @@ async def test_a_call_that_does_not_fail_gives_its_result():
 
     assert await call_store(working()) == "result"
 
-
-# ---- the body of an error ----
 
 async def test_the_body_of_an_error_has_its_code_and_its_text():
     error = ApiError(status_code=409, code="survey_closed", detail="Survey closed.")
@@ -154,6 +153,4 @@ def test_over_http_an_error_of_the_api_says_its_code():
 
 
 def test_the_app_answers_errors_of_the_api_with_their_code():
-    from main import app
-
-    assert app.exception_handlers[ApiError] is api_error_response
+    assert _main_app().exception_handlers[ApiError] is api_error_response
