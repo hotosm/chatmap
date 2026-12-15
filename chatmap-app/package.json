@@ -43,6 +43,7 @@
     "eslint-config-expo": "~57.0.2",
     "jest": "~29.7.0",
     "jest-expo": "~57.0.6",
+    "openapi-typescript": "^7.13.0",
     "typescript": "~6.0.3"
   },
   "scripts": {
@@ -53,6 +54,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
+    "generate:api": "openapi-typescript ../chatmap-api/openapi.json -o src/api/schema.d.ts",
     "test": "jest"
   },
   "jest": {
@@ -62,5 +64,10 @@
       "^@/(.*)$": "<rootDir>/src/$1"
     }
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "openapi-typescript": {
+      "typescript": "$typescript"
+    }
+  }
 }
