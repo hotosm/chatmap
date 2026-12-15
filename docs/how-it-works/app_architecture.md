@@ -181,24 +181,54 @@ configuration).
 
 **Does:** keeps the mapper's points on the phone until the server has them.
 
-**Interface**
+**Interface:** `createPoints({storage, api, files, isOnline})`, and then:
 
-- `record(order)`: the orders that Conversation produces.
-- `watch(map) → each point with the state of each part`
-- `dismiss(point)`, `retry(point)`, `discard(point)`
+- `createPoint`, `attachMedia`, `recordAnswer`, `cancelAnswers` and `finish`:
+  the orders that Conversation produces, with the data Mapping adds to them
+  (coordinates, time, file, the question). All take Mapping's transaction.
+- `statuses(db, map)`: each point of the map, oldest first, with the state of
+  each part and the server's id once it exists. Mapping puts the chat together
+  from it and from the transcript, and runs it again on every commit of
+  Storage; there is no other way of being told that something changed.
+- `retry(db, point)` and `remove(db, point)`. Dismissing a rejection and
+  discarding a stuck point are the same thing: the point goes, with its file.
+- `onEvent(listener)`: `delivered`, `point_rejected` and `survey_closed`. The
+  listener gets the transaction that marked the outcome, so what Mapping
+  records for the event is committed with it.
+- `wake()`, `reconnected()`, `whenIdle()` and `sweepMedia()`.
 
-**Hides:** its tables; copying each media file into the app's folder and
-deleting it after delivery or discard; and everything about sending, through
-the Outbox inside it.
+**Hides:** its table, which holds only the point's id and its map; the
+operations of the Outbox, which hold what is sent (the state of each part is
+the state of its operation); copying each media file into the app's folder; and
+translating what the API client answers into what the Outbox needs.
 
-**Owns:** points, each with its local id and, once the server creates it, the
-server's id; their media files, their answers, and the Outbox's operations.
+- A rejected location ends the point: nothing else of it is sent.
+- A rejected media or answer does not stop the rest.
+- That the server already has the media of a point (`media_already_attached`)
+  means an earlier try landed, so it counts as sent.
+- A failure to retry is retried; an answer nobody expected leaves the
+  operation stuck.
+- Cancelling answers adds a final operation that deletes them on the server.
+  The answers that were still waiting are sent first and deleted after; that
+  is a few requests more, and it is always right, even for the one being sent
+  at that moment.
+- A point is delivered when its last operation is sent after `finish`. It is
+  deleted in that same transaction, and its file is swept afterwards.
+- Files: the copy is made inside the transaction, and the sweep of files that
+  nothing refers to goes through Storage's queue, so it cannot delete a copy
+  that is just being made. It also runs at the start of the app and after a
+  point is removed or delivered. The file the mapper captured (the temporary
+  one) is not deleted here; that is Capture's.
+
+**Owns:** the points table and the Outbox's tables, and the media folder
+`points-media`. The points table refers to `maps (map_id)` with a cascade, so
+Maps has to name its table and column that way.
 
 **There is no step here:** a point only knows the state of each part:
 waiting, sent, rejected or stuck. The step lives only in Conversation.
 
-**Tested by:** a fake API client and a fake clock, and Storage on Node's
-SQLite.
+**Tested by:** a fake API client, a fake clock and a fake folder of files, and
+Storage on Node's SQLite.
 
 ### Outbox (inside Points)
 
@@ -212,11 +242,14 @@ onSettled})`, and then:
   recorded with the data it sends. Adding wakes the Outbox by itself when the
   transaction commits.
 - `lane(db, lane)`: the state of each operation, and the values of the lane.
+  `payloads(db, kind)`: the payloads of every operation of a kind.
 - `wake()` for when the app comes back, `reconnected()` for when the
   connection does, and `whenIdle()`.
 - `perform(operation, values)` is given by Points and calls the API client. It
   answers: done (with values for the next operations), rejected (with its
   reason, and whether it ends the lane), failure to retry, or stuck.
+- `onRejected(db, event)` runs inside the transaction that marked a rejection,
+  with the kind of the operation, the reason and whether it ends the lane.
 - `onSettled(db, lane, values, completed)` runs inside the transaction that
   marked the last operation, so Points deletes its point and the queue is
   cleaned in the same commit.
@@ -243,14 +276,6 @@ onSettled})`, and then:
   removed.
 
 It is generic: it knows operations and outcomes, not points or surveys.
-
-**Left for Points:** cancelling answers. Today the answers that were waiting
-are sent and then deleted by a final operation. Dropping them before sending
-needs a decision about one being sent at that moment.
-
-**Tested by:** scenarios against a fake API client and a fake clock, such as
-"a file the server does not expect leaves its point stuck, and the next point
-is still sent".
 
 ### Maps
 

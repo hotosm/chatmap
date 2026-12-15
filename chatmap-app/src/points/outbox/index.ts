@@ -9,6 +9,7 @@ export type {
     OutboxOptions,
     Outcome,
     PerformRequest,
+    RejectedEvent,
     SettledEvent,
     Values,
 } from './types';
