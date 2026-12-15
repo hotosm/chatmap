@@ -1,9 +1,16 @@
 import type {ApiClient, Result} from '@/api';
+import {mapsModule} from '@/maps';
 import {createPoints, pointsModules, type MediaFiles, type Points, type PointsEvent} from '@/points';
 import {createStorage, type Storage} from '@/storage';
 import {openNodeSqliteDriver} from '../test-support/node-sqlite-driver';
 
-const MODULES = [{module: 'maps', steps: ['CREATE TABLE maps (map_id TEXT PRIMARY KEY)']}, ...pointsModules()];
+const MODULES = [mapsModule(), ...pointsModules()];
+
+async function addMap(storage: Storage, mapId: string) {
+    await storage.transaction((db) =>
+        db.run('INSERT INTO maps (map_id, nickname, position) VALUES (?, ?, ?)', [mapId, 'Ana', 0]),
+    );
+}
 
 const NOT_REACHED = {kind: 'failure'} as const;
 
@@ -60,7 +67,7 @@ async function startHarness(): Promise<Harness> {
         events.push(event);
     });
 
-    await storage.transaction((db) => db.run('INSERT INTO maps (map_id) VALUES (?)', ['map-1']));
+    await addMap(storage, 'map-1');
 
     return {storage, points, api, stored, events, online};
 }
@@ -274,7 +281,7 @@ describe('what the phone shows of each point', () => {
     it('lists the points of one map, the oldest first, and none of the others', async () => {
         const harness = await startHarness();
         harness.online.value = false;
-        await harness.storage.transaction((db) => db.run('INSERT INTO maps (map_id) VALUES (?)', ['map-2']));
+        await addMap(harness.storage, 'map-2');
 
         await inTransaction(harness, async (db) => {
             await harness.points.createPoint(db, {...LOCATION, point_id: 'first'});
@@ -284,6 +291,28 @@ describe('what the phone shows of each point', () => {
 
         expect((await statusesOf(harness)).map((status) => status.point_id)).toEqual(['first', 'second']);
         expect((await statusesOf(harness, 'map-2')).map((status) => status.point_id)).toEqual(['other-map']);
+    });
+});
+
+describe('how many points are pending', () => {
+    it('counts the points of a map that are still on the phone, and not the delivered ones nor those of other maps', async () => {
+        const harness = await startHarness();
+        harness.online.value = false;
+        await addMap(harness.storage, 'map-2');
+        await inTransaction(harness, async (db) => {
+            await harness.points.createPoint(db, {...LOCATION, point_id: 'first'});
+            await harness.points.createPoint(db, {...LOCATION, point_id: 'second'});
+            await harness.points.createPoint(db, {...LOCATION, point_id: 'elsewhere', map_id: 'map-2'});
+        });
+
+        expect(await harness.storage.read((db) => harness.points.pendingCount(db, 'map-1'))).toBe(2);
+
+        harness.online.value = true;
+        await inTransaction(harness, (db) => harness.points.finish(db, 'first'));
+        harness.points.reconnected();
+        await idle(harness);
+
+        expect(await harness.storage.read((db) => harness.points.pendingCount(db, 'map-1'))).toBe(1);
     });
 });
 

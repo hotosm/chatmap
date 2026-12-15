@@ -195,6 +195,7 @@ configuration).
 - `onEvent(listener)`: `delivered`, `point_rejected` and `survey_closed`. The
   listener gets the transaction that marked the outcome, so what Mapping
   records for the event is committed with it.
+- `pendingCount(db, map)`: the points of the map still on the phone.
 - `wake()`, `reconnected()`, `whenIdle()` and `sweepMedia()`.
 
 **Hides:** its table, which holds only the point's id and its map; the
@@ -221,8 +222,7 @@ translating what the API client answers into what the Outbox needs.
   one) is not deleted here; that is Capture's.
 
 **Owns:** the points table and the Outbox's tables, and the media folder
-`points-media`. The points table refers to `maps (map_id)` with a cascade, so
-Maps has to name its table and column that way.
+`points-media`. The points table refers to `maps (map_id)` with a cascade.
 
 **There is no step here:** a point only knows the state of each part:
 waiting, sent, rejected or stuck. The step lives only in Conversation.
@@ -281,19 +281,39 @@ It is generic: it knows operations and outcomes, not points or surveys.
 
 **Does:** keeps the maps the mapper contributes to.
 
-**Interface**
+**Interface:** `createMaps({storage, api, now, pendingPoints})`, and then:
 
-- `join(invitation, nickname) → the outcome`
-- `watch() → the list`
-- `refresh()`
-- `configuration(map)`
-- `forgetBot(map)`: stops asking questions on a map until the next refresh.
+- `parseInvitation(text) → the token, or nothing`: a plain function. Only
+  `hot-chatmap://join?token=…` is an invitation.
+- `join(token, nickname) → the outcome`: joined, already a contributor, the
+  invitation is not valid, removed, a nickname is required, the server cannot
+  be reached, or something nobody expected.
+- `refresh() → the outcome`: asks that run together are one request.
+- `list(db)`: the maps in the server's order, and when they were refreshed.
+- `configuration(db, map)`: nothing if the map is not there, "not ready" if
+  its configuration has not come yet, or the bot (or none).
+- `forgetBot(db, map)`: stops asking questions on a map until the next refresh.
+- `onEvent(listener)`: `removed` (with its name and how many pending points
+  were not sent) and `bot_gone`. As in Points, the listener gets the
+  transaction of the change.
 
-**Hides:** the saved copy of the list and of each map's configuration, when
-the list was last refreshed, and what happens when a map is gone.
+**Hides:** the saved copy of the list and of each map's configuration, when the
+list was last refreshed, and what happens when a map is gone.
 
-**Owns:** the maps table. Points' and Mapping's tables reference it and are
-deleted with it.
+- A map just joined is saved at the end of the list, with its nickname, but
+  without its configuration: joining does not bring it. Joining refreshes the
+  list at once, and until that works the map is "not ready", so it is not
+  opened with the wrong configuration.
+- On a map the mapper had already joined, the nickname the phone had stays.
+- A refresh that fails keeps the last copy and its date.
+- Pending points of a lost map are counted before it is deleted, through the
+  `pendingPoints` function that is given to it, because Maps does not know
+  Points (Points depends on Maps' table).
+- `bot_gone` is raised when a refresh finds the bot off where there was one;
+  not when the bot was only forgotten.
+
+**Owns:** the maps table (`maps (map_id, …)`) and the date of the last
+refresh. Points' and Mapping's tables reference it and are deleted with it.
 
 **Tested by:** a fake API client and Storage on Node's SQLite.
 

@@ -67,6 +67,7 @@ export type Points = {
     retry(db: WriteConnection, pointId: string): Promise<void>;
     remove(db: WriteConnection, pointId: string): Promise<void>;
     statuses(db: ReadConnection, mapId: string): Promise<PointStatus[]>;
+    pendingCount(db: ReadConnection, mapId: string): Promise<number>;
     onEvent(listener: PointsListener): () => void;
     sweepMedia(): Promise<void>;
     wake(): void;
