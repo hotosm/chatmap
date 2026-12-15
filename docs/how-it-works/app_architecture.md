@@ -475,12 +475,36 @@ it.
 
 **Does:** gets a location, a photo or video, or an audio from the phone.
 
-**Interface:** `location()`, `photoOrVideo()`, `audio()`. Each returns the
-result, "cancelled", or "no permission".
+**Interface:** `createCapture({camera, microphone, openSettings, deleteFile})`,
+and then:
 
-**Hides:** permissions, including the notice and the way to the phone's
-settings when the app can no longer ask; the 30 second limit on videos; the
-audio mode while recording; and temporary files.
+- `location()`: the place, or "cancelled".
+- `photoOrVideo()` and `audio()`: the file with what it is (photo, video or
+  audio), "cancelled", or "no permission" with whether the phone still lets the
+  app ask.
+- `microphoneForVideo()`: for the camera, when it switches to video.
+- `openSettings()` and `release(file)`: the way to the phone's settings, and
+  deleting the temporary file once it was used.
+- `current()` and `subscribe(listener)`: for the component of the chat that
+  shows what was asked. Each request has `finish(result)` and `cancel()`.
+- `VIDEO_LIMIT_SECONDS`, 30, for the camera.
+
+**Hides:** permissions, including asking only when the phone lets the app ask,
+so the screen can show the notice and the way to the settings when it no longer
+can; one capture at a time, whatever is asked while another is open being
+cancelled; a result that counts once; and temporary files.
+
+- The location opens even when the location permission is missing: its picker
+  says so, and a place can still be chosen on the map. So `location()` has no
+  "no permission".
+- The camera, the picker and the recorder are components of the screens. They
+  are shown when a request is open, and they end it.
+
+**On the phone:** `phone.ts` gives it the permissions of `expo-camera` and
+`expo-audio`, the phone's settings, and the deletion of a file. Only the
+compiler checks it.
+
+**Tested by:** fake permissions.
 
 ### Screens
 
