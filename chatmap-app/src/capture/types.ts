@@ -39,6 +39,7 @@ export type Capture = {
     photoOrVideo(): Promise<MediaResult>;
     audio(): Promise<MediaResult>;
     microphoneForVideo(): Promise<Permission>;
+    cameraPermission(): Promise<Permission>;
     openSettings(): Promise<void>;
     release(file: string): Promise<void>;
     current(): CaptureRequest | null;

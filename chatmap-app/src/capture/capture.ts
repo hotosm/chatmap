@@ -97,6 +97,7 @@ export function createCapture(options: CaptureOptions): Capture {
         photoOrVideo: () => mediaWith(camera, 'photo_or_video'),
         audio: () => mediaWith(microphone, 'audio'),
         microphoneForVideo: () => permissionOf(microphone),
+        cameraPermission: () => permissionOf(camera),
         openSettings: options.openSettings,
         async release(file) {
             try {

@@ -483,6 +483,9 @@ and then:
   audio), "cancelled", or "no permission" with whether the phone still lets the
   app ask.
 - `microphoneForVideo()`: for the camera, when it switches to video.
+- `cameraPermission()`: for a screen that uses the camera by itself, such as
+  the invitation scanner. It asks when the phone lets it, and says whether it
+  can still be asked, so the screen can send the mapper to the settings.
 - `openSettings()` and `release(file)`: the way to the phone's settings, and
   deleting the temporary file once it was used.
 - `current()` and `subscribe(listener)`: for the component of the chat that
@@ -509,6 +512,15 @@ compiler checks it.
 ### Screens
 
 The map list, the scanner, the join screen, and the map chat.
+
+The invitation scanner asks for the camera through Capture, and when the phone
+no longer lets the app ask, it explains how to turn the permission on and opens
+the phone's settings. It checks again when the mapper comes back. A code that
+is not an invitation is reported with a button to scan again. The join screen
+(also the target of the `hot-chatmap://join` link) takes the nickname, and
+shows what `Maps.join` answered: the final ones replace the form, and the ones
+that can be retried (no connection, something unexpected) keep what was typed.
+What each answer says is a plain function that is tested.
 
 The chat shows Mapping's items and one input bar, whose buttons follow what
 Mapping says the screen may offer. There is a single bar for both kinds of
