@@ -303,16 +303,41 @@ it is tested without a phone.
 
 **Does:** talks to `chatmap-api`.
 
-**Interface:** one typed call per endpoint, generated from the API's OpenAPI.
-Each returns one of: the data, a rejection with its reason, a failure to retry
-later, or an unexpected answer.
+**Interface:** `createApiClient(dependencies)`, with one call for each thing the
+app asks of the server: `health`, `join`, `maps`, `createPoint`,
+`attachMedia`, `answer`, `deleteAnswers` and `history`. Each returns one of:
+the data, a rejection with its reason, a failure to retry later, or an
+unexpected answer.
 
-**Hides:** URLs, the contributor's secret and the authorization header, time
-limits (20 seconds, or 2 minutes for a file), and reporting to Connectivity
-whether the server answered.
+**Hides**
+
+- *Classification, in one place:* a success is the data; a 4xx that carries a
+  `code` is a rejection with that `code` as its reason; a 5xx, a timeout, a
+  408, a 429 or no network is a failure to retry; anything else, including a
+  401 (the app always sends its secret) and an error with no `code`, is
+  unexpected.
+- The wire format: the calls take and give the app's own types (for example,
+  the history gives each point with its media kind and its time as a number).
+- URLs, the contributor's secret and the authorization header, time limits (20
+  seconds, 2 minutes for a file, 5 for the health check), and telling
+  Connectivity whether the server answered. `health` does not tell it, because
+  Connectivity is the one that asks.
+- Whether the file of a media is still on the phone: if not, the call is
+  rejected as `file_missing` without asking the server.
+
+**Not here:** deciding what a reason means. That `media_already_attached`
+means a retry already landed is Points' knowledge.
+
+**Types by hand, for now:** the types of each call are written by hand. Once
+the server publishes an OpenAPI, they can be generated from it, and the
+compiler will point at what changed.
 
 **Identity:** the secret is kept in the phone's secure store under the same
 key as the current app (`contributor-secret`), so updating keeps it.
+
+**Tested by:** a fake `fetch`, and a fake clock for the time limits. What
+needs the phone (the secure store, `expo/fetch`, the files) is in `phone.ts`
+and `secret.ts`, and is only checked by the compiler.
 
 ### Connectivity
 
@@ -402,7 +427,8 @@ What `chatmap-api` needs, beyond the table in
   described in the README of the folder.
 - **One rule for a complete bot.** The rule that validates saving a
   configuration also decides whether the app receives it.
-- **An OpenAPI the app's client can be generated from.**
+- **An OpenAPI the app's client can be generated from.** For later: the
+  client's types are written by hand for now.
 
 ## Testing
 
