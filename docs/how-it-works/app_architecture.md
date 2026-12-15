@@ -204,23 +204,49 @@ SQLite.
 
 **Does:** sends Points' operations to the server.
 
-**Interface:** used by Points only. Add an operation in the same transaction
-as the data it sends; be woken up.
+**Interface:** used by Points only. `createOutbox({storage, perform, isOnline,
+onSettled})`, and then:
+
+- `add(db, lane, operation)`, `close(db, lane)`, `retry(db, lane)` and
+  `remove(db, lane)`, all inside the caller's transaction, so an operation is
+  recorded with the data it sends. Adding wakes the Outbox by itself when the
+  transaction commits.
+- `lane(db, lane)`: the state of each operation, and the values of the lane.
+- `wake()` for when the app comes back, `reconnected()` for when the
+  connection does, and `whenIdle()`.
+- `perform(operation, values)` is given by Points and calls the API client. It
+  answers: done (with values for the next operations), rejected (with its
+  reason, and whether it ends the lane), failure to retry, or stuck.
+- `onSettled(db, lane, values, completed)` runs inside the transaction that
+  marked the last operation, so Points deletes its point and the queue is
+  cleaned in the same commit.
+- `outboxModule(table, column)` gives the migration. The lane names a row of
+  Points' table, and is deleted with it.
 
 **Hides**
 
 - *Lanes:* one lane per point, in order. A stuck point waits in its own lane
-  and the others go on.
+  and the others go on. One request at a time, the oldest lane first.
 - *Classification:* every answer becomes delivered, rejected with a reason, a
-  failure to retry, or stuck.
-- *Values between operations:* an operation's outcome can give a value that
-  later operations of the same lane need, such as the point's server id for
-  its media and answers. Until then they wait.
+  failure to retry, or stuck. An error nobody expected also leaves the
+  operation stuck, which stops only its lane.
+- *Values between operations:* an outcome can give values that the next
+  operations of the same lane need, such as the point's server id for its media
+  and answers.
+- *Rejections:* one that ends its lane (the point) leaves the rest blocked and
+  never sent; one that does not (the media) lets the rest go on.
 - *Retries:* waits of 5 seconds doubling up to one minute, sending only while
-  online and while the app is open.
-- *Cleanup:* when a point is delivered it leaves the queue.
+  online and while the app is open. A new operation is tried at once.
+- *Delivery:* a lane is delivered when it is closed and everything was sent.
+  Until closed it stays, so a point does not leave the phone while the mapper
+  still answers the survey. A lane with a rejection stays, whole, until it is
+  removed.
 
 It is generic: it knows operations and outcomes, not points or surveys.
+
+**Left for Points:** cancelling answers. Today the answers that were waiting
+are sent and then deleted by a final operation. Dropping them before sending
+needs a decision about one being sent at that moment.
 
 **Tested by:** scenarios against a fake API client and a fake clock, such as
 "a file the server does not expect leaves its point stuck, and the next point
