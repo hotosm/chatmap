@@ -1,5 +1,9 @@
 import type {Bot, MediaKind} from '@/conversation';
 
+import type {components} from './schema';
+
+type Schemas = components['schemas'];
+
 export type Result<T> =
     | {kind: 'data'; data: T}
     | {kind: 'rejected'; reason: string}
@@ -31,22 +35,9 @@ export type JoinedMap = {created: boolean; map_id: string; map_name: string};
 
 export type ContributedMap = {map_id: string; map_name: string | null; nickname: string; bot: Bot | null};
 
-export type NewPoint = {
-    map_id: string;
-    latitude: number;
-    longitude: number;
-    time: string;
-    message: string | null;
-};
+export type NewPoint = Required<Schemas['CreatePointRequest']>;
 
-export type NewAnswer = {
-    question_id: string;
-    question: string;
-    answer: string;
-    answered_at: string | null;
-    option_number: number | null;
-    options: string[] | null;
-};
+export type NewAnswer = Required<Schemas['SurveyAnswerRequest']>;
 
 export type ServerPoint = {
     server_id: string;

@@ -436,9 +436,29 @@ unexpected answer.
 **Not here:** deciding what a reason means. That `media_already_attached`
 means a retry already landed is Points' knowledge.
 
-**Types by hand, for now:** the types of each call are written by hand. Once
-the server publishes an OpenAPI, they can be generated from it, and the
-compiler will point at what changed.
+**Types from the server's schema:** `chatmap-api/openapi.json` is the schema
+the API describes, written by `python export_openapi.py` in `chatmap-api`, and a
+test of the API fails when the file is out of date. The app generates
+`src/api/schema.d.ts` from it with `npm run generate:api`; both files are
+committed. What it checks:
+
+- The types of what the app sends (`NewPoint`, `NewAnswer`) come from the
+  requests of the schema, and the bodies the client builds are declared against
+  them.
+- Each reader says which schema it reads, so a field the server renames or
+  removes stops compiling after the types are generated again. The `bot` that
+  `maps` gives is assigned to the app's own `Bot` type, which checks the two
+  agree.
+- A test of the client runs every call with a fake `fetch` and checks the
+  route, the method, the query and the body against `openapi.json`.
+
+The readers stay: they check each answer while the app runs and convert what
+the schema cannot say (a time as text becomes a number, the kind of media comes
+from its content type). The errors (`code` of each rejection) are not in the
+schema yet, so the reasons stay as text.
+
+After the server changes a route the app uses: run `python export_openapi.py`,
+then `npm run generate:api`, and fix what the compiler and the test point at.
 
 **Identity:** the secret is kept in the phone's secure store under the same
 key as the current app (`contributor-secret`), so updating keeps it.

@@ -1,5 +1,8 @@
 import {readCreatedPoint, readHistoryPage, readJoinedMap, readMaps, UnexpectedBody} from './readers';
+import type {components} from './schema';
 import type {ApiClient, ApiDependencies, Result} from './types';
+
+type Schemas = components['schemas'];
 
 const HEALTH_TIMEOUT_MS = 5000;
 const REQUEST_TIMEOUT_MS = 20000;
@@ -121,7 +124,7 @@ export function createApiClient(dependencies: ApiDependencies): ApiClient {
                     {
                         method: 'POST',
                         path: '/v2/invitations/join',
-                        json: {token, nickname, secret},
+                        json: {token, nickname, secret} satisfies Schemas['JoinRequest'],
                         authorized: false,
                         timeoutMs: REQUEST_TIMEOUT_MS,
                         successes: [200, 201],
@@ -181,7 +184,7 @@ export function createApiClient(dependencies: ApiDependencies): ApiClient {
                         ...(answer.answered_at === null ? {} : {answered_at: answer.answered_at}),
                         ...(answer.option_number === null ? {} : {option_number: answer.option_number}),
                         ...(answer.options === null ? {} : {options: answer.options}),
-                    },
+                    } satisfies Schemas['SurveyAnswerRequest'],
                     authorized: true,
                     timeoutMs: REQUEST_TIMEOUT_MS,
                     successes: [201],
