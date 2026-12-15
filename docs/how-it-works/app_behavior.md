@@ -366,8 +366,9 @@ chat, the app asks the server for it again: that is the history.
 | Change | Why |
 |---|---|
 | Each rejection carries its reason by name; a 4xx is final, a 5xx or a network failure is retried | The app tells rejections apart without knowing each endpoint (section 7) |
-| The bot's configuration is sent once per map, or nothing without a bot; whether it is complete is decided by the same rule that validates saving it | Today the survey questions are sent twice and completeness is checked in two places |
+| The bot's configuration is sent once per map, or nothing without a bot; whether it is complete is decided by the same rule that validates saving it | The app needs the bot's messages, not only its survey questions, to talk without a connection (section 3) |
 | The history comes in pages of 10 | Section 8 |
+| A point's survey answers can be deleted, for cancelling; deleting answers that are not there is not an error | Cancelling the survey deletes the answers that already arrived (sections 3 and 6) |
 
 ## Existing installations
 
