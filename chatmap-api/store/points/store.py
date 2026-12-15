@@ -22,7 +22,7 @@ from store.points.repository import history, insert_if_new, place_names
 
 logger = logging.getLogger(__name__)
 
-HISTORY_PAGE_SIZE = 50
+HISTORY_PAGE_SIZE = 10
 
 
 @dataclass(frozen=True)
