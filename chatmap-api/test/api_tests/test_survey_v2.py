@@ -9,7 +9,8 @@ from hotosm_auth_fastapi import get_current_user_optional
 from pydantic import ValidationError
 
 from api.v2 import router as v2_router
-from api.v2.routes.survey import add_survey_answer
+from api.v2.errors import ApiError, api_error_response
+from api.v2.routes.survey import add_survey_answer, delete_survey_answers
 from api.v2.schemas.survey import SurveyAnswerRequest
 from results.error import NotAuthorized, StoreUnavailable, SurveyClosed
 from store.credentials import Credentials
@@ -24,9 +25,15 @@ def _patch_store(**kwargs):
     return patch("api.v2.routes.survey.SurveyAnswerStore.answer", AsyncMock(**kwargs))
 
 
+def _patch_delete(**kwargs):
+    return patch("api.v2.routes.survey.SurveyAnswerStore.delete_answers", AsyncMock(**kwargs))
+
+
 def _client(user=None):
     app = FastAPI()
     app.include_router(v2_router)
+    # As main.py does, so the errors carry their code as they do in the running API
+    app.add_exception_handler(ApiError, api_error_response)
     app.dependency_overrides[get_current_user_optional] = lambda: user
     return TestClient(app)
 
@@ -220,4 +227,61 @@ def test_http_with_a_closed_survey_answers_conflict():
         )
 
     assert response.status_code == 409
-    assert response.json() == {"detail": "Survey closed."}
+    assert response.json() == {"code": "survey_closed", "detail": "Survey closed."}
+
+async def test_delete_passes_the_point_and_the_credentials_to_the_store():
+    with _patch_delete() as store:
+        await delete_survey_answers(point_id="p-1", credentials=_AS_CONTRIBUTOR)
+
+    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR)
+
+
+@pytest.mark.parametrize("error, status_code, code", [
+    (NotAuthorized(), 403, "not_authorized"),
+    (StoreUnavailable(), 503, "storage_unavailable"),
+])
+async def test_delete_tells_store_errors_with_their_code(error, status_code, code):
+    with _patch_delete(side_effect=error), pytest.raises(ApiError) as raised:
+        await delete_survey_answers(point_id="p-1", credentials=_AS_CONTRIBUTOR)
+
+    assert (raised.value.status_code, raised.value.code) == (status_code, code)
+
+
+def test_http_delete_with_a_contributor_secret_answers_no_content():
+    with _patch_delete() as store:
+        response = _client().delete(
+            "/v2/points/p-1/survey-answers", headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 204
+    assert response.content == b""
+    store.assert_awaited_once_with("p-1", _AS_CONTRIBUTOR)
+
+
+def test_http_delete_with_a_session_deletes_as_the_owner():
+    with _patch_delete() as store:
+        response = _client(user=SimpleNamespace(id="user-1", username="joaco")).delete(
+            "/v2/points/p-1/survey-answers",
+        )
+
+    assert response.status_code == 204
+    store.assert_awaited_once_with("p-1", Credentials(user_id="user-1", username="joaco"))
+
+
+def test_http_delete_without_credentials_answers_unauthorized():
+    with _patch_delete() as store:
+        response = _client().delete("/v2/points/p-1/survey-answers")
+
+    assert response.status_code == 401
+    assert response.json()["code"] == "not_authenticated"
+    store.assert_not_awaited()
+
+
+def test_http_delete_on_a_point_of_someone_else_answers_forbidden_with_its_code():
+    with _patch_delete(side_effect=NotAuthorized()):
+        response = _client().delete(
+            "/v2/points/p-1/survey-answers", headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 403
+    assert response.json() == {"code": "not_authorized", "detail": "Not authorized."}

@@ -20,3 +20,8 @@ async def add_survey_answer(
     ))
 
     return SurveyAnswerResponse(point_id=point_id, **request.model_dump())
+
+
+@router.delete("/points/{point_id}/survey-answers", status_code=204, dependencies=[Depends(require_credential)])
+async def delete_survey_answers(point_id: str, credentials: RequestCredentials) -> None:
+    await call_store(SurveyAnswerStore.delete_answers(point_id, credentials))
