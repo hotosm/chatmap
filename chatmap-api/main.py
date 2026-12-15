@@ -5,62 +5,95 @@ These messages are then used to generate a GeoJSON-based map showing locations
 and related content.
 """
 
-import os
-import httpx
-import logging
 import asyncio
-import boto3
-from pathlib import Path
-from uuid import uuid4
+import csv
+import io
+import json
+import logging
+import os
+import zipfile
 from collections import defaultdict
-from typing import Annotated
-from fastapi import (
-    FastAPI, HTTPException, Depends, Request, APIRouter, File, UploadFile,
-)
-from fastapi.responses import (
-    StreamingResponse, FileResponse, HTMLResponse, JSONResponse,
-)
-from typing import Dict, List
 from io import BytesIO
-from fastapi.middleware.cors import CORSMiddleware
-from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from pathlib import Path
+from typing import Annotated, Dict, List
+from uuid import uuid4
 
-from db import (
-    Point, get_db_session, get_or_create_live_map, SharePermission, Map, MapMember,
+import boto3
+import httpx
+from apscheduler.schedulers.asyncio import AsyncIOScheduler
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    File,
+    HTTPException,
+    Request,
+    UploadFile,
 )
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import (
+    FileResponse,
+    HTMLResponse,
+    JSONResponse,
+    StreamingResponse,
+)
+from geoalchemy2.shape import to_shape
+from hotosm_auth_fastapi import CurrentUser, CurrentUserOptional, setup_auth
+from pydantic import ValidationError
+from sqlalchemy import func, or_, select
+from sqlalchemy.exc import MultipleResultsFound, NoResultFound
+from sqlalchemy.orm import Session
+
+from api.v2 import router as v2_router
+from api.v2.errors import ApiError, api_error_response
 from bot.configured_messages import BotStep
+from db import (
+    Map,
+    MapMember,
+    Point,
+    SharePermission,
+    get_db_session,
+    get_or_create_live_map,
+)
+from schemas import (
+    AddPointsFeatureCollection,
+    AddPointsResult,
+    BotConfiguredMessage,
+    BotMaxAttemptsMessages,
+    BotSetup,
+    BotSetupResult,
+    BotTemplateOption,
+    FeatureCollection,
+    PointTags,
+    SaveMapFeatureCollection,
+    SaveMapResult,
+    SaveMediaResponse,
+    UpdateMap,
+)
+from settings import (
+    API_URL,
+    API_VERSION,
+    CORS_ORIGINS,
+    DEBUG,
+    ENABLE_GROUP_MESSAGES,
+    ENABLE_OUTBOUND,
+    MEDIA_FOLDER,
+    S3_ACCESS_KEY,
+    S3_BUCKET_NAME,
+    S3_ENDPOINT_URL,
+    S3_SECRET_KEY,
+    SERVER_URL,
+)
 from store.bot_configured_messages_store import (
-    BotMessage, get_configured_messages, update_configured_messages,
+    BotMessage,
+    get_configured_messages,
+    update_configured_messages,
 )
 from store.bot_setup.store import bot_active_after_unlinking
 from store.permissions import EDIT_PLACES, OWNER, SEE, actions_of, role_of
 from store.point_tags_store import PointTagsStore
 from store.survey_responses_store import SurveyResponsesStore
-from schemas import (
-    FeatureCollection, SaveMapFeatureCollection, SaveMapResult, UpdateMap,
-    SaveMediaResponse, PointTags, AddPointsFeatureCollection, AddPointsResult,
-    BotSetup, BotSetupResult, BotConfiguredMessage, BotMaxAttemptsMessages,
-    BotTemplateOption,
-)
-from pydantic import ValidationError
-from sqlalchemy.exc import NoResultFound, MultipleResultsFound
-from sqlalchemy.orm import Session
-from stream import stream_listener, clean_user_stream
-from api.v2 import router as v2_router
-from settings import (
-    DEBUG, API_VERSION, MEDIA_FOLDER, SERVER_URL, CORS_ORIGINS,
-    S3_ACCESS_KEY, S3_SECRET_KEY, S3_BUCKET_NAME, S3_ENDPOINT_URL, API_URL,
-    ENABLE_OUTBOUND,
-    ENABLE_GROUP_MESSAGES,
-)
-from sqlalchemy import func, or_, select
-from geoalchemy2.shape import to_shape
-from hotosm_auth_fastapi import setup_auth, CurrentUser, CurrentUserOptional
-import csv
-import io
-import json
-import zipfile
-from datetime import datetime
+from stream import clean_user_stream, stream_listener
 
 # Logs
 logging.basicConfig(
@@ -1216,10 +1249,15 @@ async def export_umap(
 # Include API Router
 app.include_router(api_router)
 app.include_router(v2_router)
+app.add_exception_handler(ApiError, api_error_response)
 
 from redis import asyncio as async_redis
+
+from consumers.group_messages_listener import (
+    GroupMessagesListener,
+    prune_group_messages,
+)
 from consumers.listener import ConversationsStateListener
-from consumers.group_messages_listener import GroupMessagesListener, prune_group_messages
 
 
 # On API startup
