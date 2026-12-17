@@ -1,0 +1,81 @@
+appId: com.anonymous.chatmapapp.local
+name: Map with a bot, the whole conversation until the end message
+onFlowComplete:
+  - runScript: ../scripts/delete-map.js
+---
+- runScript:
+    file: ../scripts/prepare-map.js
+    env:
+      MAP_KIND: bot
+- runFlow: ../subflows/open-app.yaml
+- runFlow: ../subflows/join-map-by-link.yaml
+- runFlow: ../subflows/open-map-from-list.yaml
+- assertVisible:
+    id: message-input
+    enabled: true
+- assertVisible: Type a message
+- tapOn:
+    id: message-input
+- inputText: '   '
+- assertNotVisible:
+    id: send-message
+- assertVisible:
+    id: take-photo-or-video
+- eraseText
+- inputText: Hello
+- tapOn:
+    id: send-message
+- extendedWaitUntil:
+    visible: Hi! Let's start mapping.
+    timeout: 15000
+- assertVisible: Share the location of what you are mapping.
+- assertVisible: '\d{2}:\d{2}'
+- runFlow: ../subflows/send-current-location.yaml
+- extendedWaitUntil:
+    visible: Now send a photo, a video or an audio, or continue without media.
+    timeout: 15000
+- tapOn:
+    id: skip-media
+- extendedWaitUntil:
+    visible: What are you mapping?
+    timeout: 15000
+- assertVisible: 1. Nature
+- assertVisible: 2. Building
+- tapOn:
+    text: What are you mapping?
+    label: Close the keyboard by tapping the question
+- tapOn:
+    id: option-2
+- extendedWaitUntil:
+    visible: Any comment?
+    timeout: 15000
+- assertVisible:
+    id: option-1
+    enabled: false
+- assertVisible:
+    id: option-2
+    checked: true
+- tapOn:
+    id: message-input
+- inputText: Nice place
+- tapOn:
+    id: send-message
+- extendedWaitUntil:
+    visible: Thanks! Your point was saved.
+    timeout: 15000
+- extendedWaitUntil:
+    visible: Answer sent
+    timeout: 60000
+- scrollUntilVisible:
+    element: Location sent
+    direction: UP
+    timeout: 20000
+- tapOn:
+    id: message-input
+- inputText: Again
+- tapOn:
+    id: send-message
+- extendedWaitUntil:
+    visible: Share the location of what you are mapping.
+    timeout: 15000
+    label: The conversation starts over

@@ -1,0 +1,19 @@
+appId: com.anonymous.chatmapapp.local
+---
+- tapOn:
+    id: share-location
+- extendedWaitUntil:
+    visible:
+      id: location-picker
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: send-current-location
+      enabled: true
+    timeout: 90000
+- tapOn:
+    id: send-current-location
+- extendedWaitUntil:
+    notVisible:
+      id: location-picker
+    timeout: 15000
