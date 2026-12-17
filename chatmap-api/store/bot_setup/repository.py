@@ -3,6 +3,7 @@ from sqlalchemy import delete, exists, func, insert, or_, select, update
 from bot.configured_messages import SURVEY_STEPS
 from db import Map
 from store.bot_configured_messages_store import BotMessage
+from store.bot_configuration_store import BotConfiguration
 from store.bot_setup.model import BotChannel, Channel
 
 
@@ -29,7 +30,8 @@ def survey_question_count(db, map_id: str) -> int:
     query = (
         select(func.count())
         .select_from(BotMessage)
-        .where(BotMessage.map_id == map_id, BotMessage.bot_step.in_(SURVEY_STEPS))
+        .join(BotConfiguration, BotMessage.bot_configuration_id == BotConfiguration.id)
+        .where(BotConfiguration.map_id == map_id, BotMessage.bot_step.in_(SURVEY_STEPS))
     )
     return db.execute(query).scalar_one()
 
@@ -40,13 +42,52 @@ def owned_maps_newest_first(db, user_id: str):
     ).all()
 
 
-def messages_of_maps(db, map_ids: list[str]) -> list[BotMessage]:
+def messages_of_maps(db, map_ids: list[str]) -> list[tuple[str, BotMessage]]:
+    query = (
+        select(BotConfiguration.map_id, BotMessage)
+        .join(BotConfiguration, BotMessage.bot_configuration_id == BotConfiguration.id)
+        .where(BotConfiguration.map_id.in_(map_ids))
+        .order_by(BotMessage.position.asc().nullsfirst())
+    )
+    return [(map_id, message) for map_id, message in db.execute(query).all()]
+
+
+def keyword_of_maps(db, map_ids: list[str]) -> dict[str, str | None]:
+    rows = db.execute(
+        select(BotConfiguration.map_id, BotConfiguration.keyword)
+        .where(BotConfiguration.map_id.in_(map_ids))
+    ).all()
+    return {map_id: keyword for map_id, keyword in rows}
+
+
+def rows_of_config(db, bot_configuration_id: str) -> list[BotMessage]:
     query = (
         select(BotMessage)
-        .where(BotMessage.map_id.in_(map_ids))
+        .where(BotMessage.bot_configuration_id == bot_configuration_id)
         .order_by(BotMessage.position.asc().nullsfirst())
     )
     return list(db.execute(query).scalars())
+
+
+def configuration_for_map(db, map_id: str) -> BotConfiguration | None:
+    return db.execute(
+        select(BotConfiguration).where(BotConfiguration.map_id == map_id)
+    ).scalar_one_or_none()
+
+
+def upsert_configuration(db, map_id: str, keyword: str | None) -> BotConfiguration:
+    """The configuration of a map, creating it when it does not exist yet. The caller commits."""
+    configuration = configuration_for_map(db, map_id)
+
+    if configuration is None:
+        configuration = BotConfiguration(map_id=map_id, keyword=keyword)
+        db.add(configuration)
+        # Materialize the id before messages are written against the configuration
+        db.flush()
+    else:
+        configuration.keyword = keyword
+
+    return configuration
 
 
 def channels_of_maps(db, map_ids: list[str]):
@@ -57,16 +98,17 @@ def app_survey_questions(db, map_ids: list[str]):
     """The survey questions of the maps whose bot is on and works on the app, in the order they are asked."""
     query = (
         select(
-            BotMessage.map_id,
+            BotConfiguration.map_id,
             BotMessage.id,
             BotMessage.bot_step.label("kind"),
             BotMessage.content.label("prompt"),
             BotMessage.options,
         )
-        .join(Map, Map.id == BotMessage.map_id)
-        .join(BotChannel, (BotChannel.map_id == BotMessage.map_id) & (BotChannel.channel == Channel.APP))
-        .where(BotMessage.map_id.in_(map_ids), Map.bot_active, BotMessage.bot_step.in_(SURVEY_STEPS))
-        .order_by(BotMessage.map_id, BotMessage.position, BotMessage.id)
+        .join(BotConfiguration, BotMessage.bot_configuration_id == BotConfiguration.id)
+        .join(Map, Map.id == BotConfiguration.map_id)
+        .join(BotChannel, (BotChannel.map_id == Map.id) & (BotChannel.channel == Channel.APP))
+        .where(BotConfiguration.map_id.in_(map_ids), Map.bot_active, BotMessage.bot_step.in_(SURVEY_STEPS))
+        .order_by(BotConfiguration.map_id, BotMessage.position, BotMessage.id)
     )
     return db.execute(query).all()
 

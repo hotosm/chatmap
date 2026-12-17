@@ -18,7 +18,7 @@ import EditBotItemDialog from '../../components/EditBotItemDialog/index.jsx';
 import MaxAttemptsDialog from '../../components/MaxAttemptsDialog/index.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog/index.jsx';
 import {
-    APP, CHANNELS, END_STEP, FIXED_STEPS, FREE_TEXT_ICON, NO_QUESTIONS, QUESTION_ICON, WHATSAPP,
+    APP, CHANNELS, END_STEP, FIXED_STEPS, FREE_TEXT_ICON, KEYWORD_STEP, messageOf, NO_QUESTIONS, QUESTION_ICON, WHATSAPP,
     channelLocked, channelsFromSetup, emptyQuestion, isQuestion, maxAttemptsFromSetup, maxAttemptsFromTemplate,
     maxAttemptsHasProblems, messagesFromSetup, messagesFromTemplate,
     messagesToSave, problemsIn, questionsOf, withChannel,
@@ -137,6 +137,7 @@ export default function BotSetup() {
         const saved = await updateBotSetup(id, {
             bot_active: botActive,
             channels,
+            keyword: (keywordMessage?.prompt || "").trim() || null,
             messages: messagesToSave(messages),
             max_attempts_messages: maxAttempts,
         });
@@ -291,6 +292,19 @@ export default function BotSetup() {
                             }
                         </div>
 
+                        {onWhatsapp &&
+                            <div className="botSetup__keyword">
+                                <SlInput
+                                    className={keywordMarked ? "botSetup__keyword-input--invalid" : ""}
+                                    label={labels.keyword}
+                                    value={keywordMessage?.prompt || ""}
+                                    placeholder={labels.keyword}
+                                    onSlInput={(event) => keywordMessage
+                                        && updateMessage(keywordMessage, {prompt: event.target.value})}
+                                />
+                            </div>
+                        }
+
                         {templates.length > 0 &&
                             <div className="botSetup__template">
                                 <SlSelect
@@ -319,17 +333,6 @@ export default function BotSetup() {
 
                         <div className="botSetup__items">
                             {onWhatsapp && FIXED_STEPS.map(rowFor)}
-
-                            <div className="botSetup__keyword">
-                                <SlInput
-                                    className={keywordMarked ? "botSetup__keyword-input--invalid" : ""}
-                                    label={labels.keyword}
-                                    value={keywordMessage?.prompt || ""}
-                                    placeholder={labels.keyword}
-                                    onSlInput={(event) => keywordMessage
-                                        && updateMessage(keywordMessage, {prompt: event.target.value})}
-                                />
-                            </div>
 
                             <span className="botSetup__asked-on">
                                 <FormattedMessage

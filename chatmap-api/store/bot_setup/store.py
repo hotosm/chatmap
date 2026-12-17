@@ -6,24 +6,27 @@ from sqlalchemy.exc import SQLAlchemyError
 from bot.configured_messages import BotStep
 from db import session_scope
 from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnavailable
-from store.bot_configured_messages_store import BotMessage, configured_messages, replace_messages
+from store.bot_configured_messages_store import BotMessage, replace_messages
 from store.bot_setup.model import Channel, MapSetup, MaxAttempts, Setup, SetupMessage, SurveyQuestion, Template
 from store.bot_setup.repository import (
-    app_survey_questions, channels_of_maps, map_state, messages_of_maps, owned_maps_newest_first,
-    replace_channels, set_bot_active, stored_channels, survey_question_count,
+    app_survey_questions, channels_of_maps, configuration_for_map, keyword_of_maps, map_state,
+    messages_of_maps, owned_maps_newest_first, replace_channels, rows_of_config, set_bot_active,
+    stored_channels, survey_question_count, upsert_configuration,
 )
 from store.bot_setup.rules import effective_channels, setup_problem, stays_on_after_unlinking
 
 logger = logging.getLogger(__name__)
 
 
-def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> Setup:
+def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage],
+           keyword: str | None = None) -> Setup:
     attempts = next((row for row in rows if row.bot_step == BotStep.MAX_ATTEMPTS), None)
 
     return Setup(
         bot_active=bot_active,
         channels=frozenset(channels),
         messages=[SetupMessage.model_validate(row) for row in rows if row.bot_step != BotStep.MAX_ATTEMPTS],
+        keyword=keyword,
         max_attempts_messages=MaxAttempts(
             id=attempts.id,
             max_attempts_quantity=attempts.max_attempts_quantity,
@@ -68,8 +71,13 @@ def _owned_state(db, map_id: str, user_id: str):
 def _map_setup(db, map_id: str, is_live: bool, bot_active: bool) -> MapSetup:
     # An unlinked map that only had WhatsApp is left with the app, which is what saving it will store
     channels = effective_channels(stored_channels(db, map_id), is_live) or {Channel.APP}
+    configuration = configuration_for_map(db, map_id)
+    rows = rows_of_config(db, configuration.id) if configuration is not None else []
 
-    return MapSetup(is_live=is_live, setup=_setup(bot_active, channels, configured_messages(db, map_id)))
+    return MapSetup(
+        is_live=is_live,
+        setup=_setup(bot_active, channels, rows, configuration.keyword if configuration is not None else None),
+    )
 
 
 def bot_active_after_unlinking(db, map_id: str, bot_active: bool) -> bool:
@@ -105,7 +113,8 @@ class BotSetupStore:
                 if problem is not None:
                     raise InvalidBotSetup(problem)
 
-                replace_messages(db, map_id, _stored_messages(setup))
+                configuration = upsert_configuration(db, map_id, (setup.keyword or "").strip() or None)
+                replace_messages(db, configuration.id, _stored_messages(setup))
                 replace_channels(db, map_id, setup.channels)
                 set_bot_active(db, map_id, setup.bot_active)
                 db.commit()
@@ -127,8 +136,10 @@ class BotSetupStore:
                     return []
 
                 messages = defaultdict(list)
-                for row in messages_of_maps(db, map_ids):
-                    messages[row.map_id].append(row)
+                for map_id, row in messages_of_maps(db, map_ids):
+                    messages[map_id].append(row)
+
+                keywords = keyword_of_maps(db, map_ids)
 
                 channels = defaultdict(set)
                 for map_id, channel in channels_of_maps(db, map_ids):
@@ -139,7 +150,7 @@ class BotSetupStore:
                 templates = []
                 for row in maps:
                     map_channels = channels[row.id] or {Channel.WHATSAPP}
-                    setup = _setup(True, map_channels, messages[row.id])
+                    setup = _setup(True, map_channels, messages[row.id], keywords.get(row.id))
 
                     if setup_problem(setup) is None:
                         templates.append(Template(id=row.id, name=row.name))

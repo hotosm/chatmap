@@ -30,11 +30,9 @@ from db import (
 )
 from bot.configured_messages import BotStep
 from store.bot_configured_messages_store import (
-    BotMessage, get_configured_messages, update_configured_messages,
+    BotMessage, configured_messages, update_configured_messages,
 )
-from store.bot_configuration_store import (
-    BotConfiguration, BotConfigurationStore
-)
+from store.bot_configuration_store import BotConfiguration
 
 from store.bot_setup.store import bot_active_after_unlinking
 from store.permissions import EDIT_PLACES, OWNER, SEE, actions_of, role_of
@@ -735,8 +733,12 @@ async def get_bot_setup(
 ) -> BotSetupResult:
     map_obj: Map = db.get(Map, map_id)
     if map_obj and user and map_obj.owner_id == user.id:
-        bot_configuration = await BotConfigurationStore.get_configuration_for(map_id)
-        rows = get_configured_messages(bot_configuration.id)
+        bot_configuration = db.execute(
+            select(BotConfiguration).where(BotConfiguration.map_id == map_id)
+        ).scalar_one_or_none()
+        if bot_configuration is None:
+            return BotSetupResult(bot_active=map_obj.bot_active)
+        rows = configured_messages(bot_configuration.id)
         return bot_setup_result(bot_configuration, rows, bot_active=map_obj.bot_active)
     else:
         # User is not owner of the map
@@ -764,11 +766,14 @@ async def set_bot_setup(
             db.add(bot_configuration)
         else:
             bot_configuration.keyword = bot_data.keyword
-        db.commit()
+        # Materialize the id of a new configuration before the messages are
+        # written against it; everything is committed in one transaction.
+        db.flush()
         rows = update_configured_messages(
             map_configuration_id=bot_configuration.id,
             messages=[message.model_dump() for message in bot_data.messages]
                      + [_max_attempts_message(bot_data.max_attempts_messages)],
+            db=db,
         )
         map_obj.bot_active = bot_data.bot_active
         db.commit()

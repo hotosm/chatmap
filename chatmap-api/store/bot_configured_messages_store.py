@@ -2,7 +2,7 @@ import logging
 import uuid
 
 from sqlalchemy.exc import SQLAlchemyError
-from db import session_scope, Base, Map
+from db import session_scope, Base
 from results.error import StoreUnavailable
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import synonym
@@ -127,37 +127,26 @@ def replace_messages(db, bot_configuration_id: str, messages: list[dict]) -> Non
         db.execute(delete(BotMessage).where(BotMessage.id.in_(stale)))
 
 
-def update_configured_messages(map_configuration_id: str, messages: list[dict]) -> list[BotMessage]:
-    with session_scope() as db:
-        # Loaded from the same session that commits, so edits to kept rows persist.
-        existing = {
-            row.id: row
-            for row in db.execute(select(BotMessage).where(BotMessage.bot_configuration_id == map_configuration_id)).scalars()
-        }
-        kept = set()
+def update_configured_messages(map_configuration_id: str, messages: list[dict], db=None) -> list[BotMessage]:
+    """
+    Upserts the rows of the configuration by id and deletes the rows missing
+    from `messages`. With `db` given, the same session is used and the caller
+    commits; otherwise the caller commits inside this function. Returns the
+    rows just written, ordered the way `configured_messages` returns them.
+    """
+    if db is not None:
+        replace_messages(db, map_configuration_id, messages)
+        return list(_rows_of(db, map_configuration_id))
+    with session_scope() as session:
+        replace_messages(session, map_configuration_id, messages)
+        session.commit()
+        return list(_rows_of(session, map_configuration_id))
 
-        for message in messages:
-            message_id = message.get("id")
-            row = existing.get(message_id) if message_id is not None else None
 
-            if row is None:
-                row = BotMessage(bot_configuration_id=map_configuration_id)
-                db.add(row)
-            else:
-                kept.add(row.id)
-
-            row.bot_step = BotStep(message["bot_step"])
-            row.position = message.get("position")
-            row.content = message.get("prompt") or ""
-            row.error_message = message.get("error_message")
-            row.options = message.get("options") or []
-            row.max_attempts_quantity = message.get("max_attempts_quantity")
-            row.to_restart = message.get("to_restart")
-            row.to_cancel = message.get("to_cancel")
-
-        stale = [row_id for row_id in existing if row_id not in kept]
-        if stale:
-            db.execute(delete(BotMessage).where(BotMessage.id.in_(stale)))
-
-        db.commit()
-
+def _rows_of(db, map_configuration_id: str):
+    query = (
+        select(BotMessage)
+        .where(BotMessage.bot_configuration_id == map_configuration_id)
+        .order_by(BotMessage.position.asc().nullsfirst())
+    )
+    return db.execute(query).scalars()

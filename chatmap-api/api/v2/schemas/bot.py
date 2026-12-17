@@ -33,6 +33,7 @@ class MaxAttemptsItem(BaseModel):
 class BotSetupRequest(BaseModel):
     bot_active: bool
     channels: frozenset[Channel]
+    keyword: str | None = None
     messages: list[BotMessageItem] = []
     max_attempts_messages: MaxAttemptsItem = MaxAttemptsItem()
 
@@ -43,6 +44,7 @@ class BotSetupRequest(BaseModel):
         return Setup(
             bot_active=self.bot_active,
             channels=self.channels,
+            keyword=self.keyword,
             messages=messages,
             max_attempts_messages=max_attempts_messages,
         )
@@ -52,6 +54,7 @@ class BotSetupResponse(BaseModel):
     is_live: bool
     bot_active: bool
     channels: list[Channel]
+    keyword: str | None = None
     messages: list[BotMessageItem]
     max_attempts_messages: MaxAttemptsItem
 
@@ -67,6 +70,7 @@ class BotSetupResponse(BaseModel):
             is_live=map_setup.is_live,
             bot_active=setup.bot_active,
             channels=channels,
+            keyword=setup.keyword,
             messages=messages,
             max_attempts_messages=max_attempts_messages,
         )
