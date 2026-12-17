@@ -1,0 +1,25 @@
+appId: com.anonymous.chatmapapp.local
+---
+- openLink: hot-chatmap://join?token=${output.token}
+- extendedWaitUntil:
+    visible:
+      id: nickname-input
+    timeout: 30000
+- tapOn:
+    id: nickname-input
+- inputText: Maestro
+- assertVisible:
+    id: join-button
+    enabled: true
+- pressKey: Enter
+- extendedWaitUntil:
+    visible:
+      id: join-result
+    timeout: 30000
+- assertVisible: You joined ${output.mapName}.
+- tapOn:
+    id: join-done
+- extendedWaitUntil:
+    visible:
+      id: map-item-${output.mapId}
+    timeout: 30000

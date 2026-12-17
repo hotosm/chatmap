@@ -1,0 +1,45 @@
+appId: com.anonymous.chatmapapp.local
+name: Map without a bot, a point without media and then with a photo, a video and an audio
+onFlowComplete:
+  - runScript: ../scripts/delete-map.js
+---
+- runScript:
+    file: ../scripts/prepare-map.js
+    env:
+      MAP_KIND: no_bot
+- runFlow: ../subflows/open-app.yaml
+- runFlow: ../subflows/join-map-by-link.yaml
+- runFlow: ../subflows/open-map-from-list.yaml
+- assertVisible:
+    id: message-input
+    enabled: false
+- assertVisible: Share location, then a photo, video or audio.
+- runFlow: ../subflows/ensure-chat-is-ready-to-start.yaml
+- runFlow: ../subflows/send-current-location.yaml
+- extendedWaitUntil:
+    visible: Location sent
+    timeout: 60000
+- assertVisible:
+    id: skip-media
+- assertVisible:
+    id: take-photo-or-video
+    enabled: true
+- assertVisible:
+    id: record-audio
+    enabled: true
+- assertVisible:
+    id: share-location
+    enabled: false
+- tapOn:
+    id: skip-media
+    label: Finish the first point without media
+- runFlow: ../subflows/ensure-chat-is-ready-to-start.yaml
+- runFlow: ../subflows/send-current-location.yaml
+- runFlow: ../subflows/take-photo.yaml
+- runFlow: ../subflows/ensure-chat-is-ready-to-start.yaml
+- runFlow: ../subflows/send-current-location.yaml
+- runFlow: ../subflows/record-short-video.yaml
+- runFlow: ../subflows/ensure-chat-is-ready-to-start.yaml
+- runFlow: ../subflows/send-current-location.yaml
+- runFlow: ../subflows/record-short-audio.yaml
+- runFlow: ../subflows/ensure-chat-is-ready-to-start.yaml

@@ -1,0 +1,19 @@
+appId: com.anonymous.chatmapapp.local
+---
+- tapOn:
+    id: take-photo-or-video
+- extendedWaitUntil:
+    visible:
+      id: shutter
+      enabled: true
+    timeout: 30000
+- tapOn:
+    id: shutter
+    label: Take the photo
+- extendedWaitUntil:
+    notVisible:
+      id: camera
+    timeout: 30000
+- extendedWaitUntil:
+    visible: The photo sent
+    timeout: 120000

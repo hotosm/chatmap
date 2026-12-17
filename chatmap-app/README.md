@@ -342,6 +342,76 @@ uploaded:
 npx eas-cli@latest build:inspect --platform android --profile development --stage archive --output /tmp/eas-archive
 ```
 
+## End-to-end tests
+
+The tests in `.maestro/` use [Maestro](https://maestro.dev) to drive the app on
+a real phone against the local code. They run on the dev client, so
+they test the most recent code.
+
+| Test | What it checks |
+|---|---|
+| `no-bot-map-happy-path` | On a map without a bot: a point without media, then one with a photo, one with a video and one with an audio. |
+| `bot-map-happy-path` | On a map with a bot: the whole conversation, from the first message to the end message. |
+
+### Requirements
+
+1. Install the
+   [Maestro CLI](https://docs.maestro.dev/maestro-cli/how-to-install-maestro-cli).
+   It needs Java 17 or newer. The tests were written with Maestro 2.14.0.
+2. Build the dev client on the machine and install it on the phone:
+
+   ```bash
+   APP_VARIANT=local npx expo prebuild --clean --platform android
+   npm run android
+   ```
+
+### Running them
+
+Connect only one device over USB, unlocked and with location turned on.
+
+1. Start the backend, from the root of the repository:
+
+   ```bash
+   docker compose -f compose.dev.yml -p chatmap up -d
+   ```
+
+2. Check that `.env.local` has `EXPO_PUBLIC_API_URL=http://localhost:8000`, and
+   forward the ports of the API and of Metro:
+
+   ```bash
+   adb reverse tcp:8000 tcp:8000
+   adb reverse tcp:8081 tcp:8081
+   ```
+
+3. Start Metro and leave it running:
+
+   ```bash
+   npm start
+   ```
+
+4. In another terminal, run all the tests, or one of them:
+
+   ```bash
+   maestro test .maestro
+   maestro test .maestro/flows/bot-map-happy-path.yaml
+   ```
+
+### Test data
+
+Each test creates a map through the API, as the user
+`maestro-tests@example.com`, and joins it with an invitation link. It gets a
+session for that user from the admin API of the local Hanko, which
+`compose.dev.yml` publishes on port 8003, only to this machine. The user is
+created the first time.
+
+A test deletes its map when it ends, passed or failed. If a run is interrupted,
+the map stays. The phone keeps a deleted map until the app opens again: then it
+says that the map is no longer available, and the next test closes that notice
+by itself.
+
+The API does not delete the files that the app uploaded to a deleted map, so the
+photos, videos and audios of the tests stay in the local storage.
+
 ## Common problems
 
 - **The app closes as soon as it opens.** `EXPO_PUBLIC_API_URL` is missing. In

@@ -193,6 +193,7 @@ services:
     command: serve --config /deploy/auth/hanko-config.yaml all
     ports:
       - "8002:8002"
+      - "127.0.0.1:8003:8001"
     volumes:
       - hanko_config:/deploy/auth:ro
     depends_on:

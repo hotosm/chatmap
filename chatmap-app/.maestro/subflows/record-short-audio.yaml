@@ -1,0 +1,23 @@
+appId: com.anonymous.chatmapapp.local
+---
+- tapOn:
+    id: record-audio
+- extendedWaitUntil:
+    visible:
+      id: recording-bar
+    timeout: 15000
+- extendedWaitUntil:
+    visible:
+      id: recording-time
+      text: '0:(0[3-9]|[1-5]\d)'
+    timeout: 20000
+- tapOn:
+    id: stop-recording
+    label: Send the audio
+- extendedWaitUntil:
+    notVisible:
+      id: recording-bar
+    timeout: 15000
+- extendedWaitUntil:
+    visible: The audio sent
+    timeout: 120000
