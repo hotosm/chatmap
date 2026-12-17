@@ -184,7 +184,7 @@ export function createApiClient(dependencies: ApiDependencies): ApiClient {
                         ...(answer.answered_at === null ? {} : {answered_at: answer.answered_at}),
                         ...(answer.option_number === null ? {} : {option_number: answer.option_number}),
                         ...(answer.options === null ? {} : {options: answer.options}),
-                    } satisfies Schemas['SurveyAnswerRequest'],
+                    } satisfies Schemas['AddSurveyAnswerRequest'],
                     authorized: true,
                     timeoutMs: REQUEST_TIMEOUT_MS,
                     successes: [201],

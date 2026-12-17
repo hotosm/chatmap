@@ -436,11 +436,14 @@ unexpected answer.
 **Not here:** deciding what a reason means. That `media_already_attached`
 means a retry already landed is Points' knowledge.
 
-**Types from the server's schema:** `chatmap-api/openapi.json` is the schema
-the API describes, written by `python export_openapi.py` in `chatmap-api`, and a
-test of the API fails when the file is out of date. The app generates
-`src/api/schema.d.ts` from it with `npm run generate:api`; both files are
-committed. What it checks:
+**Types from the server's schema:** `npm run generate:api` in `chatmap-app`
+writes `chatmap-api/openapi.json`, the schema the API describes, with
+`uv run python export_openapi.py` in `chatmap-api`. Then Redocly keeps the
+operations listed in `chatmap-app/app-api.redocly.yaml` and the schemas they
+reference, and `openapi-typescript` writes their types to
+`src/api/schema.d.ts`. `schema.d.ts` is committed; `openapi.json` is not, so it
+needs the Python environment of `chatmap-api` (`uv`), and the tests of the app
+ask to run `generate:api` when the file is missing. What it checks:
 
 - The types of what the app sends (`NewPoint`, `NewAnswer`) come from the
   requests of the schema, and the bodies the client builds are declared against
@@ -450,15 +453,18 @@ committed. What it checks:
   `maps` gives is assigned to the app's own `Bot` type, which checks the two
   agree.
 - A test of the client runs every call with a fake `fetch` and checks the
-  route, the method, the query and the body against `openapi.json`.
+  route, the method, the query and the form of the media against
+  `openapi.json`. The JSON bodies are checked by the types.
 
 The readers stay: they check each answer while the app runs and convert what
 the schema cannot say (a time as text becomes a number, the kind of media comes
 from its content type). The errors (`code` of each rejection) are not in the
 schema yet, so the reasons stay as text.
 
-After the server changes a route the app uses: run `python export_openapi.py`,
-then `npm run generate:api`, and fix what the compiler and the test point at.
+After the server changes a route the app uses: run `npm run generate:api`, and
+fix what the compiler and the test point at.
+When the app starts calling a route, add its `operationId` to
+`app-api.redocly.yaml` first; until then its types are not generated.
 
 **Identity:** the secret is kept in the phone's secure store under the same
 key as the current app (`contributor-secret`), so updating keeps it.

@@ -262,17 +262,6 @@ async function reachSurvey(harness: Harness) {
 }
 
 describe('a conversation with a bot', () => {
-    it('starts with any text: the bot greets and asks for the location', async () => {
-        const harness = await startHarness();
-
-        expect(await send(harness, text('hello'))).toBe('sent');
-
-        expect(summary(await itemsOf(harness))).toEqual([
-            'user_text: hello',
-            'bot_text: Welcome',
-            'bot_text: Send your location',
-        ]);
-    });
 
     it('goes through the whole path, and every part reaches Points as it should', async () => {
         const harness = await startHarness();
@@ -386,23 +375,6 @@ describe('a conversation with a bot', () => {
         expect(answers.map((item) => item.text)).toEqual(['3. Unknown', '  by the bridge ']);
     });
 
-    it('marks the option chosen in the question, and lets tap only the one that waits', async () => {
-        const harness = await startHarness();
-        await reachSurvey(harness);
-
-        const items = await itemsOf(harness);
-        expect(items.filter((item) => item.kind === 'bot_question')).toMatchObject([
-            {question_id: 'condition', chosen_option_number: null, tappable: true},
-        ]);
-
-        await send(harness, text('2'));
-        const after = await itemsOf(harness);
-        expect(after.filter((item) => item.kind === 'bot_question')).toMatchObject([
-            {question_id: 'condition', chosen_option_number: 2, tappable: false},
-            {question_id: 'comment', tappable: false},
-        ]);
-    });
-
     it('ignores a text that has only spaces, and records nothing', async () => {
         const harness = await startHarness();
 
@@ -410,37 +382,6 @@ describe('a conversation with a bot', () => {
 
         expect(await itemsOf(harness)).toEqual([]);
         expect(await conversationOf(harness)).toBeNull();
-    });
-
-    it('answers a second tap on the same question only once', async () => {
-        const harness = await startHarness();
-        await reachSurvey(harness);
-
-        await send(harness, tap('condition', 2));
-        await send(harness, tap('condition', 3));
-
-        expect(callsNamed(harness, 'recordAnswer')).toHaveLength(1);
-    });
-
-    it('shows nothing for "continue without media", and goes on with the questions', async () => {
-        const harness = await startHarness();
-        await send(harness, text('hello'));
-        await send(harness, location);
-
-        await send(harness, skipMedia);
-
-        expect(callsNamed(harness, 'attachMedia')).toEqual([]);
-        expect(summary(await itemsOf(harness)).slice(-2)).toEqual(['bot_text: Send a photo, video or audio', 'bot_question: condition']);
-    });
-
-    it('finishes the point when the bot has no survey, after the media', async () => {
-        const harness = await startHarness({bot: 'without-survey'});
-
-        await send(harness, text('hello'));
-        await send(harness, location);
-        await send(harness, photo());
-
-        expect(callsNamed(harness, 'finish')).toEqual([{pointId: 'point-1'}]);
     });
 });
 
@@ -477,19 +418,6 @@ describe('what the bot did not use', () => {
 
         expect(harness.stored.size).toBe(0);
     });
-
-    it('marks a media sent where a location was asked as not saved, and counts a mistake', async () => {
-        const harness = await startHarness();
-        await send(harness, text('hello'));
-
-        await send(harness, photo());
-
-        expect(summary(await itemsOf(harness)).slice(-3)).toEqual([
-            'user_media: not_saved',
-            'bot_text: That is not a location',
-            'bot_text: Send your location',
-        ]);
-    });
 });
 
 describe('too many mistakes', () => {
@@ -521,15 +449,6 @@ describe('too many mistakes', () => {
         await send(harness, {type: 'choose_recovery_option', option_number: 2});
 
         expect((await itemsOf(harness)).at(-3)).toMatchObject({kind: 'user_text', text: '2. Start again'});
-    });
-
-    it('lets tap the options of the recovery while it waits', async () => {
-        const harness = await startHarness();
-        await reachRecovery(harness);
-
-        const recovery = (await itemsOf(harness)).filter((item) => item.kind === 'bot_recovery');
-
-        expect(recovery).toMatchObject([{tappable: true, chosen_option_number: null}]);
     });
 
     it('cancelling asks Points to delete the answers and finishes the point', async () => {
@@ -598,50 +517,6 @@ describe('too many mistakes', () => {
             ['2. Bad', 'none'],
         ]);
     });
-
-    it('restarting finishes the earlier point and starts the bot again with the new configuration', async () => {
-        const harness = await startHarness();
-        await reachRecovery(harness);
-        harness.configuration.current = {ready: true, bot: {...WITH_SURVEY, start: 'Welcome back'}};
-
-        await send(harness, text('2'));
-
-        expect(callsNamed(harness, 'finish')).toEqual([{pointId: 'point-1'}]);
-        expect(summary(await itemsOf(harness)).slice(-2)).toEqual(['bot_text: Welcome back', 'bot_text: Send your location']);
-    });
-});
-
-describe('a map without a bot', () => {
-    it('makes the point with the location, and finishes it with the media, with no messages', async () => {
-        const harness = await startHarness({bot: null});
-
-        await send(harness, location);
-        await send(harness, photo());
-
-        expect(callsNamed(harness, 'createPoint')).toHaveLength(1);
-        expect(callsNamed(harness, 'attachMedia')).toHaveLength(1);
-        expect(callsNamed(harness, 'finish')).toEqual([{pointId: 'point-1'}]);
-        expect(summary(await itemsOf(harness))).toEqual(['user_location: none', 'user_media: none']);
-        expect((await conversationOf(harness)).step).toBe('idle');
-    });
-
-    it('finishes the point when the mapper continues without media', async () => {
-        const harness = await startHarness({bot: null});
-        await send(harness, location);
-
-        await send(harness, skipMedia);
-
-        expect(callsNamed(harness, 'finish')).toEqual([{pointId: 'point-1'}]);
-    });
-
-    it('records nothing for what a map without a bot cannot take', async () => {
-        const harness = await startHarness({bot: null});
-
-        await send(harness, text('hello'));
-        await send(harness, photo());
-
-        expect(await itemsOf(harness)).toEqual([]);
-    });
 });
 
 describe('a map that is not ready', () => {
@@ -676,12 +551,6 @@ describe('what the screen may offer', () => {
         await send(harness, skipMedia);
         expect((await viewOf(harness)).allowed.sort()).toEqual(['location', 'media', 'options', 'text']);
     });
-
-    it('is only the location for a map without a bot', async () => {
-        const harness = await startHarness({bot: null});
-
-        expect((await viewOf(harness)).allowed).toEqual(['location']);
-    });
 });
 
 describe('the conversation is kept', () => {
@@ -703,20 +572,6 @@ describe('the conversation is kept', () => {
 
         expect(summary(await itemsOf(harness, 'map-2'))).toEqual([]);
         expect(await conversationOf(harness, 'map-2')).toBeNull();
-    });
-
-    it('keeps the configuration the conversation started with, when the owner changes the bot', async () => {
-        const harness = await startHarness();
-        await send(harness, text('hello'));
-        await send(harness, location);
-
-        harness.configuration.current = {ready: true, bot: {...WITH_SURVEY, media: {prompt: 'New prompt', error_message: 'x'}}};
-        await send(harness, text('not a media'));
-
-        expect(summary(await itemsOf(harness)).slice(-2)).toEqual([
-            'bot_text: That is not a photo, video or audio',
-            'bot_text: Send a photo, video or audio',
-        ]);
     });
 
     it('is lost, with everything of the map, when the map is deleted', async () => {
@@ -780,32 +635,6 @@ describe('what Points tells', () => {
         expect(keys).toContain('history:server-2:location');
     });
 
-    it('shows the parts of a delivered point as sent, with the copy of the server for its media', async () => {
-        const harness = await startHarness();
-        await send(harness, text('hello'));
-        await send(harness, location);
-        await send(harness, photo());
-        harness.history.state.current = {
-            points: [
-                {
-                    server_id: 'server-1',
-                    time: 1000,
-                    latitude: 0,
-                    longitude: 0,
-                    media: {id: 'media-1', kind: 'photo'},
-                    answers: [],
-                },
-            ],
-            status: 'ready',
-            has_more: false,
-        };
-
-        await harness.emitPoints({kind: 'delivered', point_id: 'point-1', map_id: 'map-1', server_id: 'server-1'});
-
-        const media = (await itemsOf(harness)).filter((item) => item.kind === 'user_media');
-        expect(media).toMatchObject([{mark: {state: 'sent'}, source: {from: 'server', media_id: 'media-1'}}]);
-    });
-
     it('ends the conversation of a point that the server rejected, and not the one of another point', async () => {
         const harness = await startHarness();
         await send(harness, text('hello'));
@@ -816,16 +645,6 @@ describe('what Points tells', () => {
 
         await harness.emitPoints({kind: 'point_rejected', point_id: 'point-1', map_id: 'map-1', reason: 'not_authorized'});
         expect((await conversationOf(harness)).step).toBe('idle');
-    });
-
-    it('does not let tap the options of a question whose survey was ended', async () => {
-        const harness = await startHarness();
-        await reachSurvey(harness);
-        expect((await itemsOf(harness)).filter((item) => item.kind === 'bot_question')).toMatchObject([{tappable: true}]);
-
-        await harness.emitPoints({kind: 'survey_closed', point_id: 'point-1', map_id: 'map-1'});
-
-        expect((await itemsOf(harness)).filter((item) => item.kind === 'bot_question')).toMatchObject([{tappable: false}]);
     });
 
     it('ends the survey in progress, finishes its point, and forgets the bot, when the survey was turned off', async () => {

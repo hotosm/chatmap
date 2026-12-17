@@ -37,6 +37,7 @@
     "react-native-worklets": "0.10.1"
   },
   "devDependencies": {
+    "@redocly/cli": "^2.95.1",
     "@types/jest": "29.5.14",
     "@types/react": "~19.2.2",
     "eslint": "^9.0.0",
@@ -54,7 +55,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
-    "generate:api": "openapi-typescript ../chatmap-api/openapi.json -o src/api/schema.d.ts",
+    "generate:api": "(cd ../chatmap-api && uv run python export_openapi.py) && REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_NOTIFICATIONS=true redocly bundle app --config app-api.redocly.yaml -o node_modules/.cache/chatmap-api/app-openapi.json && openapi-typescript node_modules/.cache/chatmap-api/app-openapi.json -o src/api/schema.d.ts",
     "test": "jest"
   },
   "jest": {

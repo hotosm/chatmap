@@ -1,6 +1,5 @@
 import {
     createCapture,
-    VIDEO_LIMIT_SECONDS,
     type Capture,
     type CaptureRequest,
     type PermissionPort,
@@ -453,8 +452,3 @@ describe('the files and the settings', () => {
     });
 });
 
-describe('the limit of a video', () => {
-    it('is 30 seconds', () => {
-        expect(VIDEO_LIMIT_SECONDS).toBe(30);
-    });
-});

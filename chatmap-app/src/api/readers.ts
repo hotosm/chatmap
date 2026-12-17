@@ -109,7 +109,7 @@ function readServerPoint(item: unknown): ServerPoint {
             return {id: text(mediaFields.id, 'media id'), kind: mediaKindOf(text(mediaFields.content_type, 'content_type'))};
         }),
         answers: list(fields.survey_answers ?? [], 'survey_answers').map((answerItem) => {
-            const answer = record<Schemas['SurveyAnswerItem']>(answerItem, 'An answer');
+            const answer = record<Schemas['HistoryPointSurveyAnswer']>(answerItem, 'An answer');
 
             return {
                 question: text(answer.question, 'question'),

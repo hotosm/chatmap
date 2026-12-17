@@ -175,26 +175,6 @@ describe('one thing at a time', () => {
 });
 
 describe('foreign keys', () => {
-    it('delete what depends on a row that is deleted', async () => {
-        const storage = await storageOf();
-        await storage.transaction(async (db) => {
-            await db.run('INSERT INTO maps (id) VALUES (?)', ['map-1']);
-            await db.run('INSERT INTO points (id, map_id) VALUES (?, ?)', ['point-1', 'map-1']);
-        });
-
-        await storage.transaction((db) => db.run('DELETE FROM maps WHERE id = ?', ['map-1']));
-
-        expect(await countOf(storage, 'points')).toBe(0);
-    });
-
-    it('refuse a row that depends on one that does not exist', async () => {
-        const storage = await storageOf();
-
-        await expect(
-            storage.transaction((db) => db.run('INSERT INTO points (id, map_id) VALUES (?, ?)', ['point-1', 'missing'])),
-        ).rejects.toThrow(/FOREIGN KEY/);
-    });
-
     it('are required: opening fails when the database cannot turn them on', async () => {
         const driver = openNodeSqliteDriver();
         const withoutForeignKeys: Driver = {

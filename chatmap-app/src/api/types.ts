@@ -37,7 +37,7 @@ export type ContributedMap = {map_id: string; map_name: string | null; nickname:
 
 export type NewPoint = Required<Schemas['CreatePointRequest']>;
 
-export type NewAnswer = Required<Schemas['SurveyAnswerRequest']>;
+export type NewAnswer = Required<Schemas['AddSurveyAnswerRequest']>;
 
 export type ServerPoint = {
     server_id: string;

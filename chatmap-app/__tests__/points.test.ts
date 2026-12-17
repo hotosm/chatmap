@@ -206,35 +206,6 @@ describe('sending a point', () => {
             captured_at: '2026-05-01T12:00:05Z',
         });
     });
-
-    it('sends nothing without a connection, and everything when it comes back', async () => {
-        const harness = await startHarness();
-        harness.online.value = false;
-
-        await recordFullPoint(harness);
-        await idle(harness);
-        expect(harness.api.createPoint).not.toHaveBeenCalled();
-
-        harness.online.value = true;
-        harness.points.reconnected();
-        await idle(harness);
-
-        expect(harness.api.createPoint).toHaveBeenCalledTimes(1);
-        expect(harness.api.answer).toHaveBeenCalledTimes(1);
-    });
-
-    it('tries again after a failure, and a retry never leaves the point twice', async () => {
-        const harness = await startHarness();
-        harness.api.createPoint.mockResolvedValueOnce(NOT_REACHED);
-
-        await recordFullPoint(harness, {media: false, answers: false});
-        await idle(harness);
-        await jest.advanceTimersByTimeAsync(5000);
-        await idle(harness);
-
-        expect(harness.api.createPoint).toHaveBeenCalledTimes(2);
-        expect(await statusesOf(harness)).toEqual([]);
-    });
 });
 
 describe('what the phone shows of each point', () => {

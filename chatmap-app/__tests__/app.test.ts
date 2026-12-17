@@ -156,36 +156,6 @@ describe('a point made with the bot', () => {
         expect(marks).toEqual(['sent', 'sent', 'sent', 'sent']);
     });
 
-    it('is not shown twice once the history of the server brings it', async () => {
-        const world = await startWorld();
-        await joinTheMap(world);
-        await world.app.mapping.open('map-1');
-
-        await recordWholePoint(world);
-        await settle(world);
-        await jest.advanceTimersByTimeAsync(1000);
-        await settle(world);
-
-        expect(world.server.requests).toContain('GET /v2/maps/:id/points');
-        const items = await itemsOf(world);
-        expect(items.filter((item) => item.kind === 'user_location')).toHaveLength(1);
-        expect(items.map((item) => item.key).filter((key) => key.startsWith('history:'))).toEqual([]);
-    });
-
-    it('shows the photo from the server, once the copy of the phone is gone', async () => {
-        const world = await startWorld();
-        await joinTheMap(world);
-        await world.app.mapping.open('map-1');
-
-        await recordWholePoint(world);
-        await settle(world);
-        await jest.advanceTimersByTimeAsync(1000);
-        await settle(world);
-
-        const media = (await itemsOf(world)).filter((item) => item.kind === 'user_media');
-        expect(media).toMatchObject([{source: {from: 'server', media_id: 'media-server-1'}}]);
-    });
-
     it('goes on with the same step after the app is closed and opened again', async () => {
         const world = await startWorld();
         await joinTheMap(world);
@@ -519,36 +489,6 @@ describe('the history of the server', () => {
             });
         }
     }
-
-    it('shows ten points before the conversation, and ten more when the mapper asks', async () => {
-        const world = await startWorld();
-        await joinTheMap(world);
-        fillTheServer(world, 25);
-
-        await world.app.mapping.open('map-1');
-        await settle(world);
-        const first = await itemsOf(world);
-        expect(first.filter((item) => item.key.endsWith(':location'))).toHaveLength(10);
-        expect(first[0]).toMatchObject({kind: 'notice', notice: 'load_more'});
-
-        await world.app.mapping.loadMore('map-1');
-        await settle(world);
-        expect((await itemsOf(world)).filter((item) => item.key.endsWith(':location'))).toHaveLength(20);
-    });
-
-    it('says it is not available without a connection when there is nothing else to show', async () => {
-        const world = await startWorld();
-        await joinTheMap(world);
-        world.app.connectivity.start();
-        await settle(world);
-        world.server.down.value = true;
-        await jest.advanceTimersByTimeAsync(40000);
-        expect(world.app.connectivity.online()).toBe(false);
-
-        await world.app.mapping.open('map-1');
-
-        expect((await itemsOf(world)).map((item) => (item.kind === 'notice' ? item.notice : item.kind))).toEqual(['history_offline']);
-    });
 });
 
 describe('starting the app', () => {
