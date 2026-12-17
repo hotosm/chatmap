@@ -20,6 +20,21 @@ uv sync
 uv uvicorn main:app --reload
 ```
 
+## Tests
+
+```bash
+uv run pytest
+```
+
+The tests marked `database` run against `chatmap_test`, a database they create
+and migrate in the Postgres of `compose.dev.yml`. Start it from the root of the
+repository with `docker compose -f compose.dev.yml up -d chatmap-db`. To run
+only the other tests:
+
+```bash
+uv run pytest -m "not database"
+```
+
 ## Licensing
 
 This project is part of ChatMap

@@ -59,6 +59,9 @@ asyncio_mode = "auto"
 testpaths = [
     "test",
 ]
+markers = [
+    "database: runs against the Postgres test database",
+]
 
 [dependency-groups]
 dev = [

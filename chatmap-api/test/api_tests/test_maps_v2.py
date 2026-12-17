@@ -8,9 +8,8 @@ from hotosm_auth_fastapi import get_current_user_optional
 
 from api.v2 import router as v2_router
 from api.v2.routes.maps import list_maps
-from bot.configured_messages import BotStep
 from results.error import StoreUnavailable
-from store.bot_setup.model import SurveyQuestion
+from store.bot_setup.model import AppBot, AppBotMaxAttempts, AppBotQuestion, AppBotStep, QuestionKind
 from store.contributors.store import ContributedMap
 from store.credentials import Credentials
 from store.maps.store import OwnedMap
@@ -29,14 +28,87 @@ def _patch_owner_store(**kwargs):
     return patch("api.v2.routes.maps.MapStore.owned_by", AsyncMock(**kwargs))
 
 
-def _patch_surveys(**kwargs):
-    return patch("api.v2.routes.maps.BotSetupStore.app_surveys", AsyncMock(**kwargs))
+def _patch_bots(**kwargs):
+    return patch("api.v2.routes.maps.BotSetupStore.app_bots", AsyncMock(**kwargs))
 
 
 @pytest.fixture(autouse=True)
-def no_surveys():
-    with _patch_surveys(return_value={}) as surveys:
-        yield surveys
+def no_bots():
+    with _patch_bots(return_value={}) as bots:
+        yield bots
+
+
+def _bot_of_the_app():
+    return AppBot(
+        start="Welcome! Let's add a new place to the map.",
+        location=AppBotStep(
+            prompt="Please share the location of the place.",
+            error_message="That message does not contain a location. Please share one using the attachment menu.",
+        ),
+        media=AppBotStep(
+            prompt="Please send a photo of the place.",
+            error_message="That message does not contain a photo. Please send a photo of the place.",
+        ),
+        end="Thank you! The place has been added to the map.",
+        max_attempts=AppBotMaxAttempts(
+            max_attempts_quantity=3,
+            notify_message="We could not understand your replies. Send 'restart' to start over or 'cancel' to stop.",
+            to_restart="restart",
+            to_cancel="cancel",
+        ),
+        survey_questions=[
+            AppBotQuestion(
+                id="q-1",
+                kind=QuestionKind.SINGLE_CHOICE,
+                prompt="What is the condition of the place?",
+                error_message="Please choose one of the listed options.",
+                options=["Good", "Needs repair"],
+            ),
+            AppBotQuestion(
+                id="q-2",
+                kind=QuestionKind.FREE_TEXT,
+                prompt="Is there anything else you would like to report about this place?",
+                error_message="Please reply with a text message.",
+                options=[],
+            ),
+        ],
+    )
+
+
+_BOT_OF_THE_APP_AS_JSON = {
+    "start": "Welcome! Let's add a new place to the map.",
+    "location": {
+        "prompt": "Please share the location of the place.",
+        "error_message": "That message does not contain a location. Please share one using the attachment menu.",
+    },
+    "media": {
+        "prompt": "Please send a photo of the place.",
+        "error_message": "That message does not contain a photo. Please send a photo of the place.",
+    },
+    "end": "Thank you! The place has been added to the map.",
+    "max_attempts": {
+        "max_attempts_quantity": 3,
+        "notify_message": "We could not understand your replies. Send 'restart' to start over or 'cancel' to stop.",
+        "to_restart": "restart",
+        "to_cancel": "cancel",
+    },
+    "survey_questions": [
+        {
+            "id": "q-1",
+            "kind": "single_choice",
+            "prompt": "What is the condition of the place?",
+            "error_message": "Please choose one of the listed options.",
+            "options": ["Good", "Needs repair"],
+        },
+        {
+            "id": "q-2",
+            "kind": "free_text",
+            "prompt": "Is there anything else you would like to report about this place?",
+            "error_message": "Please reply with a text message.",
+            "options": [],
+        },
+    ],
+}
 
 
 def _client(user=None):
@@ -50,7 +122,7 @@ def _client(user=None):
 
 async def test_list_with_a_secret_returns_each_joined_map_as_contributor_with_its_nickname():
     maps = [
-        ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana"),
+        ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana"),
         ContributedMap(map_id="map-2", map_name=None, nickname="Anita"),
     ]
 
@@ -59,17 +131,15 @@ async def test_list_with_a_secret_returns_each_joined_map_as_contributor_with_it
 
     assert result.model_dump() == {
         "maps": [
-            {"map_id": "map-1", "map_name": "Mapa uno", "role": "contributor", "nickname": "Ana",
-             "survey_questions": []},
-            {"map_id": "map-2", "map_name": None, "role": "contributor", "nickname": "Anita",
-             "survey_questions": []},
+            {"map_id": "map-1", "map_name": "Riverside Trails", "role": "contributor", "nickname": "Ana", "bot": None},
+            {"map_id": "map-2", "map_name": None, "role": "contributor", "nickname": "Anita", "bot": None},
         ],
     }
 
 
 async def test_list_with_a_session_returns_each_owned_map_as_owner_without_nickname():
     maps = [
-        OwnedMap(map_id="map-1", map_name="Mapa uno"),
+        OwnedMap(map_id="map-1", map_name="Riverside Trails"),
         OwnedMap(map_id="map-2", map_name=None),
     ]
 
@@ -78,41 +148,33 @@ async def test_list_with_a_session_returns_each_owned_map_as_owner_without_nickn
 
     assert result.model_dump() == {
         "maps": [
-            {"map_id": "map-1", "map_name": "Mapa uno", "role": "owner", "nickname": None, "survey_questions": []},
-            {"map_id": "map-2", "map_name": None, "role": "owner", "nickname": None, "survey_questions": []},
+            {"map_id": "map-1", "map_name": "Riverside Trails", "role": "owner", "nickname": None, "bot": None},
+            {"map_id": "map-2", "map_name": None, "role": "owner", "nickname": None, "bot": None},
         ],
     }
 
 
-async def test_list_adds_to_each_map_its_survey_for_the_app(no_surveys):
+async def test_list_adds_to_each_map_its_bot_for_the_app(no_bots):
     maps = [
-        ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana"),
+        ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana"),
         ContributedMap(map_id="map-2", map_name=None, nickname="Ana"),
     ]
-    no_surveys.return_value = {"map-1": [
-        SurveyQuestion(id="q-1", kind=BotStep.SINGLE_CHOICE, prompt="Condition?", options=["Good", "Bad"]),
-        SurveyQuestion(id="q-2", kind=BotStep.FREE_TEXT, prompt="Any comment?", options=[]),
-    ]}
+    no_bots.return_value = {"map-1": _bot_of_the_app()}
 
     with _patch_contributor_store(return_value=maps):
         result = await list_maps(credentials=_AS_CONTRIBUTOR)
 
-    no_surveys.assert_awaited_once_with(["map-1", "map-2"])
-    assert [item.model_dump()["survey_questions"] for item in result.maps] == [
-        [
-            {"id": "q-1", "kind": "single_choice", "prompt": "Condition?", "options": ["Good", "Bad"]},
-            {"id": "q-2", "kind": "free_text", "prompt": "Any comment?", "options": []},
-        ],
-        [],
-    ]
+    no_bots.assert_awaited_once_with(["map-1", "map-2"])
+    assert [item.bot for item in result.maps] == [_bot_of_the_app(), None]
 
 
-async def test_list_answers_unavailable_when_the_surveys_cannot_be_read(no_surveys):
-    no_surveys.side_effect = StoreUnavailable()
+async def test_list_answers_unavailable_when_the_bots_cannot_be_read(no_bots):
+    no_bots.side_effect = StoreUnavailable()
 
-    with _patch_contributor_store(return_value=[ContributedMap(map_id="map-1", map_name=None, nickname="Ana")]):
-        with pytest.raises(HTTPException) as raised:
-            await list_maps(credentials=_AS_CONTRIBUTOR)
+    maps = [ContributedMap(map_id="map-1", map_name=None, nickname="Ana")]
+
+    with _patch_contributor_store(return_value=maps), pytest.raises(HTTPException) as raised:
+        await list_maps(credentials=_AS_CONTRIBUTOR)
 
     assert raised.value.status_code == 503
 
@@ -161,29 +223,38 @@ async def test_list_answers_unavailable_when_the_owner_store_fails():
 # ---- GET /v2/maps over HTTP ----
 
 def test_http_with_a_contributor_secret_lists_the_joined_maps():
-    maps = [ContributedMap(map_id="map-1", map_name="Mapa uno", nickname="Ana")]
+    maps = [ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana")]
 
     with _patch_contributor_store(return_value=maps) as store:
         response = _client().get("/v2/maps", headers={"Authorization": f"Contributor {_SECRET}"})
 
     assert response.status_code == 200
     assert response.json() == {
-        "maps": [{"map_id": "map-1", "map_name": "Mapa uno", "role": "contributor", "nickname": "Ana",
-                  "survey_questions": []}],
+        "maps": [{"map_id": "map-1", "map_name": "Riverside Trails", "role": "contributor", "nickname": "Ana",
+                  "bot": None}],
     }
     store.assert_awaited_once_with(_AS_CONTRIBUTOR)
 
 
+def test_http_gives_the_app_the_bot_of_a_map_with_each_part_by_its_name(no_bots):
+    no_bots.return_value = {"map-1": _bot_of_the_app()}
+    maps = [ContributedMap(map_id="map-1", map_name="Riverside Trails", nickname="Ana")]
+
+    with _patch_contributor_store(return_value=maps):
+        response = _client().get("/v2/maps", headers={"Authorization": f"Contributor {_SECRET}"})
+
+    assert response.json()["maps"][0]["bot"] == _BOT_OF_THE_APP_AS_JSON
+
+
 def test_http_with_only_a_session_lists_the_owned_maps():
-    maps = [OwnedMap(map_id="map-1", map_name="Mapa uno")]
+    maps = [OwnedMap(map_id="map-1", map_name="Riverside Trails")]
 
     with _patch_owner_store(return_value=maps) as store:
         response = _client(user=_USER).get("/v2/maps")
 
     assert response.status_code == 200
     assert response.json() == {
-        "maps": [{"map_id": "map-1", "map_name": "Mapa uno", "role": "owner", "nickname": None,
-                  "survey_questions": []}],
+        "maps": [{"map_id": "map-1", "map_name": "Riverside Trails", "role": "owner", "nickname": None, "bot": None}],
     }
     store.assert_awaited_once_with("user-1")
 

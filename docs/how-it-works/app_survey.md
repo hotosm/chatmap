@@ -332,8 +332,8 @@ survey of their maps and uploading answers to their own Points.
 | Operation | Module | Who | Observable effect |
 |---|---|---|---|
 | `GET /v2/maps` (modified) | `api/v2/routes/maps.py` | As today | Each map adds `survey_questions`: its survey, in order, each with `id`, `kind` (`single_choice` or `free_text`), `prompt` and `options` (empty for free text). It never includes the incorrect answer message. The list is empty if the bot is off, `app` isn't among the effective channels, or there is no survey |
-| `GET /v2/maps/{map_id}/points` (modified) | `api/v2/routes/points.py` | As today (contributor) | Each Point adds `survey_answers`: a list of `{question, answer}`, empty if it has none. The order isn't guaranteed |
-| `POST /v2/points/{point_id}/survey-answers` (new) | `api/v2/routes/survey.py` | Owner or contributor, only on their own Points (the same rule as the media route) | Body `{question_id, question, answer}`: the question's id, the text the user saw, and the chosen option's label or the typed text. Stores it in `survey_responses` for the Point's map. It doesn't check the question against the current configuration. **201** stored, returning `{point_id, question_id, question, answer}`; it replaces an earlier answer to the same question id, which only happens on a retry, since the app doesn't edit. **403** the Point doesn't exist or isn't the sender's. **409** the survey is closed: the bot is off or `app` isn't among the map's effective channels; nothing is stored. **422** a field is missing or empty. **503** the storage doesn't answer |
+| `GET /v2/maps/{map_id}/points` (modified) | `api/v2/routes/points.py` | As today (contributor) | Each Point adds `survey_answers`: a list of `{question, answer, answered_at, option_number, options}`, empty if it has none. `answered_at` is the time the phone gave, `option_number` the position of the option chosen, counting from 1, and `options` the list the user saw with that question; each is `null` for an answer stored without it. The order isn't guaranteed |
+| `POST /v2/points/{point_id}/survey-answers` (new) | `api/v2/routes/survey.py` | Owner or contributor, only on their own Points (the same rule as the media route) | Body `{question_id, question, answer, answered_at, option_number, options}`: the question's id, the text the user saw, the chosen option's label or the typed text, and, optionally, the time the phone answered it (with a time zone) and, for a single choice question, the position of the option chosen, counting from 1, and the list of options the user saw (at most 10). The answer is still the text of the option, as the bot stores it; the number and the list are only shown with it. Stores it in `survey_responses` for the Point's map. It doesn't check the question against the current configuration. **201** stored, returning `{point_id, question_id, question, answer, answered_at, option_number, options}`; it replaces an earlier answer to the same question id, which only happens on a retry, since the app doesn't edit. **403** the Point doesn't exist or isn't the sender's. **409** the survey is closed: the bot is off or `app` isn't among the map's effective channels; nothing is stored. **422** a field is missing or empty, `answered_at` has no time zone, `option_number` isn't a whole number from 1, or `options` has more than 10. **503** the storage doesn't answer |
 | `GET /v2/maps/{map_id}/bot` (new) | `api/v2/routes/bot.py` | Owner (session) | `{is_live, bot_active, channels, messages, max_attempts_messages}`. `is_live` tells the page whether the map is linked to WhatsApp, to lock the ticks. `channels` are the map's effective channels; if that leaves none, `["app"]`, which is what saving will store. **401** without a session. **403** the caller isn't the owner. **404** the map doesn't exist. **503** the database doesn't answer |
 | `PUT /v2/maps/{map_id}/bot` (new) | `api/v2/routes/bot.py` | Owner (session) | Body `{bot_active, channels, messages, max_attempts_messages}`. Applies the rules above. Replaces the messages as the v1 route does, writes the channel rows, and returns the same shape as `GET`. **422** a rule fails. The other codes as `GET` |
 | `GET /v2/bot/templates` (new) | `api/v2/routes/bot.py` | Owner (session) | `{templates: [{id, name}]}`: the owner's maps that are template candidates (see The setup page), wrapped like the other v2 lists. **401** without a session. **503** the database doesn't answer |
@@ -374,8 +374,8 @@ A Point in `GET /v2/maps/{map_id}/points`:
   "message": null,
   "media": null,
   "survey_answers": [
-    {"question": "Condition of the place?", "answer": "Good"},
-    {"question": "Any comment?", "answer": "There is a pothole"}
+    {"question": "Condition of the place?", "answer": "Good", "answered_at": "2026-10-20T14:06:02Z", "option_number": 1, "options": ["Good", "Fair", "Bad"]},
+    {"question": "Any comment?", "answer": "There is a pothole", "answered_at": "2026-10-20T14:06:31Z", "option_number": null, "options": null}
   ]
 }
 ```
@@ -403,6 +403,7 @@ A Point in `GET /v2/maps/{map_id}/points`:
 | Unlinking | `unlink_map` (`chatmap-api/main.py`) always turns the bot off; covered by `test/api_tests/test_map_unlink.py` | The unlinking table |
 | "My maps" | `chatmap-api/api/v2/routes/maps.py` | Adds `survey_questions` |
 | "My Points on a map" | `chatmap-api/api/v2/routes/points.py` and `store/points` | Adds `survey_answers` |
+| Storing and reading answers | `SurveyResponsesStore` (`chatmap-api/store/survey_responses_store.py`) keeps the question text and the answer | Also keeps the time the phone gave, the number of the option chosen and the options the user saw, and `responses_for_points` returns them only when asked, so the v1 routes keep their shape |
 | Bot button in the map list | Only on live maps (`chatmap-ui/src/pages/mapList/index.jsx`) | On every map |
 | Setup page | `chatmap-ui/src/pages/botSetup` and `utils/botSetup.js`, calling the v1 routes | Channel ticks, hidden steps and error messages, the v2 routes, the same rules as the API |
 | Open Point | In memory only (`chatmap-app/src/queue/open.ts`); lost when the app closes (Decision 18 of [offline_contributions.md](offline_contributions.md)) | On survey maps, the Point in progress is stored on the phone |
@@ -541,6 +542,36 @@ A Point in `GET /v2/maps/{map_id}/points`:
     something of the map being configured. *Discarded:*
     `/v2/maps/{map_id}/bot/templates`, which would tie the list to a map it
     doesn't depend on.
+25. **Each answer carries the time the phone gave it.** The phone records it
+    when the user answers, and it travels in the answer, as the capture time of a
+    Point and of its media do (Decisions 6 and 13 of
+    [offline_contributions.md](offline_contributions.md)). The server keeps it
+    with the answer, in the same JSON entry that holds the question and the text,
+    and the history returns it, so the time is the same in the queue and after the
+    Point leaves it. It is for showing only: the API still decides whether to store
+    an answer by the state of the bot when it arrives (Decision 20), never by this
+    time. It is optional: an answer given by the WhatsApp bot, or stored before
+    this existed, has none and shows no time. *Discarded:* showing the time only
+    while the Point is in the queue (it would disappear when the Point is read
+    back from the server); using the Point's time for its answers (it is not when
+    they were given).
+26. **The options of a single choice question are listed, numbered, inside its
+    message, and the answer shows the number of the option.** It is how the bot
+    asks it on WhatsApp, and the user taps instead of typing the number. The
+    number travels with the answer, in the same entry as the time, and the history
+    returns it, so it is the same in the queue and after the Point leaves it. The
+    options the user saw travel too, kept like the text of the question since the
+    owner may edit it later, so an answered question keeps listing them, with the
+    chosen one marked and none of them tappable, in the queue and in the history
+    alike. Both are for showing only, as the time is: the answer is still the text
+    of the option, as the bot stores it, so the answers of both channels read alike
+    on the map. They are optional: an answer from the bot, or stored before this
+    existed, has neither, and shows only its text. *Discarded:* options as buttons in the bar below (the question and
+    its answer end up in different places, and the bar can't show the number the
+    answer had); showing the number only while the Point is in the queue (it
+    would disappear when the Point is read back from the server); storing the
+    number inside the answer text, such as *1. Building* (the answers of the app
+    would not match those of the bot).
 
 ## Open questions
 

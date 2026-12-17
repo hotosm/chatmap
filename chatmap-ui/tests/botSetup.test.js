@@ -1,7 +1,7 @@
 import { expect, test as it } from 'vitest'
 
 import {
-  APP, NO_QUESTIONS, WHATSAPP, channelLocked, channelsFromSetup, maxAttemptsHasProblems, problemsIn, withChannel,
+  APP, WHATSAPP, channelLocked, channelsFromSetup, maxAttemptsHasProblems, problemsIn, withChannel,
 } from '../src/utils/botSetup';
 
 const message = (bot_step, prompt = "a message", error_message = null) =>
@@ -26,44 +26,39 @@ const attempts = (changes = {}) => ({
 });
 
 // problemsIn
-it('asks the incorrect answer of each question only when the bot works on WhatsApp', () => {
+it('asks the incorrect answer of each question', () => {
   const messages = [...steps(), singleChoice({ error_message: "" }), freeText({ error_message: null })];
 
-  expect([...problemsIn(messages, false, [WHATSAPP, APP])]).toEqual(["q-1", "q-2"]);
-  expect([...problemsIn(messages, false, [WHATSAPP])]).toEqual(["q-1", "q-2"]);
-  expect([...problemsIn(messages, false, [APP])]).toEqual([]);
+  expect([...problemsIn(messages, false)]).toEqual(["q-1", "q-2"]);
 });
-it('still asks the text and the options of a question without WhatsApp', () => {
-  const messages = [singleChoice({ prompt: " " }), freeText({ error_message: null })];
+it('asks the text and the options of a question', () => {
+  const messages = [singleChoice({ prompt: " " }), freeText()];
 
-  expect([...problemsIn(messages, false, [APP])]).toEqual(["q-1"]);
-  expect([...problemsIn([singleChoice({ options: ["Good"] })], false, [APP])]).toEqual(["q-1"]);
+  expect([...problemsIn(messages, false)]).toEqual(["q-1"]);
+  expect([...problemsIn([singleChoice({ options: ["Good"] })], false)]).toEqual(["q-1"]);
 });
-it('asks every step to turn the bot on with WhatsApp', () => {
+it('asks every step to turn the bot on', () => {
   const messages = [message("start", ""), message("location", "Share the location"), message("media"), message("end")];
 
-  expect([...problemsIn(messages, true, [WHATSAPP, APP])]).toEqual(["start", "location", "media"]);
+  expect([...problemsIn(messages, true)]).toEqual(["start", "location", "media"]);
 });
-it('asks no step to turn the bot on only in the app, but at least one question', () => {
-  const blank = [message("start", ""), message("location", ""), message("media", ""), message("end", "")];
-
-  expect([...problemsIn(blank, true, [APP])]).toEqual([NO_QUESTIONS]);
-  expect([...problemsIn([...blank, freeText({ error_message: null })], true, [APP])]).toEqual([]);
+it('does not ask a question to turn the bot on', () => {
+  expect([...problemsIn(steps(), true)]).toEqual([]);
 });
 it('lets a setup with the bot off have no steps nor questions', () => {
-  expect([...problemsIn([], false, [APP])]).toEqual([]);
-  expect([...problemsIn([], false, [WHATSAPP])]).toEqual([]);
+  expect([...problemsIn([], false)]).toEqual([]);
 });
 
 // maxAttemptsHasProblems
-it('asks the cancel or restart messages only to turn the bot on with WhatsApp', () => {
+it('asks the cancel or restart messages to turn the bot on', () => {
   const missing = attempts({ to_cancel: "" });
 
-  expect(maxAttemptsHasProblems(missing, true, [WHATSAPP])).toBe(true);
-  expect(maxAttemptsHasProblems(missing, true, [WHATSAPP, APP])).toBe(true);
-  expect(maxAttemptsHasProblems(missing, true, [APP])).toBe(false);
-  expect(maxAttemptsHasProblems(missing, false, [WHATSAPP])).toBe(false);
-  expect(maxAttemptsHasProblems(attempts(), true, [WHATSAPP])).toBe(false);
+  expect(maxAttemptsHasProblems(missing, true)).toBe(true);
+  expect(maxAttemptsHasProblems(missing, false)).toBe(false);
+  expect(maxAttemptsHasProblems(attempts(), true)).toBe(false);
+});
+it('asks at least one attempt to turn the bot on', () => {
+  expect(maxAttemptsHasProblems(attempts({ max_attempts_quantity: 0 }), true)).toBe(true);
 });
 
 // channelsFromSetup

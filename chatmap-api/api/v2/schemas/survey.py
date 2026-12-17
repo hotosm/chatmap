@@ -1,31 +1,28 @@
-from typing import Literal
-
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import AwareDatetime, BaseModel, Field
 
 
-class SurveyQuestionItem(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
-    id: str
-    kind: Literal["single_choice", "free_text"]
-    prompt: str
-    options: list[str]
-
-
-class SurveyAnswerItem(BaseModel):
+class HistoryPointSurveyAnswer(BaseModel):
     question: str
     answer: str
+    answered_at: AwareDatetime | None = None
+    option_number: int | None = None
+    options: list[str] | None = None
 
 
-class SurveyAnswerRequest(BaseModel):
+class AddSurveyAnswerRequest(BaseModel):
     question_id: str = Field(min_length=1)
-    # The text the user saw, kept with the answer even if the owner edits or deletes the question
     question: str = Field(min_length=1)
     answer: str = Field(min_length=1)
+    answered_at: AwareDatetime | None = None
+    option_number: int | None = Field(default=None, ge=1)
+    options: list[str] | None = Field(default=None, max_length=10)
 
 
-class SurveyAnswerResponse(BaseModel):
+class AddSurveyAnswerResponse(BaseModel):
     point_id: str
     question_id: str
     question: str
     answer: str
+    answered_at: AwareDatetime | None = None
+    option_number: int | None = None
+    options: list[str] | None = None

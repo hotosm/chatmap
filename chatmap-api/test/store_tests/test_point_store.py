@@ -341,29 +341,29 @@ async def test_history_asks_for_the_points_of_this_contributor_in_this_map_newes
     assert {"map-1", "c-7"} <= set(compiled.params.values())
     assert "points.removed IS false" in sql
     assert "ORDER BY points.time DESC, points.id DESC" in sql
-    assert 51 in compiled.params.values()
+    assert 11 in compiled.params.values()
     assert "points.time, points.id) <" not in sql
 
 
-async def test_history_gives_a_page_of_fifty_and_a_cursor_when_there_are_more():
-    with _patch_scope(_history_db(*[_history_row(index) for index in range(51)])):
+async def test_history_gives_a_page_of_ten_and_a_cursor_when_there_are_more():
+    with _patch_scope(_history_db(*[_history_row(index) for index in range(11)])):
         page = await _history()
 
-    assert len(page.points) == 50
-    assert page.points[-1].id == "p-049"
+    assert len(page.points) == 10
+    assert page.points[-1].id == "p-009"
     assert page.next is not None
 
 
 async def test_history_gives_no_cursor_when_the_page_is_the_last_one():
-    with _patch_scope(_history_db(*[_history_row(index) for index in range(50)])):
+    with _patch_scope(_history_db(*[_history_row(index) for index in range(10)])):
         page = await _history()
 
-    assert len(page.points) == 50
+    assert len(page.points) == 10
     assert page.next is None
 
 
 async def test_history_continues_after_the_last_point_of_the_previous_page():
-    with _patch_scope(_history_db(*[_history_row(index) for index in range(51)])):
+    with _patch_scope(_history_db(*[_history_row(index) for index in range(11)])):
         first = await _history()
 
     second_db = _history_db()
@@ -373,7 +373,7 @@ async def test_history_continues_after_the_last_point_of_the_previous_page():
 
     compiled = _history_query(second_db)
     assert "(points.time, points.id) <" in str(compiled)
-    assert {datetime(2026, 10, 7, 14, 11, 0), "p-049"} <= set(compiled.params.values())
+    assert {datetime(2026, 10, 7, 14, 51, 0), "p-009"} <= set(compiled.params.values())
 
 
 @pytest.mark.parametrize("cursor", [

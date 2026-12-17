@@ -17,7 +17,7 @@ import EditBotItemDialog from '../../components/EditBotItemDialog/index.jsx';
 import MaxAttemptsDialog from '../../components/MaxAttemptsDialog/index.jsx';
 import ConfirmDialog from '../../components/ConfirmDialog/index.jsx';
 import {
-    APP, CHANNELS, END_STEP, FIXED_STEPS, FREE_TEXT_ICON, NO_QUESTIONS, QUESTION_ICON, WHATSAPP,
+    APP, CHANNELS, END_STEP, FIXED_STEPS, FREE_TEXT_ICON, QUESTION_ICON, WHATSAPP,
     channelLocked, channelsFromSetup, emptyQuestion, isQuestion, maxAttemptsFromSetup, maxAttemptsFromTemplate,
     maxAttemptsHasProblems, messagesFromSetup, messagesFromTemplate,
     messagesToSave, problemsIn, questionsOf, withChannel,
@@ -76,23 +76,18 @@ export default function BotSetup() {
 
     // Marked rows are the ones that block the save; recomputed as the user edits
     // so a fixed row stops being marked without saving again
-    const problems = useMemo(() => problemsIn(messages, botActive, channels), [messages, botActive, channels]);
+    const problems = useMemo(() => problemsIn(messages, botActive), [messages, botActive]);
     const maxAttemptsInvalid = useMemo(
-        () => maxAttemptsHasProblems(maxAttempts, botActive, channels), [maxAttempts, botActive, channels]
+        () => maxAttemptsHasProblems(maxAttempts, botActive), [maxAttempts, botActive]
     );
-    const missingQuestions = problems.has(NO_QUESTIONS);
-    const missingMessages = problems.size > (missingQuestions ? 1 : 0) || maxAttemptsInvalid;
-
-    // The steps and the incorrect answers are only for WhatsApp. Without it they are hidden, not
-    // deleted: they stay in the form and are saved with the rest
-    const onWhatsapp = channels.includes(WHATSAPP);
+    const missingMessages = problems.size > 0 || maxAttemptsInvalid;
 
     const questions = questionsOf(messages);
     const questionKey = (question) => question.id || `new-question-${questions.indexOf(question)}`;
     const questionDefinition = (botStep) => ({
         bot_step: botStep,
         icon: botStep === "free_text" ? FREE_TEXT_ICON : QUESTION_ICON,
-        answers: onWhatsapp,
+        answers: true,
     });
 
     const updateMessage = useCallback((target, changes) => {
@@ -238,15 +233,6 @@ export default function BotSetup() {
                             </div>
                         }
 
-                        {invalid && missingQuestions &&
-                            <div className="error error-box">
-                                <FormattedMessage
-                                    id="app.botSetup.noQuestionsError"
-                                    defaultMessage="Add at least one question to turn on the bot in the app."
-                                />
-                            </div>
-                        }
-
                         <SlSwitch
                             size="small"
                             checked={botActive}
@@ -313,7 +299,7 @@ export default function BotSetup() {
                         }
 
                         <div className="botSetup__items">
-                            {onWhatsapp && FIXED_STEPS.map(rowFor)}
+                            {FIXED_STEPS.map(rowFor)}
 
                             <span className="botSetup__asked-on">
                                 <FormattedMessage
@@ -329,7 +315,7 @@ export default function BotSetup() {
 
                             <button
                                 type="button"
-                                className={`botSetup__item botSetup__item--add ${invalid && missingQuestions ? "botSetup__item--invalid" : ""}`}
+                                className="botSetup__item botSetup__item--add"
                                 onClick={() => addQuestion("single_choice")}
                             >
                                 <SlIcon name={QUESTION_ICON}/>
@@ -341,7 +327,7 @@ export default function BotSetup() {
 
                             <button
                                 type="button"
-                                className={`botSetup__item botSetup__item--add ${invalid && missingQuestions ? "botSetup__item--invalid" : ""}`}
+                                className="botSetup__item botSetup__item--add"
                                 onClick={() => addQuestion("free_text")}
                             >
                                 <SlIcon name={FREE_TEXT_ICON}/>
@@ -351,24 +337,22 @@ export default function BotSetup() {
                                 </div>
                             </button>
 
-                            {onWhatsapp && rowFor(END_STEP)}
+                            {rowFor(END_STEP)}
                         </div>
 
-                        {onWhatsapp &&
-                            <button
-                                type="button"
-                                className={`botSetup__item ${invalid && maxAttemptsInvalid ? "botSetup__item--invalid" : ""}`}
-                                onClick={() => setShowMaxAttempts(true)}
-                            >
-                                <SlIcon name="arrow-clockwise"/>
-                                <span>
+                        <button
+                            type="button"
+                            className={`botSetup__item ${invalid && maxAttemptsInvalid ? "botSetup__item--invalid" : ""}`}
+                            onClick={() => setShowMaxAttempts(true)}
+                        >
+                            <SlIcon name="arrow-clockwise"/>
+                            <span>
                 <FormattedMessage
                     id="app.botSetup.maxAttemptsMessages"
                     defaultMessage="Cancel or restart messages"
                 />
               </span>
-                            </button>
-                        }
+                        </button>
                     </div>
 
                     <div className="botSetup__divider"></div>
