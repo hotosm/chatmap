@@ -119,7 +119,6 @@ export function maxAttemptsHasProblems(maxAttempts, botActive, channels) {
 
 export function messagesFromSetup(setup) {
     const stored = setup?.messages || [];
-    // The keyword is a field of the setup, not a message: it is read from setup.keyword always
     const keyword = {...emptyMessage("keyword"), prompt: (setup?.keyword || "").trim()};
     const fixed = [keyword, ...FIXED_STEPS, END_STEP].map(({bot_step}) => {
         if (bot_step === "keyword") return keyword;
@@ -164,7 +163,6 @@ export function messagesToSave(messages) {
     let questionPosition = 0;
 
     return messages
-        // The keyword is saved through the keyword field, not as a message
         .filter((message) => message.bot_step !== "keyword")
         .filter((message) => filled(message.prompt)
             || filled(message.error_message)
