@@ -39,3 +39,19 @@ Docs: https://docs.expo.dev/eas/index.md
 - If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
 - Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
 - Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+
+## Architecture & Coding Rules
+
+- **Closed stack (no unapproved libraries):** Use `@tanstack/react-query`, direct `expo-sqlite` (`chatmap-app-db`, `WAL`, `foreign_keys = ON`, migrations via `PRAGMA user_version`), typed `fetch`/`expo/fetch` against `src/lib/schema.d.ts`, and Expo SDK 57 native modules directly. Do not add new JS or native packages without explicit approval.
+- **No manual DI or `wiring/` layers:** Use direct module imports and standard React Native / Expo / TanStack Query hooks. Do not introduce dependency-injection factories, wrapper drivers, or interfaces created only for mocking.
+- **Flat feature structure:** Organize code under `src/app/` (screens only), `src/lib/` (shared infra), `src/features/<feature>/`, and `src/components/`. Keep files cohesive and readable — avoid micro-files (<20 lines) and unnecessary `index.ts` barrel files.
+- **Single source of truth for state:**
+  - Durable local data (`maps`, `conversations`, `points`, `survey_answers`, `chat_messages`) lives in SQLite (`src/lib/db.ts`).
+  - Server state and reactive SQLite reads are bridged through TanStack Query (`invalidateQueries` after local writes or sync progress).
+  - Keep `useState` strictly for ephemeral UI state.
+- **Explicit IDs:** Always distinguish `app_generated_id` from `server_generated_id` in DB tables and TypeScript types so local IDs are never sent to `/v2/points/{id}/...` endpoints by mistake.
+
+## Working Cadence & Testing
+
+- **Small vertical slices:** Align on a brief design before writing each slice, keep diffs small and easy to review, and wait for user review before moving to the next slice.
+- **Behavior-focused tests:** Validate the pure bot conversation engine against `../conversation-scenarios/` (`shared/` and `app-only/`), keep focused tests for HTTP error classification and offline sync queue semantics, and rely on `.maestro/` for end-to-end device verification. Avoid large suites of internal fakes/mocks.

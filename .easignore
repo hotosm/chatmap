@@ -27,3 +27,5 @@ yarn-error.*
 example
 *.apk
 *.aab
+
+/chatmap-app/.maestro

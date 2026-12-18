@@ -1,0 +1,8 @@
+appId: com.anonymous.chatmapapp.local
+---
+- tapOn:
+    id: map-item-${output.mapId}
+- extendedWaitUntil:
+    visible:
+      id: chat
+    timeout: 30000
