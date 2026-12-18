@@ -19,12 +19,12 @@ def _state(owner_id="user-1", is_live=True, bot_active=False):
     return SimpleNamespace(owner_id=owner_id, is_live=is_live, bot_active=bot_active)
 
 
-def _row(bot_step, item_id="item-1", map_id="map-1", position=None, prompt="a message", error_message=None,
-         options=None, max_attempts_quantity=None, to_restart=None, to_cancel=None):
+def _row(bot_step, item_id="item-1", bot_configuration_id="config-1", position=None, prompt="a message",
+         error_message=None, options=None, max_attempts_quantity=None, to_restart=None, to_cancel=None):
     return BotMessage(
-        id=item_id, map_id=map_id, bot_step=bot_step, position=position, content=prompt,
-        error_message=error_message, options=options or [], max_attempts_quantity=max_attempts_quantity,
-        to_restart=to_restart, to_cancel=to_cancel,
+        id=item_id, bot_configuration_id=bot_configuration_id, bot_step=bot_step, position=position,
+        content=prompt, error_message=error_message, options=options or [],
+        max_attempts_quantity=max_attempts_quantity, to_restart=to_restart, to_cancel=to_cancel,
     )
 
 
@@ -33,22 +33,22 @@ def _survey_row(kind, item_id, map_id, prompt, options=()):
     return SimpleNamespace(id=item_id, map_id=map_id, kind=kind, prompt=prompt, options=list(options))
 
 
-def _whatsapp_rows(map_id="map-1"):
+def _whatsapp_rows():
     """The stored messages of a bot complete for WhatsApp, with one question."""
     return [
-        _row(BotStep.START, "s", map_id),
-        _row(BotStep.LOCATION, "l", map_id, error_message="That is not a location"),
-        _row(BotStep.MEDIA, "m", map_id, error_message="That is not a photo"),
-        _row(BotStep.END, "e", map_id),
-        _row(BotStep.SINGLE_CHOICE, "q", map_id, position=0, prompt="Condition?", error_message="Pick a number",
+        _row(BotStep.START, "s"),
+        _row(BotStep.LOCATION, "l", error_message="That is not a location"),
+        _row(BotStep.MEDIA, "m", error_message="That is not a photo"),
+        _row(BotStep.END, "e"),
+        _row(BotStep.SINGLE_CHOICE, "q", position=0, prompt="Condition?", error_message="Pick a number",
              options=["Good", "Bad"]),
-        _row(BotStep.MAX_ATTEMPTS, "a", map_id, prompt="Too many tries", max_attempts_quantity=3,
+        _row(BotStep.MAX_ATTEMPTS, "a", prompt="Too many tries", max_attempts_quantity=3,
              to_restart="Restart", to_cancel="Cancel"),
     ]
 
 
-def _app_rows(map_id="map-1"):
-    return [_row(BotStep.FREE_TEXT, "q", map_id, position=0, prompt="Any comment?")]
+def _app_rows():
+    return [_row(BotStep.FREE_TEXT, "q", position=0, prompt="Any comment?")]
 
 
 def _patch_scope(db=None):
@@ -62,10 +62,12 @@ def _patch(name, **kwargs):
     return patch(f"{_STORE}.{name}", MagicMock(**kwargs))
 
 
-def _setup(bot_active=True, channels=frozenset({Channel.APP}), messages=None, max_attempts_messages=None):
+def _setup(bot_active=True, channels=frozenset({Channel.APP}), messages=None, max_attempts_messages=None,
+           keyword=None):
     return Setup(
         bot_active=bot_active,
         channels=channels,
+        keyword=keyword,
         messages=messages if messages is not None else [
             SetupMessage(id=None, bot_step=BotStep.FREE_TEXT, position=0, prompt="Any comment?", error_message=None,
                          options=[]),
@@ -91,7 +93,8 @@ async def test_setup_of_rejects_someone_who_does_not_own_the_map():
 async def test_setup_of_returns_the_messages_the_max_attempts_and_the_channels():
     with _patch_scope(), _patch("map_state", return_value=_state(bot_active=True)), \
             _patch("stored_channels", return_value={Channel.WHATSAPP, Channel.APP}), \
-            _patch("configured_messages", return_value=_whatsapp_rows()):
+            _patch("configuration_for_map", return_value=SimpleNamespace(id="config-1", keyword="echo")), \
+            _patch("rows_of_config", return_value=_whatsapp_rows()):
         result = await BotSetupStore.setup_of("map-1", "user-1")
 
     assert result.is_live is True
@@ -105,11 +108,12 @@ async def test_setup_of_returns_the_messages_the_max_attempts_and_the_channels()
     assert result.setup.max_attempts_messages == MaxAttempts(
         id="a", max_attempts_quantity=3, notify_message="Too many tries", to_restart="Restart", to_cancel="Cancel",
     )
+    assert result.setup.keyword == "echo"
 
 
 async def test_setup_of_a_map_without_max_attempts_row_returns_the_defaults():
     with _patch_scope(), _patch("map_state", return_value=_state()), _patch("stored_channels", return_value=set()), \
-            _patch("configured_messages", return_value=[]):
+            _patch("configuration_for_map", return_value=None):
         result = await BotSetupStore.setup_of("map-1", "user-1")
 
     assert result.setup.messages == []
@@ -125,7 +129,7 @@ async def test_setup_of_a_map_without_max_attempts_row_returns_the_defaults():
 ])
 async def test_setup_of_shows_the_effective_channels_or_the_app_when_none_is_left(stored, is_live, expected):
     with _patch_scope(), _patch("map_state", return_value=_state(is_live=is_live)), \
-            _patch("stored_channels", return_value=stored), _patch("configured_messages", return_value=[]):
+            _patch("stored_channels", return_value=stored), _patch("configuration_for_map", return_value=None):
         result = await BotSetupStore.setup_of("map-1", "user-1")
 
     assert result.setup.channels == expected
@@ -141,15 +145,19 @@ async def test_setup_of_reports_the_store_unavailable_when_the_lookup_fails():
 
 async def test_save_stores_the_messages_the_channels_and_the_switch_in_one_transaction():
     db = MagicMock()
-    setup = _setup(max_attempts_messages=MaxAttempts(id="a", notify_message="Too many tries"))
+    setup = _setup(max_attempts_messages=MaxAttempts(id="a", notify_message="Too many tries"), keyword="echo")
 
     with _patch_scope(db), _patch("map_state", return_value=_state(is_live=False)), \
+            _patch("upsert_configuration", return_value=SimpleNamespace(id="config-1")) as upsert_configuration, \
             _patch("replace_messages") as replace_messages, _patch("replace_channels") as replace_channels, \
             _patch("set_bot_active") as set_bot_active, _patch("stored_channels", return_value={Channel.APP}), \
-            _patch("configured_messages", return_value=_app_rows()):
+            _patch("configuration_for_map", return_value=SimpleNamespace(id="config-1", keyword="echo")), \
+            _patch("rows_of_config", return_value=_app_rows()):
         result = await BotSetupStore.save("map-1", "user-1", setup)
 
     stored = replace_messages.call_args.args[2]
+    assert upsert_configuration.call_args.args[2] == "echo"
+    replace_messages.assert_called_once_with(db, "config-1", stored)
     assert stored[0] == {"id": None, "bot_step": BotStep.FREE_TEXT, "position": 0, "prompt": "Any comment?",
                          "error_message": None, "options": []}
     assert stored[1]["bot_step"] == BotStep.MAX_ATTEMPTS
@@ -160,6 +168,7 @@ async def test_save_stores_the_messages_the_channels_and_the_switch_in_one_trans
     db.commit.assert_called_once()
     assert result.setup.bot_active is True
     assert result.setup.channels == {Channel.APP}
+    assert result.setup.keyword == "echo"
 
 
 async def test_save_rejects_someone_who_does_not_own_the_map_without_writing():
@@ -222,11 +231,13 @@ async def test_templates_of_keeps_the_maps_whose_bot_could_be_turned_on_with_its
         SimpleNamespace(id="incomplete", name="App without questions"),
         SimpleNamespace(id="empty", name="Nothing configured"),
     ]
-    messages = _whatsapp_rows("whatsapp") + _app_rows("app")
+    messages = [("whatsapp", row) for row in _whatsapp_rows()] + [("app", row) for row in _app_rows()]
     channels = [("app", Channel.APP), ("incomplete", Channel.APP)]
+    keywords = {"whatsapp": "echo"}
 
     with _patch_scope(), _patch("owned_maps_newest_first", return_value=maps), \
-            _patch("messages_of_maps", return_value=messages), _patch("channels_of_maps", return_value=channels):
+            _patch("messages_of_maps", return_value=messages), _patch("channels_of_maps", return_value=channels), \
+            _patch("keyword_of_maps", return_value=keywords):
         result = await BotSetupStore.templates_of("user-1")
 
     assert result == [Template(id="whatsapp", name="Only WhatsApp, no rows"), Template(id="app", name="Only the app")]

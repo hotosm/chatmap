@@ -150,6 +150,7 @@ class BotSetupResult(BaseModel):
     without judging it - the rules below govern what may be written, not what
     may be read back.
     """
+    keyword: str | None = None
     bot_active: bool = False
     messages: List[BotConfiguredMessage] = []
     max_attempts_messages: BotMaxAttemptsMessages = BotMaxAttemptsMessages()

@@ -245,11 +245,6 @@ def test_a_complete_configuration_can_enable_the_bot():
     assert setup.bot_active is True
 
 
-def test_the_bot_cannot_be_enabled_with_no_messages():
-    with pytest.raises(ValidationError, match="cannot be enabled without a 'start' message"):
-        BotSetup(bot_active=True, messages=[], max_attempts_messages=BotMaxAttemptsMessages())
-
-
 @pytest.mark.parametrize("missing", ["start", "media", "location", "end"])
 def test_the_bot_cannot_be_enabled_with_a_required_message_missing(missing):
     messages = [message for message in _complete_messages() if message.bot_step.value != missing]
@@ -443,6 +438,7 @@ async def test_lists_only_maps_whose_bot_would_be_complete_if_enabled():
     result = await get_bot_templates(user=_user(), db=db)
 
     assert [(template.id, template.name) for template in result] == [("map-2", "Ecuador")]
+
 
 
 async def test_a_map_with_no_configuration_is_not_a_template():

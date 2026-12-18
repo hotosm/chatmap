@@ -21,6 +21,8 @@ from store.message_to_send_store import MessageToSendStore
 from store.received_messages_store import ReceivedMessage
 from store.survey_responses_store import SurveyResponsesStore
 
+KEYWORD = "TREE"
+
 
 def _encrypt(plaintext: str) -> str:
     key = CHATMAP_ENC_KEY.encode("utf-8")
@@ -58,7 +60,9 @@ def _bot_conversation() -> BotConfiguredMessages:
         max_attempts_messages=BotMaxAttemptsMessages(
             max_attempts_quantity=3, notify_message="", to_restart="", to_cancel="",
         ),
-        messages=[BotMessage(id="start-1", bot_step=BotStep.START, prompt="Hi", error_message="")],
+        messages=[
+            BotMessage(id="start-1", bot_step=BotStep.START, prompt="Hi", error_message=""),
+        ],
     )
 
 
@@ -213,3 +217,5 @@ async def test_call_raises_when_max_attempts_is_not_configured():
                            conversation=_conversation())
 
     mock_create.assert_not_awaited()
+
+

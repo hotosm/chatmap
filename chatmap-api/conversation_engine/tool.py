@@ -8,9 +8,10 @@ from conversation_engine.conversation import Conversation
 from conversation_engine.event import Event, EventName
 from bot.flows.first_time_mapping.flow import FirstTimeMappingFlow
 from db import get_live_map_id, session_scope
-from results.error import BotMessagesNotConfigured
+from results.error import BotNotConfigured, BotMessagesNotConfigured
 from store.bot_consumed_messages_store import BotConsumedMessagesStore
 from store.bot_configured_messages_store import BotConfiguredMessagesStore
+from store.bot_configuration_store import BotConfigurationStore
 from store.bot_state_store import BotStateStore
 from store.message_to_send_store import MessageToSendStore
 from store.survey_responses_store import SurveyResponsesStore
@@ -41,49 +42,59 @@ class BotTool:
             message_to_send_store: MessageToSendStore,
             bot_consumed_messages_store: BotConsumedMessagesStore,
             survey_responses_store: SurveyResponsesStore,
-            bot_configured_messages_store: BotConfiguredMessagesStore
+            bot_configured_messages_store: BotConfiguredMessagesStore,
+            bot_configuration_store: BotConfigurationStore
     ):
         self.bot_state_store = bot_state_store
         self.message_to_send_store = message_to_send_store
         self.bot_consumed_messages_store = bot_consumed_messages_store
         self.survey_responses_store = survey_responses_store
         self.bot_configured_messages_store = bot_configured_messages_store
+        self.bot_configuration_store = bot_configuration_store
 
     async def __call__(self, event: Event, message: ReceivedMessage, device: str, conversation: Conversation):
-        configured_messages = await self.bot_configured_messages_store.get_configured_messages_for(device=device)
-
-        if not configured_messages.messages or configured_messages.max_attempts_messages is None:
-            logger.info(f"Device: '{device}' has an incomplete bot configuration")
-            raise BotMessagesNotConfigured(message_id=message.id)
-
-        bot_state_key = f"bot_state:{FirstTimeMappingFlow.name}:{message.sender}{message.chat}"
-
-        flow = await FirstTimeMappingFlow.create(
-            bot_state_key=bot_state_key,
-            bot_state_store=self.bot_state_store,
-            message_to_send_store=self.message_to_send_store,
-            bot_consumed_messages_store=self.bot_consumed_messages_store,
-            survey_responses_store=self.survey_responses_store
-        )
-
-        if event.name == EventName.USER_SEND_COORDINATES:
-            point_id = message.id
-        else:
-            point_id = await self.bot_state_store.fetch_field(bot_state_key=bot_state_key, field="point_id")
-
+        
         with session_scope() as db:
             map_id = get_live_map_id(db, device)
 
-        context = BotFlowContext(
-            state_key=bot_state_key,
-            recipient=message.sender_enc,
-            sender=device,
-            answer=_decrypt_text(message.text),
-            message_id=message.id,
-            occurred_at=event.occurred_at,
-            point_id=point_id,
-            map_id=map_id,
-            configured_messages=configured_messages,
-        )
+        bot_configuration = await self.bot_configuration_store.get_configuration_for(map_id=map_id)
 
-        await flow.call(current_event=event.name, context=context)
+        if not bot_configuration.keyword:
+            logger.info(f"Bot configuration: '{map_id}' has an incomplete configuration")
+            raise BotNotConfigured(bot_configuration_id=bot_configuration.id)
+
+        configured_messages = await self.bot_configured_messages_store.get_configured_messages_for(bot_configuration_id=bot_configuration.id)
+        if not configured_messages.messages or configured_messages.max_attempts_messages is None:
+            logger.info(f"Map: '{map_id}' has an incomplete bot messages configuration")
+            raise BotMessagesNotConfigured(message_id=message.id)
+
+        if _decrypt_text(message.text) == bot_configuration.keyword:
+
+            bot_state_key = f"bot_state:{FirstTimeMappingFlow.name}:{message.sender}{message.chat}"
+
+            flow = await FirstTimeMappingFlow.create(
+                bot_state_key=bot_state_key,
+                bot_state_store=self.bot_state_store,
+                message_to_send_store=self.message_to_send_store,
+                bot_consumed_messages_store=self.bot_consumed_messages_store,
+                survey_responses_store=self.survey_responses_store
+            )
+
+            if event.name == EventName.USER_SEND_COORDINATES:
+                point_id = message.id
+            else:
+                point_id = await self.bot_state_store.fetch_field(bot_state_key=bot_state_key, field="point_id")
+
+            context = BotFlowContext(
+                state_key=bot_state_key,
+                recipient=message.sender_enc,
+                sender=device,
+                answer=_decrypt_text(message.text),
+                message_id=message.id,
+                occurred_at=event.occurred_at,
+                point_id=point_id,
+                map_id=map_id,
+                configured_messages=configured_messages,
+            )
+
+            await flow.call(current_event=event.name, context=context)

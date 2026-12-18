@@ -40,7 +40,7 @@ it('still asks the text and the options of a question without WhatsApp', () => {
   expect([...problemsIn([singleChoice({ options: ["Good"] })], false, [APP])]).toEqual(["q-1"]);
 });
 it('asks every step to turn the bot on with WhatsApp', () => {
-  const messages = [message("start", ""), message("location", "Share the location"), message("media"), message("end")];
+  const messages = [message("keyword"), message("start", ""), message("location", "Share the location"), message("media"), message("end")];
 
   expect([...problemsIn(messages, true, [WHATSAPP, APP])]).toEqual(["start", "location", "media"]);
 });

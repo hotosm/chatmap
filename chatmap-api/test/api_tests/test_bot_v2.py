@@ -21,10 +21,11 @@ def _user(user_id="user-1"):
     return SimpleNamespace(id=user_id)
 
 
-def _map_setup(is_live=True, channels=frozenset({Channel.APP, Channel.WHATSAPP})):
+def _map_setup(is_live=True, channels=frozenset({Channel.APP, Channel.WHATSAPP}), keyword="echo"):
     return MapSetup(
         is_live=is_live,
-        setup=Setup(bot_active=True, channels=channels, messages=[_QUESTION], max_attempts_messages=_ATTEMPTS),
+        setup=Setup(bot_active=True, channels=channels, messages=[_QUESTION], max_attempts_messages=_ATTEMPTS,
+                    keyword=keyword),
     )
 
 
@@ -46,6 +47,7 @@ _RESPONSE = {
     "is_live": True,
     "bot_active": True,
     "channels": ["whatsapp", "app"],
+    "keyword": "echo",
     "messages": [{"id": "q-1", "bot_step": "single_choice", "position": 0, "prompt": "Condition?",
                   "error_message": "Pick a number", "options": ["Good", "Bad"]}],
     "max_attempts_messages": {"id": "a-1", "max_attempts_quantity": 5, "notify_message": "Too many tries",
@@ -80,10 +82,11 @@ async def test_read_bot_maps_store_errors_to_http(error, status_code):
 
 async def test_save_bot_passes_the_setup_to_the_store_and_returns_what_was_saved():
     with _patch_store("save", return_value=_map_setup()) as store:
-        result = await save_bot(map_id="map-1", request=_request(), user=_user())
+        result = await save_bot(map_id="map-1", request=_request(keyword="echo"), user=_user())
 
     store.assert_awaited_once_with("map-1", "user-1", Setup(
         bot_active=True,
+        keyword="echo",
         channels=frozenset({Channel.APP}),
         messages=[SetupMessage(id=None, bot_step=BotStep.FREE_TEXT, position=0, prompt="Any comment?",
                                error_message=None, options=[])],

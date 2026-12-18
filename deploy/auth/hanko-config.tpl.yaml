@@ -6,10 +6,9 @@ server:
     address: ":8002"
     cors:
       allow_origins:
-        - "http://localhost:5173"
-        - "http://localhost:80"
+        - "http://${CHATMAP_SITE_DOMAIN}:5173"
+        - "http://${CHATMAP_SITE_DOMAIN}:80"
       allow_credentials: true
-      unsafe_wildcard_origin_allowed: true
 
 database:
   database: hanko
@@ -28,11 +27,11 @@ service:
 webauthn:
   enabled: true
   relying_party:
-    id: "localhost"
+    id: "${CHATMAP_SITE_DOMAIN}"
     display_name: "ChatMap"
     origins:
-      - "http://localhost:5173"
-      - "http://localhost:80"
+      - "http://${CHATMAP_SITE_DOMAIN}:5173"
+      - "http://${CHATMAP_SITE_DOMAIN}:80"
 
 # Passkeys enabled but not prompted
 passkey:
@@ -66,27 +65,27 @@ email_delivery:
 
 session:
   lifespan: 24h
-  issuer: "http://localhost:8002"
+  issuer: "http://${CHATMAP_SITE_DOMAIN}:8002"
   audience:
-    - "http://localhost:5173"
-    - "http://localhost:80"
+    - "http://${CHATMAP_SITE_DOMAIN}:5173"
+    - "http://${CHATMAP_SITE_DOMAIN}:80"
   cookie:
     name: "hanko"
-    domain: "localhost"
+    domain: "${CHATMAP_SITE_DOMAIN}"
     http_only: true
     same_site: lax
     secure: false  # false for localhost
 
 # Google OAuth (optional)
 # Create credentials at: https://console.cloud.google.com/apis/credentials
-# Redirect URI: http://localhost:8002/thirdparty/callback
+# Redirect URI: http://${CHATMAP_SITE_DOMAIN}:8002/thirdparty/callback
 # Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in .env to enable
 third_party:
-  redirect_url: "http://localhost:8002/thirdparty/callback"
-  error_redirect_url: "http://localhost:5173/login?error=auth_failed"
+  redirect_url: "http://${CHATMAP_SITE_DOMAIN}:8002/thirdparty/callback"
+  error_redirect_url: "http://${CHATMAP_SITE_DOMAIN}:5173/login?error=auth_failed"
   allowed_redirect_urls:
-    - "http://localhost:5173/**"
-    - "http://localhost:80/**"
+    - "http://${CHATMAP_SITE_DOMAIN}:5173/**"
+    - "http://${CHATMAP_SITE_DOMAIN}:80/**"
   providers:
     google:
       enabled: $GOOGLE_ENABLED
