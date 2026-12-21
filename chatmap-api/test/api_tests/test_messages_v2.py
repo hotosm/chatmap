@@ -264,9 +264,10 @@ def _message(dismissed_at=None, **changes):
     })
 
 
-def _change(change_id=7, undone_at=None):
+def _change(change_id=7, undone_at=None, source="message", user_id="u-1"):
     return SimpleNamespace(
         id=change_id, point_id="p-1", key_id="k-1", value_id="v-1", value="Closed", undone_at=undone_at,
+        source=source, user_id=user_id,
     )
 
 
@@ -279,6 +280,15 @@ async def test_read_messages_gives_the_values_each_one_gave_to_points():
     assert [(link.change_id, link.point_id, link.value, link.undone) for link in result.messages[0].links] == [
         (8, "p-1", "Closed", False), (7, "p-1", "Closed", True),
     ]
+
+
+async def test_a_link_a_rule_made_by_itself_says_so_and_one_a_person_confirmed_does_not():
+    links = {"m-1": [_change(8, source="rule", user_id=None), _change(7, source="rule"), _change(6, user_id=None)]}
+
+    with _patch_store("messages", return_value=([(_message(), "c-1", None)], links, AS_OF)):
+        result = await read_messages(map_id="map-1", user=_user(), state="linked")
+
+    assert [(link.change_id, link.automatic) for link in result.messages[0].links] == [(8, True), (7, False), (6, False)]
 
 
 # ---- POST /v2/messages/{id}/links, PUT /v2/messages/{id} ----

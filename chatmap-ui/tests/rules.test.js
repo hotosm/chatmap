@@ -3,7 +3,7 @@ import { expect, test as it } from 'vitest'
 import {
   BETWEEN, CONTAINS, HIDE, HIGHLIGHT, IS, MAX_CONDITION_VALUES, NOT_CONTAINS, TIME, WEEKDAY, tooBroad, SUGGEST_PLACE, SUGGEST_STATUS, actionOf, actionWords, conditionsOf,
   copyOf, newCondition, newGroup, newRule, ruleProblems, toSend, withAction, withActionValue, withActionWords, withItem,
-  withNameToLookFor, withValue,
+  ASSIGN_STATUS, withNameToLookFor, withValue,
 } from '../src/components/Messages/rules';
 
 const contains = (...values) => ({ field: "content", operator: CONTAINS, values });
@@ -72,6 +72,17 @@ it('tells what keeps a rule from being saved, as the API checks it', () => {
   const all = withActionValue(bare, SUGGEST_STATUS, { key_id: "k-1", value_id: "v-1" });
   expect(ruleProblems(all)).toEqual(["noCondition", "highlight"]);
   expect(ruleProblems(withActionWords(all, SUGGEST_PLACE, ["puente"]))).toEqual([]);
+});
+
+// Suggesting a status and assigning it take each other out; assigning sends its own type
+it("a rule suggests a status or assigns it, not both", () => {
+  const suggested = withAction(rule(), SUGGEST_STATUS, true);
+  const assigned = withAction(suggested, ASSIGN_STATUS, true);
+  expect(types(assigned)).toEqual([ASSIGN_STATUS]);
+  expect(types(withAction(assigned, SUGGEST_STATUS, true))).toEqual([SUGGEST_STATUS]);
+  const chosen = withActionValue(assigned, ASSIGN_STATUS, { key_id: "k-1", value_id: "v-1" });
+  expect(ruleProblems({ ...chosen, conditions: { match: "all", items: [{ field: "content", operator: CONTAINS, values: ["x"] }] } })).toEqual([]);
+  expect(ruleProblems(assigned)).toContain("status");
 });
 
 // toSend, copyOf

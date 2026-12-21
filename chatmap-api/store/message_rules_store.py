@@ -3,8 +3,8 @@ The rules of a map over the messages of its groups, and what they do with
 a message. A rule has conditions (a text the message says or not, the
 group it comes from or not), in groups of all or any of them, and actions:
 highlight what matched, suggest a place, suggest a value of a key, or hide
-the message (see recognition.rules for how they read it). They only suggest:
-a person confirms before a place changes. What they suggest and highlight
+the message (see recognition.rules for how they read it). They suggest, and a person confirms
+before a place changes, unless a rule assigns a status by itself. What they suggest and highlight
 is made again for the messages nobody answered when they change; they hide
 only messages that arrive after they are saved.
 """
@@ -14,7 +14,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import SQLAlchemyError
 
 from db import ChatGroup, Map, MapKey, MapKeyValue, MessageRule, Point, session_scope
-from recognition.rules import GROUP, SUGGEST_PLACE, SUGGEST_STATUS, every_condition
+from recognition.rules import ASSIGN_STATUS, GROUP, SUGGEST_PLACE, SUGGEST_STATUS, every_condition
 from results.error import (
     ArchivedValue,
     InvalidRule,
@@ -46,7 +46,7 @@ def _check_refers_to_map(db, map_id: str, rule: dict) -> None:
             point = db.get(Point, action["point_id"])
             if point is None or point.map_id != map_id or point.removed or not point.place:
                 raise UnknownPoint(action["point_id"])
-        elif action["type"] == SUGGEST_STATUS:
+        elif action["type"] in (SUGGEST_STATUS, ASSIGN_STATUS):
             key = db.get(MapKey, action["key_id"])
             if key is None or key.map_id != map_id or key.archived_at is not None:
                 raise UnknownKey(action["key_id"])

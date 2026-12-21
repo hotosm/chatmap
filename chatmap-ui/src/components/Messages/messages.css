@@ -1139,6 +1139,7 @@
 /* What a suggestion looks for of its own: a line under it, set in */
 .ruleForm__when {
     display: flex;
+    box-sizing: border-box;
     flex: 1 0 100%;
     flex-wrap: wrap;
     align-items: center;
@@ -1429,4 +1430,14 @@
 
 .groupPlaces .groupsPicker__cancel {
     align-self: flex-start;
+}
+
+/* What assigning a status means, under it: as wide as the row, with the padding of what the actions look for */
+.ruleForm__assignHelp {
+    box-sizing: border-box;
+    padding-inline-start: var(--hot-spacing-medium);
+}
+
+.ruleCard__auto {
+    cursor: default;
 }

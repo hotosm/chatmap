@@ -287,6 +287,30 @@ def test_what_the_words_suggest_is_kept_only_for_the_messages_kept():
     db.commit.assert_called_once()
 
 
+def test_a_status_the_rule_assigns_is_a_change_of_the_rule_from_the_message_and_goes_back_to_pending_when_it_cannot_be_given():
+    from store.group_messages_store import _assign
+    sent = datetime(2026, 1, 1, tzinfo=UTC)
+    item = {"id": "s-1", "message_id": "m-1", "point_id": "p-1", "key_id": "k-1", "value_id": "v-1", "state": "accepted"}
+    pending = {**item, "id": "s-2", "state": "pending"}
+    db = MagicMock()
+    db.execute.return_value.scalars.return_value = [SimpleNamespace(id="k-1", single=True)]
+    db.execute.return_value.first.return_value = None
+
+    with patch("store.group_messages_store.give_tag") as give:
+        _assign(db, {"m-1": {"sent_at": sent}}, [item, pending])
+    # Only what was accepted is given: as a rule's, at the time of the message, by nobody
+    give.assert_called_once()
+    assert give.call_args.args[4:] == ("v-1", None, sent, None)
+    assert give.call_args.kwargs == {"source": "rule", "message_id": "m-1"}
+
+    from results.error import ArchivedValue
+    db.reset_mock()
+    db.execute.return_value.scalars.return_value = [SimpleNamespace(id="k-1", single=True)]
+    with patch("store.group_messages_store.give_tag", side_effect=ArchivedValue("v-1")):
+        _assign(db, {"m-1": {"sent_at": sent}}, [item])
+    assert "UPDATE message_suggestions" in str(db.execute.call_args.args[0])
+
+
 def test_old_messages_go_a_chunk_at_a_time():
     db = MagicMock()
     db.execute.side_effect = [MagicMock(rowcount=PRUNE_CHUNK), MagicMock(rowcount=PRUNE_CHUNK), MagicMock(rowcount=3)]

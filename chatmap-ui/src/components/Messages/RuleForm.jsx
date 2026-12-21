@@ -8,15 +8,16 @@ import ConditionGroup, { Values } from "./ConditionGroup.jsx";
 import PlacePicker from "./PlacePicker.jsx";
 import { placesOf } from "./messages.js";
 import {
-    ACTIONS, CONTENT, CONTAINS, HIDE, MAX_DESCRIPTION_LENGTH, MAX_RULE_CONDITIONS, SUGGESTIONS, SUGGEST_PLACE,
-    SUGGEST_STATUS, actionOf, actionWords, ruleProblems, tooBroad, withAction, withActionValue, withActionWords,
-    withNameToLookFor,
+    ACTIONS, ASSIGN_STATUS, CONTENT, CONTAINS, HIDE, MAX_DESCRIPTION_LENGTH, MAX_RULE_CONDITIONS, STATUS_ACTIONS,
+    SUGGESTIONS, SUGGEST_PLACE, actionOf, actionWords, ruleProblems, tooBroad, withAction, withActionValue,
+    withActionWords, withNameToLookFor,
 } from "./rules.js";
 
 const ACTION_NAMES = {
     highlight: <FormattedMessage id="app.rules.highlight" defaultMessage="Highlight what matched" />,
     suggest_place: <FormattedMessage id="app.rules.suggestPlace" defaultMessage="Suggest place" />,
     suggest_status: <FormattedMessage id="app.rules.suggestStatus" defaultMessage="Suggest status" />,
+    assign_status: <FormattedMessage id="app.rules.assignStatus" defaultMessage="Assign status" />,
     hide: <FormattedMessage id="app.rules.hide" defaultMessage="Hide (dismiss)" />,
 };
 
@@ -111,7 +112,6 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
     const missing = problems.filter((problem) => MISSING[problem]).map((problem) => text(...MISSING[problem]));
 
     const place = actionOf(rule, SUGGEST_PLACE);
-    const status = actionOf(rule, SUGGEST_STATUS);
     const valueName = ({ key_id, value_id }) => {
         const key = keys.find((item) => item.key.id === key_id);
         const value = key && key.options.find((item) => item.id === value_id);
@@ -166,7 +166,8 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                 </p>
                 <div className="ruleForm__actions">
                     { ACTIONS.map((type) => {
-                        const on = Boolean(actionOf(rule, type));
+                        const current = actionOf(rule, type);
+                        const on = Boolean(current);
                         return (
                             <div key={type} className="ruleForm__action">
                                 <button
@@ -175,7 +176,9 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                                     aria-pressed={on}
                                     onClick={() => setRule(withAction(rule, type, !on))}
                                 >
-                                    {ACTION_NAMES[type]}
+                                    { type === SUGGEST_PLACE && actionOf(rule, ASSIGN_STATUS) ?
+                                        <FormattedMessage id="app.rules.place" defaultMessage="Place" /> :
+                                        ACTION_NAMES[type] }
                                 </button>
                                 { type === SUGGEST_PLACE && place &&
                                     <PlacePicker
@@ -186,17 +189,25 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                                         ))}
                                     />
                                 }
-                                { type === SUGGEST_STATUS && status &&
+                                { STATUS_ACTIONS.includes(type) && current &&
                                     <StatusPicker
                                         keys={keys}
-                                        action={status}
+                                        action={current}
                                         onPick={(values) => setRule(withNameToLookFor(
-                                            withActionValue(rule, SUGGEST_STATUS, values), SUGGEST_STATUS, valueName(values),
+                                            withActionValue(rule, type, values), type, valueName(values),
                                         ))}
                                     />
                                 }
                                 { SUGGESTIONS.includes(type) && on &&
                                     <LookingFor rule={rule} type={type} onChange={setRule} />
+                                }
+                                { type === ASSIGN_STATUS && current &&
+                                    <span className="ruleForm__whenHelp ruleForm__assignHelp">
+                                        <FormattedMessage
+                                            id="app.rules.assignAutoHelp"
+                                            defaultMessage="The place gets this status as soon as a message matches, without anyone confirming it (with no place chosen, the only one of the group). Questions and contradictions are only suggested. “Not closed” also contains “closed”: to rule it out, add “The text contains none of”."
+                                        />
+                                    </span>
                                 }
                             </div>
                         );

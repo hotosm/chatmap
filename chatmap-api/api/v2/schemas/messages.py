@@ -62,6 +62,8 @@ class MessageLink(BaseModel):
     value_id: str | None
     value: str | None
     undone: bool
+    # Made by a rule that assigns by itself, not confirmed by a person
+    automatic: bool = False
 
 
 class LineSuggestion(BaseModel):

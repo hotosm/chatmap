@@ -18,7 +18,7 @@ const NEW = "new";
  * off, edit, duplicate or remove, and a new one on top; without rules,
  * examples to start from. Every rule a message meets applies, in no order;
  * they are for what the words of the options and the names of the places do
- * not say. They only suggest: a person confirms.
+ * not say. They only suggest, unless one assigns a status.
  *
  * @param {object} mapData The map, with its points and keys
  * @param {array} groups The groups the map listens to
@@ -115,7 +115,7 @@ export default function RulesPanel({ mapData, groups, onBack }) {
                     <p className="rulesPanel__help">
                         <FormattedMessage
                             id="app.rules.help"
-                            defaultMessage="Use rules for what status words and place names don't cover. Every matching rule applies, in no particular order, and unanswered messages are checked again when you save. Rules only suggest: a person confirms."
+                            defaultMessage="Use rules for what status words and place names don't cover. Every matching rule applies, in no particular order, and unanswered messages are checked again when you save. Rules only suggest, and a person confirms, unless a rule has “Assign status”: then the place gets it as soon as the message arrives."
                         />
                     </p>
                 </header>

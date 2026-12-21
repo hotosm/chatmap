@@ -310,7 +310,7 @@ class MessageRule(Base):
     enabled = Column(Boolean, nullable=False, default=True, server_default=true())
     # A group: {match: "all" | "any", items: [{field, operator, values} or a group, one level down]}
     conditions = Column(JSONB, nullable=False)
-    # [{type: "highlight" | "suggest_place" | "suggest_status" | "hide", point_id, key_id, value_id}]
+    # [{type: "highlight" | "suggest_place" | "suggest_status" | "assign_status" | "hide", point_id, key_id, value_id}]
     actions = Column(JSONB, nullable=False)
     created_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now())

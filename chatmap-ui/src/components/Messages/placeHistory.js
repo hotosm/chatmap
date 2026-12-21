@@ -100,5 +100,6 @@ export const noteOf = ({ change, state, gone }) => {
     if (!FROM_MESSAGES.includes(change.source)) return change.source === "manual" ? "manual" : "other";
     if (state === OLDER) return "older";
     if (state === TAKEN_OUT) return "takenOut";
-    return change.source === "rule" ? "byRule" : "linked";
+    if (change.source !== "rule") return "linked";
+    return change.automatic ? "assignedByRule" : "byRule";
 };

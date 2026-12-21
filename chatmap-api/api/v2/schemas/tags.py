@@ -88,6 +88,8 @@ class TagChangeItem(BaseModel):
     message_text: str | None = None
     group_name: str | None = None
     user_id: str | None
+    # Made by a rule that assigns by itself, not confirmed by a person
+    automatic: bool = False
     undone_at: datetime | None
     undone_by: str | None
 

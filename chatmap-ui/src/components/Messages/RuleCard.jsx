@@ -6,7 +6,7 @@ import SlIconButton from "@shoelace-style/shoelace/dist/react/icon-button/index.
 
 import { ValueChip } from "../Tags";
 import { dayName, zoneName } from "./ConditionGroup.jsx";
-import { CONTENT, HIDE, HIGHLIGHT, SUGGEST_PLACE, SUGGEST_STATUS, TIME, WEEKDAY, actionWords, isGroup, tooBroad } from "./rules.js";
+import { ASSIGN_STATUS, CONTENT, HIDE, HIGHLIGHT, SUGGEST_PLACE, SUGGEST_STATUS, TIME, WEEKDAY, actionWords, isGroup, tooBroad } from "./rules.js";
 import useGroupName from "./useGroupName.js";
 
 // What each condition looks at, and how
@@ -122,6 +122,13 @@ export default function RuleCard({ rule, nameOf, busy, onToggle, onEdit, onCopy,
             return <span className="pill pill--outline"><SlIcon name="geo-alt" />{nameOf.place(item.point_id)}</span>;
         case SUGGEST_STATUS:
             return <ValueChip value={nameOf.value(item.key_id, item.value_id)} />;
+        case ASSIGN_STATUS:
+            return <>
+                <ValueChip value={nameOf.value(item.key_id, item.value_id)} />
+                <span className="pill pill--on ruleCard__auto">
+                    <FormattedMessage id="app.rules.assignsAuto" defaultMessage="assigns by itself" />
+                </span>
+            </>;
         case HIDE:
             return <span className="pill pill--outline"><SlIcon name="eye-slash" /><FormattedMessage id="app.rules.hides" defaultMessage="hide" /></span>;
         default:

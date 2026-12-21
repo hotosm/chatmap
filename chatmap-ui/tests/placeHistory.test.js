@@ -107,6 +107,7 @@ it('says first that a change was undone, then that its message is gone, then how
 it('tells a link a rule suggested, a value taken out and a change the system made', () => {
   const entry = (extra, state = ON_MAP) => ({ change: change(1, "k-status", "v-open", 1, extra), state, gone: false });
   expect(noteOf(entry({ source: "rule" }))).toBe("byRule");
+  expect(noteOf(entry({ source: "rule", automatic: true }))).toBe("assignedByRule");
   expect(noteOf(entry({ action: "remove" }, TAKEN_OUT))).toBe("takenOut");
   expect(noteOf(entry({ source: "system", message_id: null }))).toBe("other");
 });

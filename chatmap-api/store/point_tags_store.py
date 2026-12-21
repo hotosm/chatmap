@@ -106,6 +106,11 @@ def tags_from_changes(changes: list[PointTagChange], key: MapKey) -> list[PointT
     return tags
 
 
+def is_automatic(change) -> bool:
+    """Whether a rule made the change by itself, without a person confirming it."""
+    return change.source == RULE and change.user_id is None
+
+
 def refresh_tags(db, point_id: str, key: MapKey) -> None:
     """Work out again what a point has for a key from its changes."""
     changes = list(db.execute(

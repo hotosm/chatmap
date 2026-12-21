@@ -156,6 +156,16 @@ def _written(raw: str, spans: list[tuple[str, int, int]], hit: _Found) -> str:
     return raw[spans[hit.start][1]:spans[hit.end - 1][2]]
 
 
+def unplaced(reader: Reader, text: str) -> set[tuple[str, str]]:
+    """The values, with their keys, said in the lines that name no place."""
+    said: set[tuple[str, str]] = set()
+    for raw in (text or "").split("\n"):
+        found = _found_in(reader, tokens(raw))
+        if not any(hit.entry.kind == "place" for hit in found):
+            said.update((hit.entry.item.key_id, hit.entry.item.id) for hit in found)
+    return said
+
+
 def read(reader: Reader, text: str, group_places: tuple[str, ...] = ()) -> list[Suggestion]:
     """What a message suggests, line by line, in the order its lines say it."""
     suggestions: list[Suggestion] = []

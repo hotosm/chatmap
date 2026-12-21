@@ -12,7 +12,8 @@ import { linkOf, renewable } from "./messages.js";
  * the message (what rules say of the whole of it first, then its lines).
  * Each row says the place, the value it has and the one it would get, and
  * how to answer it; a person answers each one. What places already show is
- * renewed with one click at the bottom. Nothing changes a place without a person.
+ * renewed with one click at the bottom. Only a rule that assigns a status
+ * changes a place without a person, and it can be undone here.
  *
  * @param {function} onConfirm Links the message as a suggestion says: (message, { point_id, key_id, value_id }); answers { answer } or null
  * @param {function} onAnswer Says no to a suggestion, or takes it back: (message, suggestion, rejected)
@@ -68,12 +69,25 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
         </>;
     };
 
+    const assignedByRule = (item) => item.state === "accepted" && Boolean(item.rule) && Boolean((linkOf(message, item) || {}).automatic);
+
     const answer = (item) => {
         if (item.state === "accepted") {
             const link = linkOf(message, item);
+            if (!link && item.point_id && item.value_id) {
+                return <>
+                    <FormattedMessage id="app.lines.undone" defaultMessage="Undone" />
+                    <button type="button" className="messageLines__confirm" disabled={busy} onClick={() => confirm(item)}>
+                        <SlIcon name="check" />
+                        <FormattedMessage id="app.lines.confirm" defaultMessage="Confirm" />
+                    </button>
+                </>;
+            }
             return <>
                 <SlIcon name="check" />
-                <FormattedMessage id="app.lines.linked" defaultMessage="Linked" />
+                { assignedByRule(item) ?
+                    <FormattedMessage id="app.lines.assigned" defaultMessage="Assigned" /> :
+                    <FormattedMessage id="app.lines.linked" defaultMessage="Linked" /> }
                 { link && <><span aria-hidden="true">·</span>{undo(() => onUndo(message, link))}</> }
             </>;
         }
@@ -127,16 +141,20 @@ export default function MessageLines({ message, mapData, onConfirm, onAnswer, on
                 }
             </p>;
         }
-        return item.line === null && item.rule ?
-            <p className="messageLines__note">
-                <FormattedMessage id="app.lines.byRule" defaultMessage="From the rule «{rule}»" values={{ rule: <bdi>{item.rule}</bdi> }} />
-            </p> : null;
+        if (item.line !== null || !item.rule) return null;
+        return <p className="messageLines__note">
+            { assignedByRule(item) ?
+                <FormattedMessage id="app.lines.assignedByRule" defaultMessage="Assigned by the rule «{rule}»" values={{ rule: <bdi>{item.rule}</bdi> }} /> :
+                <FormattedMessage id="app.lines.byRule" defaultMessage="From the rule «{rule}»" values={{ rule: <bdi>{item.rule}</bdi> }} /> }
+        </p>;
     };
 
     return (
         <section className="messageLines" onMouseLeave={() => onPoint(null)}>
             <h4 className="messageLines__label">
-                <FormattedMessage id="app.lines.suggests" defaultMessage="Suggests" />
+                { suggestions.length > 0 && suggestions.every(assignedByRule) ?
+                    <FormattedMessage id="app.lines.assignedTitle" defaultMessage="Assigned" /> :
+                    <FormattedMessage id="app.lines.suggests" defaultMessage="Suggests" /> }
             </h4>
             { suggestions.map((item) =>
                 <div
