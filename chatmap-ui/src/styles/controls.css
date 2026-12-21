@@ -20,6 +20,8 @@
     font-weight: var(--hot-font-weight-bold);
     line-height: 1;
     white-space: nowrap;
+    /* The pill is bold and the font of the emojis has no bold: the browser would fatten the emoji itself, and 🟢 and 🟡 come out cut at a corner */
+    font-synthesis: none;
     /* The text is centered by its capitals and baseline, not by the room each font leaves above and below */
     text-box: trim-both cap alphabetic;
 }

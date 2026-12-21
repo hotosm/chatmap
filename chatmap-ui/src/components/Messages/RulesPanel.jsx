@@ -5,6 +5,7 @@ import SlIcon from "@shoelace-style/shoelace/dist/react/icon/index.js";
 import SlSpinner from "@shoelace-style/shoelace/dist/react/spinner/index.js";
 
 import { linkableKeys, placeName } from "../Tags";
+import AutomaticRules from "./AutomaticRules.jsx";
 import RuleCard from "./RuleCard.jsx";
 import RuleForm from "./RuleForm.jsx";
 import { copyOf, newRule, ruleExamples, toSend } from "./rules.js";
@@ -14,17 +15,18 @@ import useRules from "./useRules.js";
 const NEW = "new";
 
 /**
- * The rules of a map, in the place of its messages: each one to turn on or
- * off, edit, duplicate or remove, and a new one on top; without rules,
- * examples to start from. Every rule a message meets applies, in no order;
- * they are for what the words of the options and the names of the places do
- * not say. They only suggest, unless one assigns a status.
+ * The rules of a map, in the place of its messages: first the ones its tags
+ * and places make by themselves, to read and to change where they come from,
+ * then its own, each one to turn on or off, edit, duplicate or remove, and a
+ * new one on top; without own rules, examples to start from. Every rule a
+ * message meets applies, in no order. They only suggest, unless one assigns a status.
  *
  * @param {object} mapData The map, with its points and keys
  * @param {array} groups The groups the map listens to
+ * @param {function} onSaveWords Changes the words of an option: (key, value, words)
  * @param {function} onBack Goes back to the messages
  */
-export default function RulesPanel({ mapData, groups, onBack }) {
+export default function RulesPanel({ mapData, groups, onSaveWords, onBack }) {
     const intl = useIntl();
     const { rules, failed, create, update, remove } = useRules(mapData.id);
     const [writing, setWriting] = useState(null);
@@ -115,7 +117,21 @@ export default function RulesPanel({ mapData, groups, onBack }) {
                     <p className="rulesPanel__help">
                         <FormattedMessage
                             id="app.rules.help"
-                            defaultMessage="Use rules for what status words and place names don't cover. Every matching rule applies, in no particular order, and unanswered messages are checked again when you save. Rules only suggest, and a person confirms, unless a rule has “Assign status”: then the place gets it as soon as the message arrives."
+                            defaultMessage="Everything that suggests a status or a place for a message is listed here, whether you wrote it or the map made it from its tags. Every matching rule applies, in no particular order, and unanswered messages are checked again when you save. Rules only suggest, and a person confirms, unless a rule has “Assign status”: then the place gets it as soon as the message arrives."
+                        />
+                    </p>
+                </header>
+
+                <AutomaticRules mapData={mapData} keys={keys} onSaveWords={onSaveWords} />
+
+                <header className="rulesPanel__header rulesPanel__header--section">
+                    <h3 className="autoRules__title">
+                        <FormattedMessage id="app.rules.mine" defaultMessage="Your rules" />
+                    </h3>
+                    <p className="rulesPanel__help">
+                        <FormattedMessage
+                            id="app.rules.mineHelp"
+                            defaultMessage="The ones you wrote, for what words and names don't say."
                         />
                     </p>
                 </header>

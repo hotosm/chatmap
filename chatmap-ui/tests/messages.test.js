@@ -1,7 +1,7 @@
 import { expect, test as it } from 'vitest'
 
 import {
-  MAX_GROUP_PLACES, PAGE_SIZE, coordsOf, dayOf, groupMessagesOn, groupNames, groupPlaces, highlighted, linksOfPoint,
+  MAX_GROUP_PLACES, automaticRows, PAGE_SIZE, coordsOf, dayOf, groupMessagesOn, groupNames, groupPlaces, highlighted, linksOfPoint,
   liveLinks, messagesOn, metersBetween, nearestPlace, nextPage, pageOf, placesNamed, placesOf, placesToAdd, senderOf, startsOver,
   withMessage, withNewer, withOlder, linkOf, renewable,
 } from '../src/components/Messages/messages';
@@ -246,4 +246,15 @@ it("finds the link a confirmed suggestion made, not an undone one nor one of ano
   // A suggestion of only the place, by any link to it
   expect(linkOf(message, line("b", { key_id: null, value_id: null })).change_id).toBe(1);
   expect(linkOf(message, line("c", { point_id: "p-9" }))).toBeNull();
+});
+
+// automaticRows
+const value = (id, words, archived = null) => ({ id, value: id, words, archived });
+
+it("automaticRows: the options with words are the rules the tags make, not the ones without words or archived", () => {
+  const status = { id: "k-1", key: "Status", values: [
+    value("closed", ["closed", "🔴"]), value("open", []), value("old", ["gone"], "2026-01-01"), { id: "free", value: "free" },
+  ] };
+  const rows = automaticRows([{ key: status, options: [] }, { key: { id: "k-2", key: "Kind", values: [value("water", ["tap"])] }, options: [] }]);
+  expect(rows.map((row) => [row.key.id, row.value.id])).toEqual([["k-1", "closed"], ["k-2", "water"]]);
 });

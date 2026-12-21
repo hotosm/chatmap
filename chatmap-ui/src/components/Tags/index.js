@@ -20,7 +20,7 @@ export { TagFilterItems, tagFilterName } from "./TagFilter.jsx";
 // Setting up its tags, for its owner (mapView)
 export { default as MapTagsOptions } from "./MapTagsOptions.jsx";
 // The messages of its groups, linked to its tags (Messages)
-export { isExpired, linkableKeys, placeName, shownUsername, usesKeys } from "./tags.js";
+export { MAX_VALUE_WORDS, MAX_VALUE_WORD_LENGTH, isExpired, linkableKeys, placeName, selectable, shownUsername, usesKeys } from "./tags.js";
 export { default as PlaceTitle } from "./PlaceTitle.jsx";
 export { default as KeyValues } from "./KeyValues.jsx";
 export { ValueChip } from "./KeyChip.jsx";
