@@ -124,12 +124,6 @@ export const withActionWords = (rule, type, values) => ({
     }),
 });
 
-// The texts an action looks for to start from: the name of the place or the status it suggests, when it has none yet
-export const withNameToLookFor = (rule, type, name) =>
-    name && actionWords(actionOf(rule, type)).length === 0 ?
-        withActionWords(rule, type, [name.trim().slice(0, MAX_CONDITION_LENGTH)]) :
-        rule;
-
 /**
  * What keeps a rule from being saved, as the API checks it, or none:
  * "description", "condition" (one without values, or a group without

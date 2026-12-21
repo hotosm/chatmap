@@ -3,7 +3,7 @@ import { expect, test as it } from 'vitest'
 import {
   BETWEEN, CONTAINS, HIDE, HIGHLIGHT, IS, MAX_CONDITION_VALUES, NOT_CONTAINS, TIME, WEEKDAY, tooBroad, SUGGEST_PLACE, SUGGEST_STATUS, actionOf, actionWords, conditionsOf,
   copyOf, newCondition, newGroup, newRule, ruleProblems, toSend, withAction, withActionValue, withActionWords, withItem,
-  ASSIGN_STATUS, withNameToLookFor, withValue,
+  ASSIGN_STATUS, withValue,
 } from '../src/components/Messages/rules';
 
 const contains = (...values) => ({ field: "content", operator: CONTAINS, values });
@@ -21,14 +21,15 @@ it('turns actions on and off, and hiding goes alone', () => {
   expect(types(withAction(hidden, SUGGEST_STATUS, true))).toEqual([SUGGEST_STATUS]);
 });
 
-// withActionWords, withNameToLookFor
-it('gives a suggestion texts of its own to look for, starting from the name it suggests', () => {
-  const place = withAction(rule(), SUGGEST_PLACE, true);
-  const named = withNameToLookFor(withActionValue(place, SUGGEST_PLACE, { point_id: "p-1" }), SUGGEST_PLACE, " Puente Norte ");
-  expect(actionWords(actionOf(named, SUGGEST_PLACE))).toEqual(["Puente Norte"]);
-  // What it already looks for stays when another place is chosen
-  const other = withNameToLookFor(withActionValue(named, SUGGEST_PLACE, { point_id: "p-2" }), SUGGEST_PLACE, "Puente Sur");
-  expect(actionOf(other, SUGGEST_PLACE)).toEqual({ ...actionOf(named, SUGGEST_PLACE), point_id: "p-2" });
+// withActionWords
+it('gives a suggestion texts of its own to look for, and none until someone adds them', () => {
+  const place = withActionValue(withAction(rule(), SUGGEST_PLACE, true), SUGGEST_PLACE, { point_id: "p-1" });
+  expect(actionWords(actionOf(place, SUGGEST_PLACE))).toEqual([]);
+  const worded = withActionWords(place, SUGGEST_PLACE, ["puente"]);
+  expect(actionWords(actionOf(worded, SUGGEST_PLACE))).toEqual(["puente"]);
+  // Choosing another place leaves what it looks for as it was
+  const other = withActionValue(worded, SUGGEST_PLACE, { point_id: "p-2" });
+  expect(actionOf(other, SUGGEST_PLACE)).toEqual({ ...actionOf(worded, SUGGEST_PLACE), point_id: "p-2" });
   // Without texts, it takes its conditions out
   expect(actionOf(withActionWords(other, SUGGEST_PLACE, []), SUGGEST_PLACE)).toEqual({ type: SUGGEST_PLACE, point_id: "p-2" });
 });

@@ -1148,6 +1148,20 @@
     font-size: var(--hot-font-size-small);
 }
 
+.ruleForm__moreWords {
+    flex: 1 0 100%;
+    padding: 0;
+    padding-inline-start: var(--hot-spacing-medium);
+    border: 0;
+    background: none;
+    color: var(--hot-color-gray-600);
+    font: inherit;
+    font-size: var(--hot-font-size-small);
+    text-align: start;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
 .ruleForm__whenLabel {
     color: var(--hot-color-gray-600);
 }
