@@ -5,7 +5,7 @@ from Crypto.Cipher import AES
 
 from bot.flows.flow import BotFlowContext
 from conversation_engine.conversation import Conversation
-from conversation_engine.event import Event, EventName
+from conversation_engine.event import Event
 from bot.flows.first_time_mapping.flow import FirstTimeMappingFlow
 from db import get_live_map_id, session_scope
 from results.error import BotMessagesNotConfigured
@@ -66,10 +66,7 @@ class BotTool:
             survey_responses_store=self.survey_responses_store
         )
 
-        if event.name == EventName.USER_SEND_COORDINATES:
-            point_id = message.id
-        else:
-            point_id = await self.bot_state_store.fetch_field(bot_state_key=bot_state_key, field="point_id")
+        point_id = await self.bot_state_store.fetch_field(bot_state_key=bot_state_key, field="point_id")
 
         with session_scope() as db:
             map_id = get_live_map_id(db, device)

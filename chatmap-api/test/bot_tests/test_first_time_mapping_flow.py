@@ -213,7 +213,7 @@ async def test_the_location_moves_on_to_the_media_question():
     flow = _make_flow(FirstTimeMappingState.WAITING_COORDINATES, bot_state_store=bot_state_store,
                       message_to_send_store=message_to_send_store)
 
-    await flow.call(current_event=EventName.USER_SEND_COORDINATES, context=_ctx(point_id="point-1"))
+    await flow.call(current_event=EventName.USER_SEND_COORDINATES, context=_ctx(message_id="point-1"))
 
     assert _sent(message_to_send_store) == [MEDIA]
     saved = _saved_state(bot_state_store)
@@ -221,11 +221,16 @@ async def test_the_location_moves_on_to_the_media_question():
     assert saved["bot_info"]["point_id"] == "point-1"
 
 
-async def test_the_location_without_a_point_id_is_rejected():
-    flow = _make_flow(FirstTimeMappingState.WAITING_COORDINATES)
+async def test_the_accepted_location_becomes_the_point_even_if_another_was_saved():
+    bot_state_store = AsyncMock(spec=BotStateStore)
+    flow = _make_flow(FirstTimeMappingState.WAITING_COORDINATES, bot_state_store=bot_state_store)
 
-    with pytest.raises(BotStateWithoutPointId):
-        await flow.call(current_event=EventName.USER_SEND_COORDINATES, context=_ctx(point_id=None))
+    await flow.call(
+        current_event=EventName.USER_SEND_COORDINATES,
+        context=_ctx(point_id="earlier-point", message_id="location-message"),
+    )
+
+    assert _saved_state(bot_state_store)["bot_info"]["point_id"] == "location-message"
 
 
 # ---- the survey ----

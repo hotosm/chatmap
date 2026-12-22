@@ -128,21 +128,24 @@ async def test_call_decrypts_text_and_delegates_to_the_flow():
     )
 
 
-async def test_call_sets_point_id_to_message_id_only_for_the_coordinates_event():
-    message = _message(id="point-42", text="")
-    event = Event(name=EventName.USER_SEND_COORDINATES, occurred_at=datetime.now(timezone.utc))
-    bot_tool = _make_bot_tool()
+@pytest.mark.parametrize("event_name", list(EventName))
+async def test_call_passes_the_saved_point_id_for_every_event(event_name):
+    message = _message(id="message-42", text="")
+    event = Event(name=event_name, occurred_at=datetime.now(timezone.utc))
+    bot_state_store = AsyncMock(spec=BotStateStore)
+    bot_state_store.fetch_field.return_value = "saved-point"
+    bot_tool = _make_bot_tool(bot_state_store=bot_state_store)
     fake_flow = AsyncMock()
 
     with patch.object(FirstTimeMappingFlow, "create", AsyncMock(return_value=fake_flow)):
         await bot_tool(event=event, message=message, device="device-1", conversation=_conversation())
 
-    assert fake_flow.call.await_args.kwargs["context"].point_id == "point-42"
+    assert fake_flow.call.await_args.kwargs["context"].point_id == "saved-point"
 
 
-@pytest.mark.parametrize("event_name", [n for n in EventName if n != EventName.USER_SEND_COORDINATES])
-async def test_call_leaves_point_id_none_for_non_coordinates_events(event_name):
-    message = _message(id="point-42", text="")
+@pytest.mark.parametrize("event_name", list(EventName))
+async def test_call_leaves_point_id_none_when_no_point_is_saved(event_name):
+    message = _message(id="message-42", text="")
     event = Event(name=event_name, occurred_at=datetime.now(timezone.utc))
     bot_tool = _make_bot_tool()
     fake_flow = AsyncMock()
