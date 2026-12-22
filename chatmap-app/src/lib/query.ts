@@ -14,6 +14,7 @@ export const queryKeys = {
     local: ['local'] as const,
     localMaps: ['local', 'maps'] as const,
     localChat: (mapId: string) => ['local', 'chat', mapId] as const,
+    serverMaps: ['server', 'maps'] as const,
     history: (mapId: string) => ['history', mapId] as const,
 };
 

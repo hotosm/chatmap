@@ -1,7 +1,23 @@
 import {Image, type ImageSource} from 'expo-image';
-import {Alert, Linking, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle} from 'react-native';
+import {router} from 'expo-router';
+import {Alert, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle} from 'react-native';
 
 import {colors} from './theme';
+
+export const GENERIC_ERROR_MESSAGE = 'Something went wrong. Go back and try again.';
+
+export function ErrorScreen({onBack}: {onBack: () => void}) {
+    return (
+        <View style={styles.errorScreen}>
+            <Text style={styles.errorMessage}>{GENERIC_ERROR_MESSAGE}</Text>
+            <Button label="Back" onPress={onBack} testID="error-back" />
+        </View>
+    );
+}
+
+export function RouteErrorBoundary() {
+    return <ErrorScreen onBack={() => router.dismissTo('/')} />;
+}
 
 type ButtonProps = {
     label: string;
@@ -116,6 +132,19 @@ export function showPermissionAlert(device: PermissionDevice, canAskAgain: boole
 }
 
 const styles = StyleSheet.create({
+    errorScreen: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 20,
+        padding: 24,
+        backgroundColor: colors.background,
+    },
+    errorMessage: {
+        color: colors.text,
+        fontSize: 16,
+        textAlign: 'center',
+    },
     button: {
         minHeight: 44,
         paddingHorizontal: 18,

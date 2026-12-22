@@ -71,7 +71,12 @@ export default function RootLayout() {
     return (
         <QueryClientProvider client={queryClient}>
             <StatusBar style="dark" />
-            <Stack />
+            <Stack>
+                <Stack.Screen name="index" options={{title: 'ChatMap'}} />
+                <Stack.Screen name="scan" options={{title: 'Scan invitation'}} />
+                <Stack.Screen name="join" options={{title: 'Join a map'}} />
+                <Stack.Screen name="error" options={{title: 'ChatMap'}} />
+            </Stack>
         </QueryClientProvider>
     );
 }
