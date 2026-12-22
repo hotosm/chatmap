@@ -6,12 +6,14 @@ import {useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 
 import {colors} from '@/components/theme';
-import {deleteConversationsOlderThanAMonth, startSync} from '@/features/sync/sync';
+import {identifyMapRequests} from '@/features/location/map-style';
+import {startSync} from '@/features/sync/sync';
 import {startConnectivity} from '@/lib/connectivity';
 import {initDb} from '@/lib/db';
 import {queryClient, setupQueryFocusManager} from '@/lib/query';
 
 void SplashScreen.preventAutoHideAsync();
+identifyMapRequests();
 
 type BootState = 'loading' | 'ready' | 'failed';
 
@@ -48,10 +50,6 @@ export default function RootLayout() {
         const stopConnectivity = startConnectivity();
         const stopSync = startSync();
 
-        deleteConversationsOlderThanAMonth().catch((error: unknown) =>
-            console.warn('Could not delete the conversations older than a month', error),
-        );
-
         return () => {
             stopSync();
             stopConnectivity();
@@ -83,6 +81,7 @@ export default function RootLayout() {
                 <Stack.Screen name="scan" options={{title: 'Scan invitation'}} />
                 <Stack.Screen name="join" options={{title: 'Join a map'}} />
                 <Stack.Screen name="error" options={{title: 'ChatMap'}} />
+                <Stack.Screen name="offline-map" options={{title: 'Save offline map'}} />
                 <Stack.Screen name="map/[id]" options={{title: ''}} />
             </Stack>
         </QueryClientProvider>

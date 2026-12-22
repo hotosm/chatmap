@@ -1,38 +1,47 @@
+import {StaticMapImageManager} from '@maplibre/maplibre-react-native';
+import {useQuery} from '@tanstack/react-query';
 import {Image} from 'expo-image';
-import {useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 
 import {colors} from '@/components/theme';
+import {useIsOnline} from '@/lib/connectivity';
 
-import {centeredTiles, MAP_USER_AGENT, OSM_ATTRIBUTION, TILE_SIZE, type Coordinates} from './map-page';
+import type {Coordinates} from './area';
+import {CenterPin} from './center-pin';
+import {MAP_ATTRIBUTION, MAP_STYLE_URL} from './map-style';
 
-const BUBBLE_ZOOM = 16;
+const BUBBLE_ZOOM = 15;
 const SHOWN_SIZE = 200;
-const PIN_SIZE = 22;
 
 export function LocationTile({latitude, longitude}: Coordinates) {
-    const [failed, setFailed] = useState(false);
-
-    if (failed) {
-        return (
-            <Text style={styles.coordinates}>
-                {latitude.toFixed(5)}, {longitude.toFixed(5)}
-            </Text>
-        );
-    }
+    const online = useIsOnline();
+    const picture = useQuery({
+        queryKey: ['map-picture', latitude, longitude, online],
+        queryFn: () =>
+            StaticMapImageManager.createImage({
+                mapStyle: MAP_STYLE_URL,
+                center: [longitude, latitude],
+                zoom: BUBBLE_ZOOM,
+                width: SHOWN_SIZE,
+                height: SHOWN_SIZE,
+                output: 'file',
+            }),
+        networkMode: 'always',
+        retry: false,
+        staleTime: Infinity,
+    });
 
     return (
         <View style={styles.frame}>
-            {centeredTiles({latitude, longitude}, BUBBLE_ZOOM, SHOWN_SIZE).map((tile) => (
-                <Image
-                    key={tile.url}
-                    source={{uri: tile.url, headers: {'User-Agent': MAP_USER_AGENT}}}
-                    style={[styles.tile, {left: tile.left, top: tile.top}]}
-                    onError={() => setFailed(true)}
-                />
-            ))}
-            <View style={styles.pin} />
-            <Text style={styles.attribution}>{OSM_ATTRIBUTION}</Text>
+            {picture.data ? (
+                <Image source={{uri: picture.data}} style={styles.picture} />
+            ) : (
+                <Text style={styles.coordinates}>
+                    {latitude.toFixed(5)}, {longitude.toFixed(5)}
+                </Text>
+            )}
+            <CenterPin />
+            <Text style={styles.attribution}>{MAP_ATTRIBUTION}</Text>
         </View>
     );
 }
@@ -45,21 +54,9 @@ const styles = StyleSheet.create({
         overflow: 'hidden',
         backgroundColor: colors.surfaceAlt,
     },
-    tile: {
-        position: 'absolute',
-        width: TILE_SIZE,
-        height: TILE_SIZE,
-    },
-    pin: {
-        position: 'absolute',
-        left: SHOWN_SIZE / 2 - PIN_SIZE / 2,
-        top: SHOWN_SIZE / 2 - PIN_SIZE / 2,
-        width: PIN_SIZE,
-        height: PIN_SIZE,
-        borderRadius: PIN_SIZE / 2,
-        borderWidth: 3,
-        borderColor: colors.surface,
-        backgroundColor: colors.mapPin,
+    picture: {
+        width: SHOWN_SIZE,
+        height: SHOWN_SIZE,
     },
     attribution: {
         position: 'absolute',
@@ -71,7 +68,8 @@ const styles = StyleSheet.create({
         backgroundColor: 'rgba(255, 255, 255, 0.8)',
     },
     coordinates: {
-        color: colors.text,
-        fontSize: 14,
+        padding: 8,
+        color: colors.textMuted,
+        fontSize: 12,
     },
 });

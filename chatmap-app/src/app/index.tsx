@@ -54,6 +54,14 @@ export default function MapListScreen() {
         router.push('/scan');
     };
 
+    const saveOfflineMap = () => {
+        if (!online) {
+            Alert.alert('No connection', 'Saving a map needs a connection.');
+            return;
+        }
+        router.push('/offline-map');
+    };
+
     return (
         <SafeAreaView edges={['bottom']} style={styles.screen}>
             {status !== null && <Text style={styles.status}>{status}</Text>}
@@ -78,6 +86,13 @@ export default function MapListScreen() {
                 onPress={scanInvitation}
                 testID="scan-invitation"
                 style={[styles.scanButton, !online && styles.dimmed]}
+            />
+            <Button
+                label="Save offline map"
+                variant="secondary"
+                onPress={saveOfflineMap}
+                testID="save-offline-map"
+                style={[styles.offlineMapButton, !online && styles.dimmed]}
             />
         </SafeAreaView>
     );
@@ -130,7 +145,12 @@ const styles = StyleSheet.create({
         textAlign: 'center',
     },
     scanButton: {
+        marginTop: 12,
+        marginHorizontal: 16,
+    },
+    offlineMapButton: {
         margin: 16,
+        marginTop: 10,
     },
     dimmed: {
         opacity: 0.4,

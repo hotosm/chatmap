@@ -9,8 +9,9 @@ import {colors} from '@/components/theme';
 import {IconButton} from '@/components/ui';
 import type {MediaKind} from '@/features/bot/conversation';
 import {LocationTile} from '@/features/location/location-tile';
+import type {ViewableMedia} from '@/features/viewer/media-viewer';
 import {formatMoment} from '@/features/maps/maps';
-import {getMediaSource, type HistoryPoint} from '@/lib/api';
+import {getMediaSource} from '@/lib/api';
 import {useIsOnline} from '@/lib/connectivity';
 import {mediaFile} from '@/lib/files';
 
@@ -20,6 +21,8 @@ type PlayableSource = {uri: string; headers?: Record<string, string>};
 
 const MEDIA_NAMES: Record<MediaKind, string> = {photo: 'photo', video: 'video', audio: 'audio'};
 const NOT_AVAILABLE_OFFLINE = 'Not available offline';
+
+type OpenMedia = (item: ViewableMedia) => void;
 
 function capitalized(text: string): string {
     return text.charAt(0).toUpperCase() + text.slice(1);
@@ -78,19 +81,48 @@ function useServerSource(mediaServerId: string | null) {
     });
 }
 
-function PhotoView({source}: {source: PlayableSource}) {
+function PhotoView({source, onOpen}: {source: PlayableSource; onOpen: OpenMedia}) {
     const online = useIsOnline();
     const [failed, setFailed] = useState(false);
 
     if (failed) {
         return <Text style={styles.mediaProblem}>{online ? 'Could not load the photo' : NOT_AVAILABLE_OFFLINE}</Text>;
     }
-    return <Image source={source} style={styles.photo} contentFit="cover" onError={() => setFailed(true)} />;
+    return (
+        <Pressable
+            accessibilityRole="imagebutton"
+            accessibilityLabel="Open the photo"
+            testID="open-photo"
+            onPress={() => onOpen({media: 'photo', source})}>
+            <Image source={source} style={styles.photo} contentFit="cover" onError={() => setFailed(true)} />
+        </Pressable>
+    );
 }
 
-function VideoPlayerView({source}: {source: PlayableSource}) {
+function VideoPreview({source, onOpen}: {source: PlayableSource; onOpen: OpenMedia}) {
     const player = useVideoPlayer(source);
-    return <VideoView player={player} style={styles.video} nativeControls contentFit="contain" />;
+    return (
+        <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Open the video"
+            testID="open-video"
+            onPress={() => onOpen({media: 'video', source})}>
+            <View pointerEvents="none">
+                <VideoView
+                    player={player}
+                    style={styles.video}
+                    nativeControls={false}
+                    surfaceType="textureView"
+                    contentFit="contain"
+                />
+            </View>
+            <View style={styles.playOverlay} pointerEvents="none">
+                <View style={styles.playCircle}>
+                    <Image source={require('@/assets/icons/play-fill.svg')} style={styles.playIcon} />
+                </View>
+            </View>
+        </Pressable>
+    );
 }
 
 function AudioPlayerView({source}: {source: PlayableSource}) {
@@ -112,13 +144,13 @@ function AudioPlayerView({source}: {source: PlayableSource}) {
     );
 }
 
-function PlayableMedia({media, source}: {media: MediaKind; source: PlayableSource}) {
-    if (media === 'photo') return <PhotoView source={source} />;
-    if (media === 'video') return <VideoPlayerView source={source} />;
+function PlayableMedia({media, source, onOpen}: {media: MediaKind; source: PlayableSource; onOpen: OpenMedia}) {
+    if (media === 'photo') return <PhotoView source={source} onOpen={onOpen} />;
+    if (media === 'video') return <VideoPreview source={source} onOpen={onOpen} />;
     return <AudioPlayerView source={source} />;
 }
 
-function ServerMedia({media, mediaServerId}: {media: MediaKind; mediaServerId: string}) {
+function ServerMedia({media, mediaServerId, onOpen}: {media: MediaKind; mediaServerId: string; onOpen: OpenMedia}) {
     const online = useIsOnline();
     const source = useServerSource(mediaServerId);
 
@@ -128,15 +160,15 @@ function ServerMedia({media, mediaServerId}: {media: MediaKind; mediaServerId: s
     if (!source.data) {
         return null;
     }
-    return <PlayableMedia media={media} source={source.data} />;
+    return <PlayableMedia media={media} source={source.data} onOpen={onOpen} />;
 }
 
-function MediaContent({media, source}: {media: MediaKind; source: MediaSource}) {
+function MediaContent({media, source, onOpen}: {media: MediaKind; source: MediaSource; onOpen: OpenMedia}) {
     if ('local' in source) {
-        return <PlayableMedia media={media} source={{uri: mediaFile(source.local).uri}} />;
+        return <PlayableMedia media={media} source={{uri: mediaFile(source.local).uri}} onOpen={onOpen} />;
     }
     if ('server' in source) {
-        return <ServerMedia media={media} mediaServerId={source.server} />;
+        return <ServerMedia media={media} mediaServerId={source.server} onOpen={onOpen} />;
     }
     return <Text style={styles.mediaProblem}>{capitalized(MEDIA_NAMES[media])} not available</Text>;
 }
@@ -182,6 +214,7 @@ function OptionButtons({
 export type ChatBubbleActions = {
     onChooseOption: (questionId: string, optionNumber: number) => void;
     onChooseRecovery: (optionNumber: number) => void;
+    onOpenMedia: OpenMedia;
 };
 
 export function ChatBubble({item, actions}: {item: ChatItem; actions: ChatBubbleActions}) {
@@ -201,7 +234,15 @@ export function ChatBubble({item, actions}: {item: ChatItem; actions: ChatBubble
         case 'user_location':
             return (
                 <UserBubble at={item.at} mark={item.mark} subject="Location" notSaved={item.notSaved}>
-                    <LocationTile latitude={item.latitude} longitude={item.longitude} />
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Open the location"
+                        testID="open-location"
+                        onPress={() =>
+                            actions.onOpenMedia({media: 'location', latitude: item.latitude, longitude: item.longitude})
+                        }>
+                        <LocationTile latitude={item.latitude} longitude={item.longitude} />
+                    </Pressable>
                 </UserBubble>
             );
         case 'user_media':
@@ -211,7 +252,7 @@ export function ChatBubble({item, actions}: {item: ChatItem; actions: ChatBubble
                 </UserBubble>
             ) : (
                 <UserBubble at={item.at} mark={item.mark} subject={`The ${MEDIA_NAMES[item.media]}`}>
-                    <MediaContent media={item.media} source={item.source} />
+                    <MediaContent media={item.media} source={item.source} onOpen={actions.onOpenMedia} />
                 </UserBubble>
             );
         case 'bot_text':
@@ -245,49 +286,6 @@ export function ChatBubble({item, actions}: {item: ChatItem; actions: ChatBubble
                 </View>
             );
     }
-}
-
-function mediaKindOf(contentType: string): MediaKind {
-    if (contentType.startsWith('video/')) return 'video';
-    if (contentType.startsWith('audio/')) return 'audio';
-    return 'photo';
-}
-
-export function HistoryPointBubble({point}: {point: HistoryPoint}) {
-    const at = new Date(point.time).getTime();
-
-    return (
-        <View style={styles.historyGroup}>
-            <UserBubble at={at}>
-                <LocationTile latitude={point.latitude} longitude={point.longitude} />
-            </UserBubble>
-            {point.media && (
-                <UserBubble at={at}>
-                    <ServerMedia media={mediaKindOf(point.media.content_type)} mediaServerId={point.media.id} />
-                </UserBubble>
-            )}
-            {point.survey_answers.map((answer, index) => (
-                <View key={`${point.id}-${index}`} style={styles.historyAnswer}>
-                    <View style={styles.botBubble}>
-                        <Text style={styles.text}>{answer.question}</Text>
-                        {answer.options && answer.options.length > 0 && (
-                            <OptionButtons
-                                options={answer.options}
-                                chosen={answer.option_number ?? null}
-                                tappable={false}
-                                onChoose={() => undefined}
-                            />
-                        )}
-                    </View>
-                    {!(answer.options && answer.options.length > 0) && (
-                        <UserBubble at={at}>
-                            <Text style={styles.text}>{answer.answer}</Text>
-                        </UserBubble>
-                    )}
-                </View>
-            ))}
-        </View>
-    );
 }
 
 const styles = StyleSheet.create({
@@ -349,6 +347,23 @@ const styles = StyleSheet.create({
         height: 160,
         borderRadius: 8,
     },
+    playOverlay: {
+        ...StyleSheet.absoluteFill,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    playCircle: {
+        width: 48,
+        height: 48,
+        borderRadius: 24,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: colors.surface,
+    },
+    playIcon: {
+        width: 22,
+        height: 22,
+    },
     audioRow: {
         flexDirection: 'row',
         alignItems: 'center',
@@ -397,11 +412,5 @@ const styles = StyleSheet.create({
         flex: 1,
         color: colors.text,
         fontSize: 14,
-    },
-    historyGroup: {
-        marginVertical: 6,
-    },
-    historyAnswer: {
-        marginVertical: 2,
     },
 });

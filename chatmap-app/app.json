@@ -61,7 +61,8 @@
       "expo-sqlite",
       "expo-audio",
       "expo-video",
-      "expo-asset"
+      "expo-asset",
+      "@maplibre/maplibre-react-native"
     ],
     "experiments": {
       "typedRoutes": true,

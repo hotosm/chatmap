@@ -9,7 +9,6 @@ import {readDb, withTransaction} from '@/lib/db';
 import {deleteMediaFile} from '@/lib/files';
 
 import {
-    deleteExpiredConversations,
     markAnswerFailed,
     markAnswerSent,
     markLocationFailed,
@@ -43,8 +42,6 @@ type SentData = {serverGeneratedId: string} | {mediaServerId: string | null} | n
 
 export const SURVEY_CLOSED = 'survey_closed';
 export const SURVEY_TURNED_OFF_NOTICE = 'The survey for this map was turned off. You can keep mapping.';
-
-export const CONVERSATION_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
 
 const FIRST_RETRY_DELAY_MS = 5_000;
 const LONGEST_RETRY_DELAY_MS = 60_000;
@@ -279,10 +276,6 @@ function wakeSyncAtOnce(): void {
     cancelRetryTimer();
     consecutiveRetries = 0;
     wakeSync();
-}
-
-export async function deleteConversationsOlderThanAMonth(now: number = Date.now()): Promise<void> {
-    await withTransaction((db) => deleteExpiredConversations(db, now - CONVERSATION_KEPT_MS));
 }
 
 export function startSync(): () => void {

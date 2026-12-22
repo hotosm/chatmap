@@ -1,4 +1,4 @@
-import {useQuery} from '@tanstack/react-query';
+import {keepPreviousData, useQuery} from '@tanstack/react-query';
 import {requestRecordingPermissionsAsync} from 'expo-audio';
 import {Camera} from 'expo-camera';
 import {router, Stack, useLocalSearchParams} from 'expo-router';
@@ -12,62 +12,33 @@ import {allowedActions, INITIAL_CONVERSATION} from '@/features/bot/conversation'
 import {AudioRecorderBar, type AudioCapture} from '@/features/capture/audio-recorder';
 import {CameraModal, type CameraCapture} from '@/features/capture/camera-modal';
 import {sendChatInput, type ChatInput} from '@/features/chat/chat-actions';
-import {ChatBubble, HistoryPointBubble} from '@/features/chat/chat-bubbles';
+import {ChatBubble} from '@/features/chat/chat-bubbles';
 import {readChat} from '@/features/chat/chat-db';
-import {buildChatItems, type ChatItem} from '@/features/chat/chat-view';
-import {historyCutoff, historyPointsNotOnThePhone, useHistory} from '@/features/chat/history';
+import {buildChatItems} from '@/features/chat/chat-view';
 import {InputBar} from '@/features/chat/input-bar';
 import {LocationPicker} from '@/features/location/location-picker';
 import {nameOf} from '@/features/maps/maps';
-import type {HistoryPoint} from '@/lib/api';
+import {MediaViewer, type ViewableMedia} from '@/features/viewer/media-viewer';
 import {useIsOnline} from '@/lib/connectivity';
 import {localQueryOptions} from '@/lib/db';
 import {queryKeys} from '@/lib/query';
 
 export {RouteErrorBoundary as ErrorBoundary} from '@/components/ui';
 
-type ListEntry = {key: string; chatItem: ChatItem} | {key: string; historyPoint: HistoryPoint};
-
-function HistoryHeader({
-    online,
-    loading,
-    failed,
-    hasMore,
-    onLoadMore,
-}: {
-    online: boolean;
-    loading: boolean;
-    failed: boolean;
-    hasMore: boolean;
-    onLoadMore: () => void;
-}) {
-    if (!online) {
-        return <Text style={styles.historyNote}>History is not available offline.</Text>;
-    }
-    if (loading) {
-        return <ActivityIndicator style={styles.historyLoading} color={colors.primary} />;
-    }
-    if (!hasMore) {
-        return null;
-    }
-    return (
-        <Pressable onPress={onLoadMore} accessibilityRole="button" testID="load-more-history">
-            <Text style={styles.historyLink}>
-                {failed ? 'Could not load your history. Tap to retry.' : 'Tap to load more'}
-            </Text>
-        </Pressable>
-    );
-}
+const POINTS_PER_PAGE = 10;
 
 export default function MapChatScreen() {
     const {id: mapId} = useLocalSearchParams<{id: string}>();
     const online = useIsOnline();
     const headerHeight = useHeaderHeight();
-    const chat = useQuery(localQueryOptions(queryKeys.localChat(mapId), (db) => readChat(db, mapId)));
-    const [historyBefore] = useState(() => historyCutoff(Date.now()));
-    const history = useHistory(mapId, historyBefore);
+    const [shownPoints, setShownPoints] = useState(POINTS_PER_PAGE);
+    const chat = useQuery({
+        ...localQueryOptions([...queryKeys.localChat(mapId), shownPoints], (db) => readChat(db, mapId, shownPoints)),
+        placeholderData: keepPreviousData,
+    });
     const [pickingLocation, setPickingLocation] = useState(false);
     const [usingCamera, setUsingCamera] = useState(false);
+    const [viewing, setViewing] = useState<ViewableMedia | null>(null);
     const [recordingAudio, setRecordingAudio] = useState(false);
     const [busy, setBusy] = useState(false);
     const busyNow = useRef(false);
@@ -83,15 +54,7 @@ export default function MapChatScreen() {
         }
     }, [data]);
 
-    const entries = useMemo((): ListEntry[] => {
-        const chatEntries = buildChatItems(data?.rows ?? [], conversation)
-            .map((chatItem) => ({key: `chat-${chatItem.id}`, chatItem}))
-            .reverse();
-        const historyEntries = historyPointsNotOnThePhone(history.data?.pages, data?.serverPointIds ?? []).map(
-            (historyPoint) => ({key: `history-${historyPoint.id}`, historyPoint}),
-        );
-        return [...chatEntries, ...historyEntries];
-    }, [data, conversation, history.data]);
+    const items = useMemo(() => buildChatItems(data?.rows ?? [], conversation).reverse(), [data, conversation]);
 
     const send = async (input: ChatInput) => {
         if (busyNow.current) return;
@@ -133,21 +96,9 @@ export default function MapChatScreen() {
         setRecordingAudio(true);
     };
 
-    const loadMoreHistory = () => {
-        if (history.isFetching) return;
-        if (history.data) {
-            void history.fetchNextPage();
-        } else {
-            void history.refetch();
-        }
-    };
-
     if (!data) {
         return <ActivityIndicator style={styles.loading} color={colors.primary} />;
     }
-
-    const hasMessages = data.rows.length > 0;
-    const hasMoreHistory = history.data ? history.hasNextPage : hasMessages;
 
     return (
         <View style={styles.screen}>
@@ -156,33 +107,29 @@ export default function MapChatScreen() {
                 <FlatList
                     testID="chat"
                     inverted
-                    data={entries}
-                    keyExtractor={(entry) => entry.key}
+                    data={items}
+                    keyExtractor={(item) => item.id}
                     keyboardShouldPersistTaps="handled"
-                    renderItem={({item}) =>
-                        'chatItem' in item ? (
-                            <ChatBubble
-                                item={item.chatItem}
-                                actions={{
-                                    onChooseOption: (questionId, optionNumber) =>
-                                        void send({type: 'choose_option', question_id: questionId, option_number: optionNumber}),
-                                    onChooseRecovery: (optionNumber) =>
-                                        void send({type: 'choose_recovery_option', option_number: optionNumber}),
-                                }}
-                            />
-                        ) : (
-                            <HistoryPointBubble point={item.historyPoint} />
-                        )
-                    }
+                    renderItem={({item}) => (
+                        <ChatBubble
+                            item={item}
+                            actions={{
+                                onChooseOption: (questionId, optionNumber) =>
+                                    void send({type: 'choose_option', question_id: questionId, option_number: optionNumber}),
+                                onChooseRecovery: (optionNumber) =>
+                                    void send({type: 'choose_recovery_option', option_number: optionNumber}),
+                                onOpenMedia: setViewing,
+                            }}
+                        />
+                    )}
                     ListFooterComponent={
-                        hasMessages ? (
-                            <HistoryHeader
-                                online={online}
-                                loading={history.isFetching}
-                                failed={history.isError}
-                                hasMore={hasMoreHistory || history.isError}
-                                onLoadMore={loadMoreHistory}
-                            />
+                        data.hasOlder ? (
+                            <Pressable
+                                onPress={() => setShownPoints((shown) => shown + POINTS_PER_PAGE)}
+                                accessibilityRole="button"
+                                testID="load-more-history">
+                                <Text style={styles.loadMore}>Tap to load more</Text>
+                            </Pressable>
                         ) : null
                     }
                 />
@@ -209,6 +156,7 @@ export default function MapChatScreen() {
                     )}
                 </View>
             </KeyboardAvoidingView>
+            <MediaViewer item={viewing} onClose={() => setViewing(null)} />
             <CameraModal
                 visible={usingCamera}
                 onClose={() => setUsingCamera(false)}
@@ -238,16 +186,7 @@ const styles = StyleSheet.create({
     loading: {
         flex: 1,
     },
-    historyNote: {
-        padding: 12,
-        color: colors.textMuted,
-        fontSize: 13,
-        textAlign: 'center',
-    },
-    historyLoading: {
-        padding: 12,
-    },
-    historyLink: {
+    loadMore: {
         padding: 12,
         color: colors.accent,
         fontSize: 14,
