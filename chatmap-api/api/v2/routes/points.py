@@ -1,6 +1,7 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Response
+from pydantic import AwareDatetime
 
 from api.v2.credentials import (
     RequestCredentials,
@@ -64,8 +65,9 @@ async def list_points(
         map_id: str,
         contributor: HistoryContributor,
         cursor: str | None = None,
+        before: AwareDatetime | None = None,
 ) -> HistoryResponse:
-    page = await call_store(PointStore.contributor_points(map_id, contributor, cursor))
+    page = await call_store(PointStore.contributor_points(map_id, contributor, cursor, before))
     point_ids = [point.id for point in page.points]
     answers = await call_store(SurveyResponsesStore.responses_for_points(map_id, point_ids, include_details=True))
 

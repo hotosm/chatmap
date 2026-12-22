@@ -1,7 +1,7 @@
 import type {ErrorBoundaryProps} from 'expo-router';
 import {router} from 'expo-router';
 import {useState} from 'react';
-import {Alert, FlatList, RefreshControl, StyleSheet, Text, View} from 'react-native';
+import {Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 
 import {colors} from '@/components/theme';
@@ -16,10 +16,14 @@ export function ErrorBoundary({retry}: ErrorBoundaryProps) {
 
 function MapRow({map}: {map: MapListItem}) {
     return (
-        <View testID={`map-item-${map.id}`} style={styles.row}>
+        <Pressable
+            testID={`map-item-${map.id}`}
+            accessibilityRole="button"
+            onPress={() => router.push({pathname: '/map/[id]', params: {id: map.id}})}
+            style={({pressed}) => [styles.row, pressed && styles.rowPressed]}>
             <Text style={styles.mapName}>{nameOf(map.name)}</Text>
             <Text style={styles.nickname}>Contributing as {map.nickname}</Text>
-        </View>
+        </Pressable>
     );
 }
 
@@ -101,6 +105,9 @@ const styles = StyleSheet.create({
         paddingVertical: 14,
         borderBottomWidth: StyleSheet.hairlineWidth,
         borderBottomColor: colors.border,
+    },
+    rowPressed: {
+        backgroundColor: colors.surface,
     },
     mapName: {
         color: colors.text,

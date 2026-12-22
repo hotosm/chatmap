@@ -44,10 +44,10 @@ type SentData = {serverGeneratedId: string} | {mediaServerId: string | null} | n
 export const SURVEY_CLOSED = 'survey_closed';
 export const SURVEY_TURNED_OFF_NOTICE = 'The survey for this map was turned off. You can keep mapping.';
 
+export const CONVERSATION_KEPT_MS = 30 * 24 * 60 * 60 * 1000;
+
 const FIRST_RETRY_DELAY_MS = 5_000;
 const LONGEST_RETRY_DELAY_MS = 60_000;
-const DAYS_A_CONVERSATION_IS_KEPT = 30;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 export function nextPart(queue: readonly QueuePoint[]): NextPart | null {
     for (const point of queue) {
@@ -282,7 +282,7 @@ function wakeSyncAtOnce(): void {
 }
 
 export async function deleteConversationsOlderThanAMonth(now: number = Date.now()): Promise<void> {
-    await withTransaction((db) => deleteExpiredConversations(db, now - DAYS_A_CONVERSATION_IS_KEPT * DAY_MS));
+    await withTransaction((db) => deleteExpiredConversations(db, now - CONVERSATION_KEPT_MS));
 }
 
 export function startSync(): () => void {

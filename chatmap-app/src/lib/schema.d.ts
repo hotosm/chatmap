@@ -574,6 +574,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string | null;
+                before?: string | null;
             };
             header?: {
                 authorization?: string | null;

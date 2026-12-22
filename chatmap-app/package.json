@@ -46,6 +46,7 @@
     "eslint-config-expo": "~57.0.2",
     "jest": "~29.7.0",
     "jest-expo": "~57.0.6",
+    "leaflet": "^1.9.4",
     "openapi-typescript": "^7.13.0",
     "typescript": "~6.0.3"
   },
@@ -58,7 +59,8 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "generate:api": "(cd ../chatmap-api && uv run python export_openapi.py) && REDOCLY_TELEMETRY=off REDOCLY_SUPPRESS_NOTIFICATIONS=true redocly bundle app --config app-api.redocly.yaml -o node_modules/.cache/chatmap-api/app-openapi.json && openapi-typescript node_modules/.cache/chatmap-api/app-openapi.json -o src/lib/schema.d.ts",
-    "test": "jest"
+    "test": "jest",
+    "vendor:leaflet": "node scripts/vendor-leaflet.mjs"
   },
   "jest": {
     "preset": "jest-expo",

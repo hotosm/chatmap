@@ -83,6 +83,7 @@ export default function RootLayout() {
                 <Stack.Screen name="scan" options={{title: 'Scan invitation'}} />
                 <Stack.Screen name="join" options={{title: 'Join a map'}} />
                 <Stack.Screen name="error" options={{title: 'ChatMap'}} />
+                <Stack.Screen name="map/[id]" options={{title: ''}} />
             </Stack>
         </QueryClientProvider>
     );

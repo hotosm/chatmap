@@ -339,7 +339,16 @@ async def test_list_points_asks_the_store_with_the_map_the_contributor_and_the_c
     with _patch_history(return_value=HistoryPage(points=[], next=None)) as store:
         await list_points(map_id="map-1", contributor=_CONTRIBUTOR, cursor="abc")
 
-    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, "abc")
+    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, "abc", None)
+
+
+async def test_list_points_asks_the_store_only_for_points_before_the_given_time():
+    before = datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
+
+    with _patch_history(return_value=HistoryPage(points=[], next=None)) as store:
+        await list_points(map_id="map-1", contributor=_CONTRIBUTOR, cursor=None, before=before)
+
+    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, None, before)
 
 
 @pytest.mark.parametrize("error, status_code", [
@@ -366,7 +375,7 @@ def test_http_list_points_with_a_contributor_secret_returns_the_page():
     assert response.json()["points"][0]["time"] == "2026-10-20T14:03:11Z"
     assert response.json()["next"] is None
     active_in.assert_awaited_once_with("map-1", _AS_CONTRIBUTOR)
-    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, "abc")
+    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, "abc", None)
 
 
 def test_http_list_points_without_a_cursor_asks_for_the_first_page():
@@ -374,7 +383,32 @@ def test_http_list_points_without_a_cursor_asks_for_the_first_page():
             _patch_history(return_value=HistoryPage(points=[], next=None)) as store:
         _client().get("/v2/maps/map-1/points", headers={"Authorization": f"Contributor {_SECRET}"})
 
-    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, None)
+    store.assert_awaited_once_with("map-1", _CONTRIBUTOR, None, None)
+
+
+def test_http_list_points_reads_before_as_a_time_with_its_zone():
+    with _patch_active(return_value=_CONTRIBUTOR), \
+            _patch_history(return_value=HistoryPage(points=[], next=None)) as store:
+        response = _client().get(
+            "/v2/maps/map-1/points?before=2026-11-21T09:00:00-03:00",
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 200
+    asked_before = store.await_args.args[3]
+    assert asked_before == datetime(2026, 11, 21, 12, 0, tzinfo=timezone.utc)
+
+
+def test_http_list_points_rejects_a_before_without_a_time_zone():
+    with _patch_active(return_value=_CONTRIBUTOR), \
+            _patch_history(return_value=HistoryPage(points=[], next=None)) as store:
+        response = _client().get(
+            "/v2/maps/map-1/points?before=2026-11-21T09:00:00",
+            headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 422
+    store.assert_not_awaited()
 
 
 def test_http_list_points_answers_forbidden_to_a_secret_that_is_not_an_active_contributor():

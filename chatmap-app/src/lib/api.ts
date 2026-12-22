@@ -319,8 +319,11 @@ export async function addSurveyAnswer(
     );
 }
 
-export async function listMapPoints(mapId: string, cursor: string | null = null): Promise<ApiResult<HistoryPage>> {
+export type HistoryRequest = {before: string; cursor: string | null};
+
+export async function listMapPoints(mapId: string, page: HistoryRequest): Promise<ApiResult<HistoryPage>> {
     const headers = await contributorHeaders();
+    const query = page.cursor ? {before: page.before, cursor: page.cursor} : {before: page.before};
 
     return request(
         REQUEST_TIMEOUT_MS,
@@ -334,7 +337,7 @@ export async function listMapPoints(mapId: string, cursor: string | null = null)
         },
         (signal) =>
             apiClient().GET('/v2/maps/{map_id}/points', {
-                params: {path: {map_id: mapId}, query: cursor ? {cursor} : {}},
+                params: {path: {map_id: mapId}, query},
                 headers,
                 signal,
                 parseAs: 'text',
