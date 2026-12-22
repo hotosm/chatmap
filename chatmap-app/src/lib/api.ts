@@ -256,7 +256,7 @@ export async function uploadMedia(
     serverGeneratedPointId: string,
     mediaFileName: string,
     capturedAtIso: string,
-): Promise<ApiResult<{mediaServerId: string | null}>> {
+): Promise<ApiResult<{mediaServerId: string}>> {
     const file = mediaFile(mediaFileName);
 
     if (!file.exists) {
@@ -264,7 +264,7 @@ export async function uploadMedia(
     }
 
     const headers = await contributorHeaders();
-    const result = await request(
+    return request(
         FILE_TIMEOUT_MS,
         [200, 201],
         (body) => {
@@ -272,7 +272,7 @@ export async function uploadMedia(
             if (!data?.id) {
                 throw new Error('Malformed media response');
             }
-            return {mediaServerId: data.id as string | null};
+            return {mediaServerId: data.id};
         },
         (signal) =>
             apiClient().POST('/v2/points/{point_id}/media', {
@@ -290,12 +290,6 @@ export async function uploadMedia(
                 parseAs: 'text',
             }),
     );
-
-    if (!result.ok && result.kind === 'failed' && result.code === 'media_already_attached') {
-        return {ok: true, data: {mediaServerId: null}};
-    }
-
-    return result;
 }
 
 export async function addSurveyAnswer(

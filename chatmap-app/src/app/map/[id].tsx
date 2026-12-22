@@ -1,12 +1,16 @@
 import {useQuery} from '@tanstack/react-query';
+import {requestRecordingPermissionsAsync} from 'expo-audio';
+import {Camera} from 'expo-camera';
 import {router, Stack, useLocalSearchParams} from 'expo-router';
 import {useHeaderHeight} from 'expo-router/react-navigation';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View} from 'react-native';
-import {SafeAreaView} from 'react-native-safe-area-context';
 
 import {colors} from '@/components/theme';
+import {showPermissionAlert} from '@/components/ui';
 import {allowedActions, INITIAL_CONVERSATION} from '@/features/bot/conversation';
+import {AudioRecorderBar, type AudioCapture} from '@/features/capture/audio-recorder';
+import {CameraModal, type CameraCapture} from '@/features/capture/camera-modal';
 import {sendChatInput, type ChatInput} from '@/features/chat/chat-actions';
 import {ChatBubble, HistoryPointBubble} from '@/features/chat/chat-bubbles';
 import {readChat} from '@/features/chat/chat-db';
@@ -63,6 +67,8 @@ export default function MapChatScreen() {
     const [historyBefore] = useState(() => historyCutoff(Date.now()));
     const history = useHistory(mapId, historyBefore);
     const [pickingLocation, setPickingLocation] = useState(false);
+    const [usingCamera, setUsingCamera] = useState(false);
+    const [recordingAudio, setRecordingAudio] = useState(false);
     const [busy, setBusy] = useState(false);
     const busyNow = useRef(false);
 
@@ -92,7 +98,10 @@ export default function MapChatScreen() {
         busyNow.current = true;
         setBusy(true);
         try {
-            await sendChatInput(mapId, input);
+            const outcome = await sendChatInput(mapId, input);
+            if (outcome.mediaNotAttached && input.type === 'media') {
+                Alert.alert('Not attached', `The ${input.media} could not be attached.`);
+            }
         } catch (error) {
             console.warn('Could not record the message', error);
             Alert.alert('Could not send', 'Something went wrong. Try again.');
@@ -100,6 +109,28 @@ export default function MapChatScreen() {
             busyNow.current = false;
             setBusy(false);
         }
+    };
+
+    const sendCapture = (capture: CameraCapture | AudioCapture) => {
+        void send({type: 'media', media: capture.media, captureUri: capture.uri, capturedAt: capture.capturedAt});
+    };
+
+    const openCamera = async () => {
+        const permission = await Camera.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+            showPermissionAlert('camera', permission.canAskAgain);
+            return;
+        }
+        setUsingCamera(true);
+    };
+
+    const startRecordingAudio = async () => {
+        const permission = await requestRecordingPermissionsAsync();
+        if (!permission.granted) {
+            showPermissionAlert('microphone', permission.canAskAgain);
+            return;
+        }
+        setRecordingAudio(true);
     };
 
     const loadMoreHistory = () => {
@@ -119,7 +150,7 @@ export default function MapChatScreen() {
     const hasMoreHistory = history.data ? history.hasNextPage : hasMessages;
 
     return (
-        <SafeAreaView edges={['bottom']} style={styles.screen}>
+        <View style={styles.screen}>
             <Stack.Screen options={{title: nameOf(data.mapName)}} />
             <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
                 <FlatList
@@ -156,16 +187,36 @@ export default function MapChatScreen() {
                     }
                 />
                 <View>
-                    <InputBar
-                        allowed={allowedActions(conversation, currentBot)}
-                        withBot={withBot}
-                        busy={busy}
-                        onSendText={(text) => void send({type: 'text', text})}
-                        onShareLocation={() => setPickingLocation(true)}
-                        onSkipMedia={() => void send({type: 'skip_media'})}
-                    />
+                    {recordingAudio ? (
+                        <AudioRecorderBar
+                            onRecorded={(capture) => {
+                                setRecordingAudio(false);
+                                sendCapture(capture);
+                            }}
+                            onDiscarded={() => setRecordingAudio(false)}
+                        />
+                    ) : (
+                        <InputBar
+                            allowed={allowedActions(conversation, currentBot)}
+                            withBot={withBot}
+                            busy={busy}
+                            onSendText={(text) => void send({type: 'text', text})}
+                            onShareLocation={() => setPickingLocation(true)}
+                            onSkipMedia={() => void send({type: 'skip_media'})}
+                            onTakePhotoOrVideo={() => void openCamera()}
+                            onRecordAudio={() => void startRecordingAudio()}
+                        />
+                    )}
                 </View>
             </KeyboardAvoidingView>
+            <CameraModal
+                visible={usingCamera}
+                onClose={() => setUsingCamera(false)}
+                onCaptured={(capture) => {
+                    setUsingCamera(false);
+                    sendCapture(capture);
+                }}
+            />
             <LocationPicker
                 visible={pickingLocation}
                 online={online}
@@ -175,7 +226,7 @@ export default function MapChatScreen() {
                     void send({type: 'location', latitude: coordinates.latitude, longitude: coordinates.longitude});
                 }}
             />
-        </SafeAreaView>
+        </View>
     );
 }
 
@@ -198,7 +249,7 @@ const styles = StyleSheet.create({
     },
     historyLink: {
         padding: 12,
-        color: colors.primary,
+        color: colors.accent,
         fontSize: 14,
         textAlign: 'center',
     },

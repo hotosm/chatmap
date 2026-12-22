@@ -2,7 +2,7 @@ import {INITIAL_CONVERSATION, type ConversationState} from '@/features/bot/conve
 import type {ChatRow, MessagePayload} from '@/features/chat/chat-db';
 import {buildChatItems, reasonText} from '@/features/chat/chat-view';
 import {historyCutoff, historyPointsNotOnThePhone} from '@/features/chat/history';
-import {mapPage, parseCenterMessage, tileOf} from '@/features/location/map-page';
+import {centeredTiles, mapPage, parseCenterMessage} from '@/features/location/map-page';
 import type {AppBot, HistoryPage} from '@/lib/api';
 
 jest.mock('@/features/maps/maps', () => ({serverMapsQuery: {queryKey: ['server', 'maps']}}));
@@ -179,11 +179,24 @@ describe('map page', () => {
         expect(parseCenterMessage('not json')).toBeNull();
     });
 
-    it('finds the tile of a place and where the place falls inside it', () => {
-        const tile = tileOf({latitude: 0, longitude: 0}, 1);
+    it('places four tiles so the point falls in the middle of the map shown', () => {
+        const tiles = centeredTiles({latitude: 0, longitude: 0}, 1, 200);
 
-        expect(tile.url).toBe('https://tile.openstreetmap.org/1/1/1.png');
-        expect(tile.offsetX).toBeCloseTo(0);
-        expect(tile.offsetY).toBeCloseTo(0);
+        expect(tiles).toHaveLength(4);
+        expect(tiles).toContainEqual({url: 'https://tile.openstreetmap.org/1/1/1.png', left: 100, top: 100});
+        expect(tiles).toContainEqual({url: 'https://tile.openstreetmap.org/1/0/0.png', left: -156, top: -156});
+    });
+
+    it('takes the neighbour tile on the side the point is closer to', () => {
+        const nearTheRightEdge = centeredTiles({latitude: -34.6, longitude: -58.37}, 16, 200);
+        const columns = new Set(nearTheRightEdge.map((tile) => tile.url.split('/')[4]));
+
+        expect(columns.size).toBe(2);
+        for (const tile of nearTheRightEdge) {
+            expect(tile.left).toBeLessThan(200);
+            expect(tile.left + 256).toBeGreaterThan(0);
+            expect(tile.top).toBeLessThan(200);
+            expect(tile.top + 256).toBeGreaterThan(0);
+        }
     });
 });

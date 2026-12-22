@@ -11,7 +11,7 @@ from sqlalchemy.dialects import postgresql
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from db import Map, MapMember, SharePermission
-from results.error import MapNotFound, NotAuthorized, PointAlreadyHasMedia, StoreUnavailable, UnsupportedMediaType
+from results.error import MapNotFound, NotAuthorized, StoreUnavailable, UnsupportedMediaType
 from store.contributors.authorization import Owner
 from store.credentials import Credentials
 from store.media.model import Media
@@ -143,7 +143,7 @@ async def test_add_rejects_a_point_that_does_not_exist(s3):
 
 async def test_add_lets_the_owner_attach_to_a_point_of_a_contributor(s3):
     with _patch_scope(_db_row(_point(contributor_id="c-9")), MagicMock()):
-        media = await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
+        media = (await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)).media
 
     assert media.point_id == "p-1"
 
@@ -156,19 +156,34 @@ async def test_add_rejects_an_unsupported_file_type(s3):
     s3.put.assert_not_awaited()
 
 
-async def test_add_rejects_a_point_that_already_has_media(s3):
-    with _patch_scope(_db_row(_point(media_id="media-1"))):
-        with pytest.raises(PointAlreadyHasMedia):
-            await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
+def _db_with_media_of_point(media):
+    db = MagicMock()
+    db.execute.return_value.scalar_one_or_none.return_value = media
+    return db
 
+
+async def test_add_answers_with_the_media_a_point_already_has(s3):
+    existing = _media()
+
+    with _patch_scope(_db_row(_point(media_id="media-1")), _db_with_media_of_point(existing)):
+        attachment = await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
+
+    assert attachment.media is existing
+    assert attachment.created is False
     s3.put.assert_not_awaited()
+
+
+async def test_add_reports_the_store_unavailable_when_the_media_of_the_point_vanished(s3):
+    with _patch_scope(_db_row(_point(media_id="media-1")), _db_with_media_of_point(None)):
+        with pytest.raises(StoreUnavailable):
+            await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
 
 
 async def test_add_uploads_the_file_and_saves_the_media(s3):
     save_db = MagicMock()
 
     with _patch_scope(_db_row(_point()), save_db):
-        media = await MediaStore.add_media("p-1", _OWNER, "Photo.JPG", b"data", _CAPTURED_AT)
+        media = (await MediaStore.add_media("p-1", _OWNER, "Photo.JPG", b"data", _CAPTURED_AT)).media
 
     assert media.point_id == "p-1"
     assert media.storage_key == f"{media.id}.jpg"
@@ -181,7 +196,7 @@ async def test_add_uploads_the_file_and_saves_the_media(s3):
 
 async def test_add_accepts_a_video_recorded_on_ios(s3):
     with _patch_scope(_db_row(_point()), MagicMock()):
-        media = await MediaStore.add_media("p-1", _OWNER, "clip.mov", b"data", _CAPTURED_AT)
+        media = (await MediaStore.add_media("p-1", _OWNER, "clip.mov", b"data", _CAPTURED_AT)).media
 
     assert media.storage_key == f"{media.id}.mov"
     assert media.content_type == "video/quicktime"
@@ -189,7 +204,7 @@ async def test_add_accepts_a_video_recorded_on_ios(s3):
 
 async def test_add_saves_the_capture_time_in_utc(s3):
     with _patch_scope(_db_row(_point()), MagicMock()):
-        media = await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
+        media = (await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)).media
 
     assert media.captured_at == datetime(2026, 10, 20, 18, 12)
 
@@ -205,14 +220,16 @@ async def test_add_saves_nothing_when_the_upload_fails(s3):
     save_db.add.assert_not_called()
 
 
-async def test_add_loses_a_race_for_the_same_point(s3):
+async def test_add_answers_with_the_media_that_won_a_race_for_the_same_point(s3):
     save_db = MagicMock()
     save_db.commit.side_effect = IntegrityError("INSERT", {}, UniqueViolation())
+    winner = _media()
 
-    with _patch_scope(_db_row(_point()), save_db):
-        with pytest.raises(PointAlreadyHasMedia):
-            await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
+    with _patch_scope(_db_row(_point()), save_db, _db_with_media_of_point(winner)):
+        attachment = await MediaStore.add_media("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
 
+    assert attachment.media is winner
+    assert attachment.created is False
     s3.discard.assert_awaited_once_with(s3.put.await_args.args[0])
 
 
@@ -246,6 +263,10 @@ async def test_add_reports_the_store_unavailable_when_the_point_lookup_fails(s3)
 
 async def _add_as_contributor(filename="photo.jpg", captured_at=_CAPTURED_AT):
     return await MediaStore.add_media("p-1", _contributor("c-1"), filename, b"data", captured_at)
+
+
+async def _media_added_as_contributor(filename="photo.jpg", captured_at=_CAPTURED_AT):
+    return (await _add_as_contributor(filename, captured_at)).media
 
 
 async def test_contributor_add_rejects_a_point_that_does_not_exist(s3):
@@ -285,7 +306,7 @@ async def test_contributor_add_accepts_a_capture_time_in_the_future(s3):
     future = datetime.now(timezone.utc) + timedelta(days=1)
 
     with _patch_scope(_db_row(_point(contributor_id="c-1")), MagicMock()):
-        media = await _add_as_contributor(captured_at=future)
+        media = await _media_added_as_contributor(captured_at=future)
 
     assert media.point_id == "p-1"
 
@@ -298,19 +319,29 @@ async def test_contributor_add_rejects_an_unsupported_file_type(s3):
     s3.put.assert_not_awaited()
 
 
-async def test_contributor_add_rejects_a_point_that_already_has_media(s3):
-    with _patch_scope(_db_row(_point(contributor_id="c-1", media_id="media-1"))):
-        with pytest.raises(PointAlreadyHasMedia):
-            await _add_as_contributor()
+async def test_contributor_add_answers_with_the_media_their_point_already_has(s3):
+    existing = _media()
 
+    with _patch_scope(_db_row(_point(contributor_id="c-1", media_id="media-1")), _db_with_media_of_point(existing)):
+        attachment = await _add_as_contributor()
+
+    assert attachment.media is existing
+    assert attachment.created is False
     s3.put.assert_not_awaited()
+
+
+async def test_contributor_add_says_the_media_is_new_when_it_saves_it(s3):
+    with _patch_scope(_db_row(_point(contributor_id="c-1")), MagicMock()):
+        attachment = await _add_as_contributor()
+
+    assert attachment.created is True
 
 
 async def test_contributor_add_uploads_the_file_and_saves_the_media_for_their_own_point(s3):
     save_db = MagicMock()
 
     with _patch_scope(_db_row(_point(contributor_id="c-1")), save_db):
-        media = await _add_as_contributor("Photo.JPG")
+        media = await _media_added_as_contributor("Photo.JPG")
 
     assert media.point_id == "p-1"
     assert media.content_type == "image/jpeg"

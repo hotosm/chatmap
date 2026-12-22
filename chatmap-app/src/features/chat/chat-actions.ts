@@ -4,6 +4,7 @@ import type {SQLiteDatabase} from 'expo-sqlite';
 import {
     stepConversation,
     type ConversationInput,
+    type ConversationState,
     type MediaKind,
     type Order,
     type StepResult,
@@ -35,7 +36,29 @@ function toEngineInput(input: ChatInput): ConversationInput {
     }
 }
 
-function userPayload(input: ChatInput, result: StepResult): MessagePayload | null {
+export function numbered(optionNumber: number, label: string): string {
+    return `${optionNumber}. ${label}`;
+}
+
+function recoveryChoiceText(input: ChatInput, before: ConversationState, after: ConversationState): string | null {
+    if (before.step !== 'waiting_recovery' || after.step === 'waiting_recovery' || before.bot === null) return null;
+
+    const optionNumber =
+        input.type === 'choose_recovery_option'
+            ? input.option_number
+            : input.type === 'text'
+              ? Number(input.text.trim())
+              : null;
+    const labels = [before.bot.max_attempts.to_cancel, before.bot.max_attempts.to_restart];
+    const label = optionNumber === null ? undefined : labels[optionNumber - 1];
+
+    return label === undefined || optionNumber === null ? null : numbered(optionNumber, label);
+}
+
+function userPayload(input: ChatInput, before: ConversationState, result: StepResult): MessagePayload | null {
+    const recoveryChoice = recoveryChoiceText(input, before, result.state);
+    if (recoveryChoice !== null) return {kind: 'text', text: recoveryChoice};
+
     if (result.bubble === 'none') return null;
 
     const recorded = result.orders.find((order) => order.type === 'record_answer');
@@ -43,11 +66,15 @@ function userPayload(input: ChatInput, result: StepResult): MessagePayload | nul
 
     switch (input.type) {
         case 'text':
-            return recorded
-                ? {kind: 'answer', text: input.text, questionId: recorded.question_id}
-                : {kind: 'text', text: input.text};
         case 'choose_option':
-            return recorded ? {kind: 'answer', text: recorded.answer, questionId: recorded.question_id} : null;
+            if (!recorded) {
+                return input.type === 'text' ? {kind: 'text', text: input.text} : null;
+            }
+            return {
+                kind: 'answer',
+                text: recorded.option_number === null ? recorded.answer : numbered(recorded.option_number, recorded.answer),
+                questionId: recorded.question_id,
+            };
         case 'location':
             return {kind: 'location', latitude: input.latitude, longitude: input.longitude, notSaved};
         case 'media':
@@ -133,12 +160,16 @@ async function applyOrder(context: StepContext, order: Order): Promise<boolean> 
     }
 }
 
+type RecordedStep = {mediaAttached: boolean; ignored: boolean};
+
+export type ChatInputOutcome = {mediaNotAttached: boolean};
+
 async function recordStep(
     db: SQLiteDatabase,
     mapId: string,
     input: ChatInput,
     mediaFileName: string | null,
-): Promise<boolean> {
+): Promise<RecordedStep> {
     const row = await readConversation(db, mapId);
     const result = stepConversation(row.conversation, toEngineInput(input), await readMapBot(db, mapId));
     const createsPoint = result.orders.some((order) => order.type === 'create_point');
@@ -152,7 +183,7 @@ async function recordStep(
         mediaAttached = (await applyOrder(context, order)) || mediaAttached;
     }
 
-    const userMessage = userPayload(input, result);
+    const userMessage = userPayload(input, row.conversation, result);
     if (userMessage) {
         await insertMessage(db, {mapId, pointAppId, sender: 'user', payload: userMessage, createdAt: now});
     }
@@ -165,20 +196,21 @@ async function recordStep(
         pointAppId: result.state.hasPoint ? pointAppId : null,
     });
 
-    return mediaAttached;
+    return {mediaAttached, ignored: result.bubble === 'none' && result.botSays.length === 0};
 }
 
-export async function sendChatInput(mapId: string, input: ChatInput): Promise<void> {
+export async function sendChatInput(mapId: string, input: ChatInput): Promise<ChatInputOutcome> {
     const mediaFileName = input.type === 'media' ? await adoptCapture(input.captureUri, input.media) : null;
-    let mediaAttached = false;
+    let recorded: RecordedStep = {mediaAttached: false, ignored: false};
 
     try {
-        mediaAttached = await withTransaction((db) => recordStep(db, mapId, input, mediaFileName));
+        recorded = await withTransaction((db) => recordStep(db, mapId, input, mediaFileName));
     } finally {
-        if (mediaFileName !== null && !mediaAttached) {
+        if (mediaFileName !== null && !recorded.mediaAttached) {
             deleteMediaFile(mediaFileName);
         }
     }
 
     wakeSync();
+    return {mediaNotAttached: input.type === 'media' && recorded.ignored};
 }

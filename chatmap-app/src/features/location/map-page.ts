@@ -55,17 +55,31 @@ export function parseCenterMessage(data: string): Coordinates | null {
     }
 }
 
-export function tileOf({latitude, longitude}: Coordinates, zoom: number) {
+export type PlacedTile = {url: string; left: number; top: number};
+
+function tileUrl(zoom: number, x: number, y: number): string {
+    return OSM_TILE_URL.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y));
+}
+
+export function centeredTiles({latitude, longitude}: Coordinates, zoom: number, windowSize: number): PlacedTile[] {
     const tiles = 2 ** zoom;
     const radians = (latitude * Math.PI) / 180;
-    const exactX = ((longitude + 180) / 360) * tiles;
-    const exactY = ((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) * tiles;
-    const x = Math.floor(exactX);
-    const y = Math.floor(exactY);
+    const pointX = ((longitude + 180) / 360) * tiles * TILE_SIZE;
+    const pointY = ((1 - Math.log(Math.tan(radians) + 1 / Math.cos(radians)) / Math.PI) / 2) * tiles * TILE_SIZE;
+    const tileX = Math.floor(pointX / TILE_SIZE);
+    const tileY = Math.floor(pointY / TILE_SIZE);
+    const neighbourX = pointX - tileX * TILE_SIZE < TILE_SIZE / 2 ? tileX - 1 : tileX + 1;
+    const neighbourY = pointY - tileY * TILE_SIZE < TILE_SIZE / 2 ? tileY - 1 : tileY + 1;
+    const windowLeft = pointX - windowSize / 2;
+    const windowTop = pointY - windowSize / 2;
 
-    return {
-        url: OSM_TILE_URL.replace('{z}', String(zoom)).replace('{x}', String(x)).replace('{y}', String(y)),
-        offsetX: (exactX - x) * TILE_SIZE,
-        offsetY: (exactY - y) * TILE_SIZE,
-    };
+    return [tileX, neighbourX].flatMap((x) =>
+        [tileY, neighbourY]
+            .filter((y) => y >= 0 && y < tiles)
+            .map((y) => ({
+                url: tileUrl(zoom, ((x % tiles) + tiles) % tiles, y),
+                left: x * TILE_SIZE - windowLeft,
+                top: y * TILE_SIZE - windowTop,
+            })),
+    );
 }

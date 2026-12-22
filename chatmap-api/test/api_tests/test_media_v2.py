@@ -4,17 +4,18 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from fastapi import FastAPI, HTTPException, UploadFile
+from fastapi import FastAPI, HTTPException, Response, UploadFile
 from fastapi.testclient import TestClient
 from hotosm_auth_fastapi import get_current_user_optional
 
 from api.v2 import router as v2_router
 from api.v2.routes.media import add_media, list_map_media, media_uploader, read_media
-from results.error import MapNotFound, NotAuthorized, PointAlreadyHasMedia, StoreUnavailable, UnsupportedMediaType
+from results.error import MapNotFound, NotAuthorized, StoreUnavailable, UnsupportedMediaType
 from settings import API_URL
 from store.contributors.authorization import Owner
 from store.credentials import Credentials
 from store.media.model import Media
+from store.media.store import MediaAttachment
 
 _CAPTURED_AT = datetime(2026, 10, 20, 15, 12, tzinfo=timezone(timedelta(hours=-3)))
 _SECRET = "A" * 43
@@ -35,6 +36,10 @@ def _file(filename: str | None = "photo.jpg", data=b"data"):
 def _media():
     return Media(id="media-1", point_id="p-1", storage_key="media-1.jpg", content_type="image/jpeg", size=4,
                  captured_at=datetime(2026, 10, 20, 18, 12))
+
+
+def _attachment(created=True):
+    return MediaAttachment(media=_media(), created=created)
 
 
 def _body(chunks=(b"da", b"ta")):
@@ -78,9 +83,16 @@ async def test_the_uploader_maps_store_errors_to_http(error, status_code):
 
 # ---- POST /v2/points/{point_id}/media ----
 
+async def _add(uploader=_OWNER, file=None, response=None):
+    return await add_media(
+        point_id="p-1", file=file or _file(), captured_at=_CAPTURED_AT, uploader=uploader,
+        response=response or Response(),
+    )
+
+
 async def test_add_returns_the_media_with_its_v2_url():
-    with _patch_store("add_media", return_value=_media()) as store:
-        result = await add_media(point_id="p-1", file=_file(), captured_at=_CAPTURED_AT, uploader=_OWNER)
+    with _patch_store("add_media", return_value=_attachment()) as store:
+        result = await _add()
 
     store.assert_awaited_once_with("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
     assert result.id == "media-1"
@@ -90,16 +102,26 @@ async def test_add_returns_the_media_with_its_v2_url():
     assert result.captured_at == datetime(2026, 10, 20, 18, 12, tzinfo=timezone.utc)
 
 
+@pytest.mark.parametrize("created, status_code", [(True, 201), (False, 200)])
+async def test_add_answers_created_only_for_new_media(created, status_code):
+    response = Response()
+
+    with _patch_store("add_media", return_value=_attachment(created=created)):
+        await _add(response=response)
+
+    assert response.status_code == status_code
+
+
 async def test_add_passes_an_empty_name_when_the_file_has_none():
-    with _patch_store("add_media", return_value=_media()) as store:
-        await add_media(point_id="p-1", file=_file(filename=None), captured_at=_CAPTURED_AT, uploader=_OWNER)
+    with _patch_store("add_media", return_value=_attachment()) as store:
+        await _add(file=_file(filename=None))
 
     assert store.await_args.args[2] == ""
 
 
 async def test_add_passes_the_contributor_to_the_store():
-    with _patch_store("add_media", return_value=_media()) as store:
-        await add_media(point_id="p-1", file=_file(), captured_at=_CAPTURED_AT, uploader=_CONTRIBUTOR)
+    with _patch_store("add_media", return_value=_attachment()) as store:
+        await _add(uploader=_CONTRIBUTOR)
 
     store.assert_awaited_once_with("p-1", _CONTRIBUTOR, "photo.jpg", b"data", _CAPTURED_AT)
 
@@ -107,13 +129,12 @@ async def test_add_passes_the_contributor_to_the_store():
 @pytest.mark.parametrize("error, status_code", [
     (NotAuthorized(), 403),
     (UnsupportedMediaType(".exe"), 415),
-    (PointAlreadyHasMedia("p-1"), 409),
     (StoreUnavailable(), 503),
 ])
 async def test_add_maps_store_errors_to_http(error, status_code):
     with _patch_store("add_media", side_effect=error):
         with pytest.raises(HTTPException) as raised:
-            await add_media(point_id="p-1", file=_file(), captured_at=_CAPTURED_AT, uploader=_CONTRIBUTOR)
+            await _add(uploader=_CONTRIBUTOR)
 
     assert raised.value.status_code == status_code
 
@@ -235,7 +256,7 @@ def test_http_upload_with_a_malformed_contributor_secret_answers_unauthorized():
 
 def test_http_upload_as_a_contributor_attaches_the_media():
     with _patch_store("uploader_of", return_value=_CONTRIBUTOR) as uploader_of, \
-            _patch_store("add_media", return_value=_media()) as store:
+            _patch_store("add_media", return_value=_attachment()) as store:
         response = _client().post(
             "/v2/points/p-1/media", files=_UPLOAD, data=_FORM, headers={"Authorization": f"Contributor {_SECRET}"},
         )
@@ -249,12 +270,23 @@ def test_http_upload_as_a_contributor_attaches_the_media():
 
 def test_http_upload_as_the_owner_attaches_the_media():
     with _patch_store("uploader_of", return_value=_OWNER) as uploader_of, \
-            _patch_store("add_media", return_value=_media()) as store:
+            _patch_store("add_media", return_value=_attachment()) as store:
         response = _client(user=_user()).post("/v2/points/p-1/media", files=_UPLOAD, data=_FORM)
 
     assert response.status_code == 201
     uploader_of.assert_awaited_once_with("p-1", _AS_OWNER)
     store.assert_awaited_once_with("p-1", _OWNER, "photo.jpg", b"data", _CAPTURED_AT)
+
+
+def test_http_upload_of_media_the_point_already_has_answers_ok_with_it():
+    with _patch_store("uploader_of", return_value=_CONTRIBUTOR), \
+            _patch_store("add_media", return_value=_attachment(created=False)):
+        response = _client().post(
+            "/v2/points/p-1/media", files=_UPLOAD, data=_FORM, headers={"Authorization": f"Contributor {_SECRET}"},
+        )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == "media-1"
 
 
 def test_http_upload_answers_forbidden_when_there_is_no_uploader():
@@ -274,7 +306,7 @@ def test_http_upload_answers_forbidden_when_there_is_no_uploader():
 ])
 def test_http_upload_without_a_capture_time_with_its_zone_answers_unprocessable(form):
     with _patch_store("uploader_of", return_value=_CONTRIBUTOR), \
-            _patch_store("add_media", return_value=_media()) as store:
+            _patch_store("add_media", return_value=_attachment()) as store:
         response = _client().post(
             "/v2/points/p-1/media", files=_UPLOAD, data=form, headers={"Authorization": f"Contributor {_SECRET}"},
         )

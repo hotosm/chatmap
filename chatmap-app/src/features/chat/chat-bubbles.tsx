@@ -31,7 +31,7 @@ function sentLabel(subject: string, mark: Mark): string {
     return `${subject} could not be saved`;
 }
 
-function MarkView({mark, subject}: {mark: Mark; subject: string}) {
+function MarkIcon({mark, subject}: {mark: Mark; subject: string}) {
     const icon =
         mark.state === 'sent'
             ? require('@/assets/icons/check2.svg')
@@ -40,27 +40,32 @@ function MarkView({mark, subject}: {mark: Mark; subject: string}) {
               : require('@/assets/icons/exclamation-circle.svg');
 
     return (
-        <View style={styles.markRow} accessible accessibilityLabel={sentLabel(subject, mark)}>
-            <Image source={icon} style={styles.markIcon} contentFit="contain" />
-            {mark.reason !== null && <Text style={styles.reason}>{mark.reason}</Text>}
+        <View accessible accessibilityLabel={sentLabel(subject, mark)}>
+            <Image source={icon} tintColor={mark.state === 'failed' ? colors.danger : colors.textMuted} style={styles.markIcon} contentFit="contain" />
         </View>
     );
 }
 
-function UserBubble({at, children, footer}: {at: number; children: ReactNode; footer?: ReactNode}) {
+type UserBubbleProps = {
+    at: number;
+    children: ReactNode;
+    mark?: Mark | null;
+    subject?: string;
+    notSaved?: boolean;
+};
+
+function UserBubble({at, children, mark = null, subject, notSaved = false}: UserBubbleProps) {
     return (
-        <View style={styles.userColumn}>
-            <View style={styles.userBubble}>{children}</View>
-            <View style={styles.userFooter}>
-                {footer}
+        <View style={styles.userBubble}>
+            {children}
+            {mark?.reason && <Text style={styles.reason}>{mark.reason}</Text>}
+            <View style={styles.footerRow}>
+                {notSaved && <Text style={styles.notSaved}>not saved</Text>}
                 <Text style={styles.time}>{formatMoment(at)}</Text>
+                {mark && subject && <MarkIcon mark={mark} subject={subject} />}
             </View>
         </View>
     );
-}
-
-function NotSavedLabel() {
-    return <Text style={styles.notSaved}>not saved</Text>;
 }
 
 function useServerSource(mediaServerId: string | null) {
@@ -152,18 +157,21 @@ function OptionButtons({
             {options.map((option, index) => {
                 const optionNumber = index + 1;
                 const isChosen = chosen === optionNumber;
+                const label = `${optionNumber}. ${option}`;
                 return (
                     <Pressable
                         key={optionNumber}
-                        testID={tappable ? `option-${optionNumber}` : undefined}
-                        accessibilityRole="button"
+                        testID={`option-${optionNumber}`}
+                        accessibilityRole="radio"
+                        accessibilityLabel={label}
                         accessibilityState={{disabled: !tappable, checked: isChosen}}
                         disabled={!tappable}
                         onPress={() => onChoose(optionNumber)}
-                        style={[styles.option, isChosen && styles.optionChosen, !tappable && !isChosen && styles.optionOff]}>
-                        <Text style={styles.optionText}>
-                            {optionNumber}. {option}
-                        </Text>
+                        style={[styles.option, !tappable && !isChosen && styles.optionOff]}>
+                        <View style={[styles.radio, isChosen && styles.radioChosen]}>
+                            {isChosen && <View style={styles.radioDot} />}
+                        </View>
+                        <Text style={styles.optionText}>{label}</Text>
                     </Pressable>
                 );
             })}
@@ -186,15 +194,13 @@ export function ChatBubble({item, actions}: {item: ChatItem; actions: ChatBubble
             );
         case 'user_answer':
             return (
-                <UserBubble at={item.at} footer={item.mark && <MarkView mark={item.mark} subject="Answer" />}>
+                <UserBubble at={item.at} mark={item.mark} subject="Answer">
                     <Text style={styles.text}>{item.text}</Text>
                 </UserBubble>
             );
         case 'user_location':
             return (
-                <UserBubble
-                    at={item.at}
-                    footer={item.notSaved ? <NotSavedLabel /> : item.mark && <MarkView mark={item.mark} subject="Location" />}>
+                <UserBubble at={item.at} mark={item.mark} subject="Location" notSaved={item.notSaved}>
                     <LocationTile latitude={item.latitude} longitude={item.longitude} />
                 </UserBubble>
             );
@@ -204,9 +210,7 @@ export function ChatBubble({item, actions}: {item: ChatItem; actions: ChatBubble
                     <Text style={styles.text}>{capitalized(MEDIA_NAMES[item.media])} · not saved</Text>
                 </UserBubble>
             ) : (
-                <UserBubble
-                    at={item.at}
-                    footer={item.mark && <MarkView mark={item.mark} subject={`The ${MEDIA_NAMES[item.media]}`} />}>
+                <UserBubble at={item.at} mark={item.mark} subject={`The ${MEDIA_NAMES[item.media]}`}>
                     <MediaContent media={item.media} source={item.source} />
                 </UserBubble>
             );
@@ -287,55 +291,49 @@ export function HistoryPointBubble({point}: {point: HistoryPoint}) {
 }
 
 const styles = StyleSheet.create({
-    userColumn: {
+    userBubble: {
         alignSelf: 'flex-end',
-        alignItems: 'flex-end',
         maxWidth: '85%',
         marginVertical: 4,
         marginHorizontal: 12,
-    },
-    userBubble: {
-        padding: 10,
-        borderRadius: 12,
+        padding: 8,
+        borderRadius: 3,
         backgroundColor: colors.userBubble,
+        boxShadow: '1px 1px 0px rgba(0, 0, 0, 0.05)',
     },
-    userFooter: {
+    footerRow: {
         flexDirection: 'row',
         alignItems: 'center',
+        justifyContent: 'flex-end',
         gap: 6,
-        marginTop: 2,
+        marginTop: 4,
     },
     botBubble: {
         alignSelf: 'flex-start',
+        minWidth: 204,
         maxWidth: '85%',
         marginVertical: 4,
         marginHorizontal: 12,
-        padding: 10,
-        borderRadius: 12,
+        padding: 8,
+        borderRadius: 3,
         backgroundColor: colors.botBubble,
     },
     text: {
         color: colors.text,
-        fontSize: 15,
+        fontSize: 14,
     },
     time: {
         color: colors.textMuted,
-        fontSize: 11,
-    },
-    markRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        gap: 4,
-        flexShrink: 1,
+        fontSize: 12,
     },
     markIcon: {
         width: 14,
         height: 14,
     },
     reason: {
+        marginTop: 4,
         color: colors.danger,
-        fontSize: 11,
-        flexShrink: 1,
+        fontSize: 12,
     },
     notSaved: {
         color: colors.warning,
@@ -365,27 +363,40 @@ const styles = StyleSheet.create({
         fontSize: 14,
     },
     options: {
-        gap: 6,
-        marginTop: 8,
+        marginTop: 4,
     },
     option: {
-        paddingHorizontal: 12,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        minHeight: 40,
         paddingVertical: 8,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.background,
-    },
-    optionChosen: {
-        borderColor: colors.primary,
-        backgroundColor: colors.dangerSurface,
     },
     optionOff: {
-        opacity: 0.5,
+        opacity: 0.55,
+    },
+    radio: {
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        borderWidth: 1.5,
+        borderColor: colors.textMuted,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    radioChosen: {
+        borderColor: colors.accent,
+    },
+    radioDot: {
+        width: 10,
+        height: 10,
+        borderRadius: 5,
+        backgroundColor: colors.accent,
     },
     optionText: {
+        flex: 1,
         color: colors.text,
-        fontSize: 15,
+        fontSize: 14,
     },
     historyGroup: {
         marginVertical: 6,

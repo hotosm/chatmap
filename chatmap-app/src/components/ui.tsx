@@ -63,6 +63,7 @@ type IconButtonProps = {
     onPress: () => void;
     disabled?: boolean;
     size?: number;
+    tintColor?: string;
     testID?: string;
     style?: StyleProp<ViewStyle>;
 };
@@ -73,6 +74,7 @@ export function IconButton({
     onPress,
     disabled = false,
     size = 22,
+    tintColor,
     testID,
     style,
 }: IconButtonProps) {
@@ -91,7 +93,7 @@ export function IconButton({
                 pressed && !disabled && styles.pressed,
                 style,
             ]}>
-            <Image source={source} style={{width: size, height: size}} contentFit="contain" />
+            <Image source={source} tintColor={tintColor} style={{width: size, height: size}} contentFit="contain" />
         </Pressable>
     );
 }
@@ -147,9 +149,9 @@ const styles = StyleSheet.create({
     },
     button: {
         minHeight: 44,
-        paddingHorizontal: 18,
+        paddingHorizontal: 20,
         paddingVertical: 10,
-        borderRadius: 10,
+        borderRadius: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
@@ -168,7 +170,7 @@ const styles = StyleSheet.create({
     },
     buttonText: {
         color: colors.primaryText,
-        fontSize: 15,
+        fontSize: 14,
         fontWeight: '600',
     },
     secondaryText: {
@@ -178,14 +180,12 @@ const styles = StyleSheet.create({
         color: colors.danger,
     },
     iconButton: {
-        width: 40,
-        height: 40,
-        borderRadius: 20,
+        padding: 8,
         alignItems: 'center',
         justifyContent: 'center',
     },
     disabled: {
-        opacity: 0.4,
+        opacity: 0.5,
     },
     pressed: {
         opacity: 0.75,

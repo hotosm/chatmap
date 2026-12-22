@@ -1,7 +1,7 @@
 from datetime import timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Form, UploadFile
+from fastapi import APIRouter, Depends, Form, Response, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import AwareDatetime
 from starlette.background import BackgroundTask
@@ -39,13 +39,15 @@ async def add_media(
         file: UploadFile,
         captured_at: Annotated[AwareDatetime, Form()],
         uploader: MediaUploader,
+        response: Response,
 ) -> MediaResponse:
     filename = file.filename or ""
     data = await file.read()
 
-    media = await call_store(MediaStore.add_media(point_id, uploader, filename, data, captured_at))
+    attachment = await call_store(MediaStore.add_media(point_id, uploader, filename, data, captured_at))
+    response.status_code = 201 if attachment.created else 200
 
-    return MediaResponse(**_media_fields(media))
+    return MediaResponse(**_media_fields(attachment.media))
 
 
 @router.get("/maps/{map_id}/media")

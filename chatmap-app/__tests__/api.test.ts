@@ -215,12 +215,14 @@ describe('API client', () => {
         expect(sent.headers.get('Authorization')).toBe('Contributor saved-secret-token');
     });
 
-    it('counts a media already attached as sent, without an id', async () => {
-        mockExpoFetch.mockResolvedValueOnce(jsonResponse(409, {code: 'media_already_attached', detail: 'x'}));
+    it('takes the id of the media the point already had when an upload is retried', async () => {
+        mockExpoFetch.mockResolvedValueOnce(
+            jsonResponse(200, {id: 'media-1', content_type: 'image/jpeg', size: 10, captured_at: null, url: '/x'}),
+        );
 
         expect(await uploadMedia('srv-1', 'photo.jpg', '2026-01-01T12:00:00.000Z')).toEqual({
             ok: true,
-            data: {mediaServerId: null},
+            data: {mediaServerId: 'media-1'},
         });
     });
 

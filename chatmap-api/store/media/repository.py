@@ -43,6 +43,10 @@ def for_map(db, map_id: str):
     return db.execute(query).all()
 
 
+def media_of_point(db, point_id: str) -> Media | None:
+    return db.execute(select(Media).where(Media.point_id == point_id)).scalar_one_or_none()
+
+
 def insert(db, media_id: str, point_id: str, storage_key: str, content_type: str, size: int,
            captured_at: datetime) -> Media:
     media = Media(

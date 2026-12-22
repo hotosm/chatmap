@@ -1,5 +1,6 @@
 import logging
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
@@ -9,16 +10,22 @@ from psycopg2.errors import UniqueViolation
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from db import session_scope, SharePermission
-from results.error import MapNotFound, StoreUnavailable, NotAuthorized, UnsupportedMediaType, PointAlreadyHasMedia
+from results.error import MapNotFound, StoreUnavailable, NotAuthorized, UnsupportedMediaType
 from store.contributors.authorization import Owner, person_in_map
 from store.contributors.model import Contributor
 from store.credentials import Credentials
 from store.media.model import CONTENT_TYPES, Media
-from store.media.repository import find_for_read, find_map_for_read, for_map, insert, upload_target
+from store.media.repository import find_for_read, find_map_for_read, for_map, insert, media_of_point, upload_target
 from store.media.storage import discard_object, get_object, put_object
 from store.permissions import CREATE_PLACES, SEE
 
 logger = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class MediaAttachment:
+    media: Media
+    created: bool
 
 
 def _reads(reader: Owner | Contributor, contributor_id: str | None) -> bool:
@@ -61,7 +68,7 @@ class MediaStore:
 
     @classmethod
     async def add_media(cls, point_id: str, uploader: Owner | Contributor, filename: str, data: bytes,
-                        captured_at: datetime) -> Media:
+                        captured_at: datetime) -> MediaAttachment:
         with session_scope() as db:
             try:
                 row = upload_target(db, point_id)
@@ -77,8 +84,23 @@ class MediaStore:
 
     # TODO: Break this function down into more descriptive and understandable parts.
     @classmethod
+    async def _media_already_attached(cls, point_id: str) -> MediaAttachment:
+        with session_scope() as db:
+            try:
+                media = media_of_point(db, point_id)
+            except SQLAlchemyError as error:
+                logger.error(f"Fetch the media of point '{point_id}' failed with: '{error}'")
+                raise StoreUnavailable
+
+        if media is None:
+            logger.error(f"Point '{point_id}' had media that is no longer there")
+            raise StoreUnavailable
+
+        return MediaAttachment(media=media, created=False)
+
+    @classmethod
     async def _attach(cls, point_id: str, existing_media_id: str | None, filename: str, data: bytes,
-                      captured_at: datetime) -> Media:
+                      captured_at: datetime) -> MediaAttachment:
         extension = Path(filename).suffix.lower()
         content_type = CONTENT_TYPES.get(extension)
 
@@ -86,7 +108,7 @@ class MediaStore:
             raise UnsupportedMediaType(extension)
 
         if existing_media_id is not None:
-            raise PointAlreadyHasMedia(point_id)
+            return await cls._media_already_attached(point_id)
 
         media_id = str(uuid.uuid4())
         storage_key = f"{media_id}{extension}"
@@ -103,16 +125,14 @@ class MediaStore:
                 db.commit()
                 db.refresh(media)
                 logger.debug(f"Media '{media_id}' saved for point '{point_id}'")
-                return media
+                return MediaAttachment(media=media, created=True)
             except IntegrityError as error:
                 db.rollback()
                 await discard_object(storage_key)
 
-                if isinstance(error.orig, UniqueViolation):
-                    raise PointAlreadyHasMedia(point_id)
-
-                logger.error(f"Save media for point '{point_id}' failed with: '{error}'")
-                raise StoreUnavailable
+                if not isinstance(error.orig, UniqueViolation):
+                    logger.error(f"Save media for point '{point_id}' failed with: '{error}'")
+                    raise StoreUnavailable
             except SQLAlchemyError as error:
                 db.rollback()
 
@@ -120,6 +140,8 @@ class MediaStore:
 
                 logger.error(f"Save media for point '{point_id}' failed with: '{error}'")
                 raise StoreUnavailable
+
+        return await cls._media_already_attached(point_id)
 
     @classmethod
     async def read_media(cls, media_id: str, credentials: Credentials) -> tuple[Media, StreamingBody] | None:

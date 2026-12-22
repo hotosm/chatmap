@@ -1,11 +1,29 @@
-import {useState} from 'react';
-import {StyleSheet, Text, TextInput, View} from 'react-native';
+import {useEffect, useState} from 'react';
+import {Keyboard, StyleSheet, TextInput, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {colors} from '@/components/theme';
 import {Button, IconButton} from '@/components/ui';
 import type {Action} from '@/features/bot/conversation';
 
 export const WITHOUT_BOT_LABEL = 'Share location, then a photo, video or audio.';
+
+const ICON_SIZE = 24;
+
+function useKeyboardOpen(): boolean {
+    const [open, setOpen] = useState(false);
+
+    useEffect(() => {
+        const shown = Keyboard.addListener('keyboardDidShow', () => setOpen(true));
+        const hidden = Keyboard.addListener('keyboardDidHide', () => setOpen(false));
+        return () => {
+            shown.remove();
+            hidden.remove();
+        };
+    }, []);
+
+    return open;
+}
 
 type InputBarProps = {
     allowed: readonly Action[];
@@ -28,7 +46,10 @@ export function InputBar({
     onTakePhotoOrVideo,
     onRecordAudio,
 }: InputBarProps) {
+    const insets = useSafeAreaInsets();
+    const keyboardOpen = useKeyboardOpen();
     const [text, setText] = useState('');
+    const canType = allowed.includes('text');
     const hasText = text.trim().length > 0;
     const can = (action: Action) => allowed.includes(action) && !busy;
 
@@ -39,38 +60,32 @@ export function InputBar({
     };
 
     return (
-        <View style={styles.bar}>
+        <View>
             {can('skip_media') && (
-                <Button
-                    label="Continue without media"
-                    variant="secondary"
-                    onPress={onSkipMedia}
-                    testID="skip-media"
-                    style={styles.skip}
-                />
+                <View style={styles.skip}>
+                    <Button label="Continue without media" onPress={onSkipMedia} testID="skip-media" />
+                </View>
             )}
-            <View style={styles.row}>
+            <View style={[styles.bar, {paddingBottom: (keyboardOpen ? 0 : insets.bottom) + 10}]}>
                 <IconButton
-                    source={require('@/assets/icons/geo-alt.svg')}
+                    source={require('@/assets/icons/chat-heart.svg')}
                     accessibilityLabel="Share location"
                     onPress={onShareLocation}
                     disabled={!can('location')}
+                    size={ICON_SIZE}
+                    tintColor={colors.text}
                     testID="share-location"
                 />
-                {withBot ? (
-                    <TextInput
-                        testID="message-input"
-                        style={styles.input}
-                        value={text}
-                        onChangeText={setText}
-                        placeholder="Type a message"
-                        placeholderTextColor={colors.textMuted}
-                        editable={can('text')}
-                        multiline
-                    />
-                ) : (
-                    <Text style={styles.label}>{WITHOUT_BOT_LABEL}</Text>
-                )}
+                <TextInput
+                    testID="message-input"
+                    style={[styles.input, !canType && styles.inputQuiet]}
+                    value={text}
+                    onChangeText={setText}
+                    editable={canType}
+                    multiline
+                    placeholder={withBot ? 'Type a message' : WITHOUT_BOT_LABEL}
+                    placeholderTextColor={colors.accent}
+                />
                 {hasText ? (
                     <Button label="Send" onPress={send} disabled={busy} testID="send-message" />
                 ) : (
@@ -80,6 +95,8 @@ export function InputBar({
                             accessibilityLabel="Take a photo or video"
                             onPress={() => onTakePhotoOrVideo?.()}
                             disabled={!can('media') || !onTakePhotoOrVideo}
+                            size={ICON_SIZE}
+                            tintColor={colors.text}
                             testID="take-photo-or-video"
                         />
                         <IconButton
@@ -87,6 +104,8 @@ export function InputBar({
                             accessibilityLabel="Record audio"
                             onPress={() => onRecordAudio?.()}
                             disabled={!can('media') || !onRecordAudio}
+                            size={ICON_SIZE}
+                            tintColor={colors.text}
                             testID="record-audio"
                         />
                     </>
@@ -97,36 +116,34 @@ export function InputBar({
 }
 
 const styles = StyleSheet.create({
-    bar: {
-        paddingHorizontal: 8,
-        paddingVertical: 6,
-        borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: colors.border,
-        backgroundColor: colors.background,
-    },
     skip: {
-        marginHorizontal: 4,
-        marginBottom: 6,
+        alignItems: 'flex-end',
+        paddingHorizontal: 10,
+        paddingBottom: 10,
     },
-    row: {
+    bar: {
         flexDirection: 'row',
         alignItems: 'center',
         gap: 4,
+        paddingTop: 10,
+        paddingHorizontal: 6,
+        backgroundColor: colors.surface,
     },
     input: {
         flex: 1,
-        maxHeight: 120,
         minHeight: 40,
-        paddingHorizontal: 12,
+        maxHeight: 120,
+        paddingHorizontal: 16,
         paddingVertical: 8,
-        borderRadius: 20,
-        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.textMuted,
+        borderRadius: 4,
         color: colors.text,
-        fontSize: 15,
+        fontSize: 16,
+        textAlignVertical: 'center',
     },
-    label: {
-        flex: 1,
-        color: colors.textMuted,
-        fontSize: 14,
+    inputQuiet: {
+        backgroundColor: colors.quietInput,
+        opacity: 0.5,
     },
 });
