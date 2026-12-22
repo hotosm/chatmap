@@ -1,0 +1,164 @@
+import {Image, type ImageSource} from 'expo-image';
+import {Alert, Linking, Pressable, StyleSheet, Text, type StyleProp, type ViewStyle} from 'react-native';
+
+import {colors} from './theme';
+
+type ButtonProps = {
+    label: string;
+    onPress: () => void;
+    variant?: 'primary' | 'secondary' | 'danger';
+    disabled?: boolean;
+    testID?: string;
+    style?: StyleProp<ViewStyle>;
+};
+
+export function Button({label, onPress, variant = 'primary', disabled = false, testID, style}: ButtonProps) {
+    return (
+        <Pressable
+            testID={testID}
+            accessibilityRole="button"
+            accessibilityState={{disabled}}
+            disabled={disabled}
+            onPress={onPress}
+            style={({pressed}) => [
+                styles.button,
+                variant === 'primary' && styles.primary,
+                variant === 'secondary' && styles.secondary,
+                variant === 'danger' && styles.danger,
+                disabled && styles.disabled,
+                pressed && !disabled && styles.pressed,
+                style,
+            ]}>
+            <Text
+                style={[
+                    styles.buttonText,
+                    variant === 'secondary' && styles.secondaryText,
+                    variant === 'danger' && styles.dangerText,
+                ]}>
+                {label}
+            </Text>
+        </Pressable>
+    );
+}
+
+type IconButtonProps = {
+    source: ImageSource;
+    accessibilityLabel: string;
+    onPress: () => void;
+    disabled?: boolean;
+    size?: number;
+    testID?: string;
+    style?: StyleProp<ViewStyle>;
+};
+
+export function IconButton({
+    source,
+    accessibilityLabel,
+    onPress,
+    disabled = false,
+    size = 22,
+    testID,
+    style,
+}: IconButtonProps) {
+    return (
+        <Pressable
+            testID={testID}
+            accessibilityRole="button"
+            accessibilityLabel={accessibilityLabel}
+            accessibilityState={{disabled}}
+            disabled={disabled}
+            onPress={onPress}
+            hitSlop={6}
+            style={({pressed}) => [
+                styles.iconButton,
+                disabled && styles.disabled,
+                pressed && !disabled && styles.pressed,
+                style,
+            ]}>
+            <Image source={source} style={{width: size, height: size}} contentFit="contain" />
+        </Pressable>
+    );
+}
+
+type PermissionDevice = 'camera' | 'microphone' | 'location';
+
+const PERMISSION_COPY: Record<PermissionDevice, {title: string; denied: string; blocked: string}> = {
+    camera: {
+        title: 'Camera permission needed',
+        denied: 'Allow camera access to take photos, record videos, or scan invitations.',
+        blocked: 'Camera access is turned off for this app. Open your phone settings and allow Camera to continue.',
+    },
+    microphone: {
+        title: 'Microphone permission needed',
+        denied: 'Allow microphone access to record audio messages.',
+        blocked:
+            'Microphone access is turned off for this app. Open your phone settings and allow Microphone to continue.',
+    },
+    location: {
+        title: 'Location permission needed',
+        denied: 'Allow location access to share your current position.',
+        blocked: 'Location access is turned off for this app. Open your phone settings and allow Location to continue.',
+    },
+};
+
+export function showPermissionAlert(device: PermissionDevice, canAskAgain: boolean): void {
+    const copy = PERMISSION_COPY[device];
+
+    if (canAskAgain) {
+        Alert.alert(copy.title, copy.denied);
+        return;
+    }
+
+    Alert.alert(copy.title, copy.blocked, [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Open settings', onPress: () => void Linking.openSettings()},
+    ]);
+}
+
+const styles = StyleSheet.create({
+    button: {
+        minHeight: 44,
+        paddingHorizontal: 18,
+        paddingVertical: 10,
+        borderRadius: 10,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    primary: {
+        backgroundColor: colors.primary,
+    },
+    secondary: {
+        backgroundColor: colors.surface,
+        borderWidth: 1,
+        borderColor: colors.border,
+    },
+    danger: {
+        backgroundColor: colors.dangerSurface,
+        borderWidth: 1,
+        borderColor: colors.danger,
+    },
+    buttonText: {
+        color: colors.primaryText,
+        fontSize: 15,
+        fontWeight: '600',
+    },
+    secondaryText: {
+        color: colors.text,
+    },
+    dangerText: {
+        color: colors.danger,
+    },
+    iconButton: {
+        width: 40,
+        height: 40,
+        borderRadius: 20,
+        alignItems: 'center',
+        justifyContent: 'center',
+    },
+    disabled: {
+        opacity: 0.4,
+    },
+    pressed: {
+        opacity: 0.75,
+    },
+});

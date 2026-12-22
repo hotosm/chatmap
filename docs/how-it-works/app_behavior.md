@@ -21,7 +21,7 @@ does not depend on them.
 | **Sending** | Moving what was recorded on the phone to the server |
 | **Delivered** | The server has every part of the point |
 | **Rejected** | The server received a request and answered that it will not take it; trying again does not change that |
-| **Marks** | What each sent bubble shows: a clock (on the phone), a check (on the server) or an alert (rejected or stuck) |
+| **Marks** | What each sent bubble shows: a clock (on the phone), a check (on the server) or an alert (the server did not take it) |
 
 ## 1. Joining a map
 
@@ -58,6 +58,8 @@ does not depend on them.
 - **Change:** a map just joined can only be opened once the app has its
   configuration (whether it has a bot or not). Today, opened before the list
   is refreshed, a map with a bot behaves as one without.
+- **Change:** if the map list cannot be refreshed after joining, a generic
+  error screen says so, with "Back", which always returns to the map list.
 
 **Identity**
 
@@ -115,10 +117,11 @@ does not depend on them.
 **Questions**
 
 - A single choice question is answered by tapping an option or by typing its
-  number. Typing the text of the option does not count.
+  number. Typing the text of the option does not count. Spaces around the
+  number are ignored (" 2 " is option 2), as in WhatsApp.
 - Only the question waiting for its answer can be tapped. Earlier ones stay
   disabled, with the chosen option marked.
-- A free text question takes any text.
+- A free text question takes any text, and keeps it as typed.
 - **Change:** tapping an option answers that question and no other one. Today
   the tap sends only the number, so a quick double tap could also answer the
   next question.
@@ -130,15 +133,20 @@ does not depend on them.
 - A location or media file sent before the start does not count: the bot sends
   the start message, asks for the location, and counts it as a mistake.
 - **Change:** every location, photo, video or audio that the bot did not use
-  shows a "not saved" mark. Texts get no mark.
+  shows a "not saved" mark. Texts get no mark. A photo, video or audio not
+  used shows as a text, such as "Photo · not saved", without the image. The
+  file is not kept.
 - The bot takes as many mistakes in a row as the owner set. The next one shows
   the max attempts message with two options, "cancel" and "restart", answered
-  by tapping or by number. The count starts over whenever the mapper moves to
-  the next step.
-- **Cancel:** the answers of the point are deleted, on the phone and on the
-  server. The point and its media stay. The bot sends nothing.
+  by tapping or by number (spaces around it are ignored). The count starts
+  over whenever the mapper moves to the next step.
+- **Change:** **Cancel** stops the conversation. Nothing is deleted: the
+  point, its media and its answers stay, and the answers not sent yet are
+  still sent. The bot sends nothing. On WhatsApp, cancelling deletes the
+  answers.
 - **Restart:** the earlier point stays as it was; the bot sends the start
-  message and asks for the location.
+  message and asks for the location, with the configuration the conversation
+  started with.
 
 **Continuity**
 
@@ -147,22 +155,29 @@ does not depend on them.
 - Everything works offline.
 - The chat opens at its end, and stays there when a message arrives or the
   keyboard opens.
-- **Change:** the conversation of a point is deleted from the phone 30 days
-  after the point is delivered. Messages that belong to no point, such as a
-  start or a location that was not used, are deleted 30 days after they were
-  sent. From then on, the point is shown from the server's data (section 8).
+- **Change:** from the location on, the messages belong to the point. They
+  are deleted from the phone when the point is delivered and its time is more
+  than 30 days old. A point the server rejected is deleted 30 days after it
+  was made. Messages that belong to no point, such as a start or a location
+  that was not used, are deleted 30 days after they were sent. From then on,
+  the point is shown from the server's data (section 8).
 
 **When the owner changes the bot**
 
-- A conversation in progress keeps the configuration it started with.
-  "Restart" uses the new one.
-- Turned off before the point exists: the conversation is dropped when the map
-  list refreshes.
-- Turned off after the point exists: the conversation goes on until the server
-  rejects an answer because the survey is off. Then the survey ends, with a
-  notice (section 7).
+- A conversation lasts from its first message to the end message or to
+  "Cancel". It finishes with the configuration it started with, also after
+  "Restart".
+- A new configuration (the bot turned on, changed or turned off) applies from
+  the next conversation. The app learns it when the map list refreshes, and
+  that does not change the conversation in progress.
+- If the owner turned the bot off, the server rejects the answers that arrive
+  after that. With the first rejection the survey ends, with a notice
+  (section 7).
 - If the server rejects the point, the conversation ends and the reason is
   shown.
+- **Change:** "Restart" keeps the configuration (today it uses the new one),
+  and turning the bot off no longer drops a conversation that has no point
+  yet.
 
 ## 4. Chat on a map without a bot
 
@@ -192,8 +207,8 @@ does not depend on them.
 - If the server rejects the point, the reason is shown and the chat starts
   over. If that happens while a photo is being taken or audio recorded, the
   app says the media could not be attached.
-- **Change:** the conversation is deleted 30 days after the point is
-  delivered, as with a bot.
+- **Change:** the conversation is deleted with the same rule as with a bot
+  (section 3).
 
 **When the owner turns the bot on**
 
@@ -204,6 +219,8 @@ does not depend on them.
 ## 5. Capturing a location and media
 
 These apply to both chats.
+
+Every map shows "© OpenStreetMap contributors".
 
 **Location**
 
@@ -241,8 +258,6 @@ A point travels to the server in separate requests:
 1. The location. Receiving it, the server creates the point.
 2. The photo, video or audio, added to that point.
 3. Each answer, one at a time.
-4. If the mapper cancelled the survey, a request to delete the answers that had
-   already arrived.
 
 **When**
 
@@ -255,7 +270,8 @@ A point travels to the server in separate requests:
 - Within a point: the location, then the media, then the answers, in the order
   they were given.
 - Between points: the oldest first.
-- **Change:** a stuck point does not hold back the others (section 7). Today,
+- **Change:** a part the server did not take does not hold back the others
+  (section 7). Today,
   an answer from the server that the app does not expect is retried forever,
   and nothing after it is sent.
 
@@ -264,6 +280,8 @@ A point travels to the server in separate requests:
 - The app checks the server every 30 seconds, and whenever the network changes
   or the mapper comes back to the app.
 - Two failed checks in a row mean offline. Offline, nothing is sent.
+- **Change:** only these checks and the phone's own network state decide that
+  the app is offline. A request that fails or takes too long does not.
 
 **Retries**
 
@@ -275,15 +293,12 @@ A point travels to the server in separate requests:
 
 **After delivery**
 
-- A delivered point leaves the phone's queue, and its file is deleted from the
-  phone. The chat shows the server's copy.
-- **Change:** offline, the photo, video or audio of a delivered point shows
-  "Not available offline".
-
-**Cancelling**
-
-- **Change:** no cancelled answer is left on the server, even one that was
-  being sent at the moment of cancelling.
+- A delivered point leaves the phone's queue.
+- **Change:** the photo, video or audio is deleted from the phone as soon as
+  it reaches the server, without waiting for the rest of the point. From then
+  on the chat shows the server's copy.
+- **Change:** offline, a photo, video or audio already seen keeps showing; one
+  never loaded shows "Not available offline".
 
 ## 7. Rejections
 
@@ -302,7 +317,8 @@ trying and tells the mapper.
 
 - Reasons: the file type is not supported, the file is no longer on the phone,
   or the server did not accept it.
-- The point stays, and its answers are still sent.
+- The point stays, and its answers are still sent. The file is deleted from
+  the phone.
 
 **An answer**
 
@@ -314,16 +330,17 @@ trying and tells the mapper.
 
 **After a rejection**
 
-- What was rejected stays in the chat with its alert and the reason, until the
-  mapper taps "Dismiss". Then it is deleted from the phone, with its file.
+- **Change:** what was rejected stays in the chat with its alert and the
+  reason. There is no button: it is deleted with its conversation
+  (section 3). Nothing is deleted on the server.
 
 **Changes**
 
 - **Change:** the server sends the reason by name, such as "survey turned
   off", instead of the app working it out from the HTTP status.
 - **Change:** an answer from the server that is neither a failure nor a known
-  rejection leaves that point stuck. It shows an alert, "Could not send", with
-  two buttons: "Retry" and "Discard".
+  rejection is treated as a rejection: the alert says "Could not send", that
+  part is not tried again, and the rest of the queue goes on.
 
 ## 8. History
 
@@ -335,19 +352,18 @@ chat, the app asks the server for it again: that is the history.
 - Only the mapper's own points on that map, made from the app with this
   installation. Not other contributors' points, not points sent through
   WhatsApp, not points the owner removed.
-- **Change:** 10 points at a time, newest first. Today it is 50. At the top of
-  the chat, "Tap to load more" brings the next 10.
+- **Change:** on opening a map, the chat shows what the phone keeps, without
+  asking the server. "Tap to load more", at the top of the chat, asks the
+  server only for points older than that, 10 at a time, newest first. Today
+  it is 50.
+- If the phone keeps nothing of that map, the chat shows empty, without "Tap
+  to load more".
 
 **How each point looks**
 
 - The location on a map; the photo, video or audio, played when tapped; and
   each question with its answer.
 - A single choice question lists all its options, with the chosen one marked.
-
-**When it refreshes**
-
-- When the mapper opens the map.
-- About a second after something is sent, so the point just delivered shows.
 
 **Offline or failing**
 
@@ -359,11 +375,9 @@ chat, the app asks the server for it again: that is the history.
 
 **Changes**
 
-- **Change:** a delivered point shows with its conversation for 30 days after
-  delivery, and after that built from the server's data. Points built from the
-  server show before the conversation, because they are the oldest.
-- A point shows once. When it comes back in the history, it is recognised as
-  the same point, and it changes to the server's data without flickering.
+- **Change:** everything the server sends is older than what the phone keeps,
+  because the phone keeps the points of the last 30 days by their time. A
+  point older than that which is still being sent shows once.
 
 ## Server changes this needs
 
@@ -371,8 +385,8 @@ chat, the app asks the server for it again: that is the history.
 |---|---|
 | Each rejection carries its reason by name; a 4xx is final, a 5xx or a network failure is retried | The app tells rejections apart without knowing each endpoint (section 7) |
 | The bot's configuration is sent once per map, or nothing without a bot; whether it is complete is decided by the same rule that validates saving it | The app needs the bot's messages, not only its survey questions, to talk without a connection (section 3) |
-| The history comes in pages of 10 | Section 8 |
-| A point's survey answers can be deleted, for cancelling; deleting answers that are not there is not an error | Cancelling the survey deletes the answers that already arrived (sections 3 and 6) |
+| The history comes in pages of 10, and takes `before` (a date) to return only older points | Section 8 |
+| Sending media to a point that already has it answers with that media (200), not an error | A retry after a lost answer gets the media's id (section 6) |
 
 ## Existing installations
 

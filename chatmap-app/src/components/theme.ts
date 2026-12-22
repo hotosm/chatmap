@@ -1,0 +1,18 @@
+export const colors = {
+    background: '#FFFFFF',
+    surface: '#F4F5F7',
+    surfaceAlt: '#E9ECF0',
+    border: '#D8DDE3',
+    text: '#1C1F24',
+    textMuted: '#636B75',
+    primary: '#D73F3F',
+    primaryText: '#FFFFFF',
+    userBubble: '#E6F2FF',
+    botBubble: '#F1F3F5',
+    danger: '#C62828',
+    dangerSurface: '#FDECEC',
+    warning: '#B26A00',
+    warningSurface: '#FFF6E5',
+    success: '#2E7D32',
+    darkOverlay: 'rgba(0, 0, 0, 0.7)',
+} as const;
