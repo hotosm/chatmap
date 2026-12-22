@@ -6,6 +6,7 @@ import {useEffect, useState} from 'react';
 import {StyleSheet, Text, View} from 'react-native';
 
 import {colors} from '@/components/theme';
+import {deleteConversationsOlderThanAMonth, startSync} from '@/features/sync/sync';
 import {startConnectivity} from '@/lib/connectivity';
 import {initDb} from '@/lib/db';
 import {queryClient, setupQueryFocusManager} from '@/lib/query';
@@ -45,8 +46,14 @@ export default function RootLayout() {
 
         const stopFocus = setupQueryFocusManager();
         const stopConnectivity = startConnectivity();
+        const stopSync = startSync();
+
+        deleteConversationsOlderThanAMonth().catch((error: unknown) =>
+            console.warn('Could not delete the conversations older than a month', error),
+        );
 
         return () => {
+            stopSync();
             stopConnectivity();
             stopFocus();
         };

@@ -24,7 +24,13 @@ type Scenario = {name: string; bot: string | null; steps: ScenarioStep[]};
 
 const SCENARIOS_ROOT = path.resolve(__dirname, '../../conversation-scenarios');
 const ORDERS_BOTH_SIDES_HAVE = new Set(['record_answer']);
-const APP_ONLY_INPUTS = new Set(['choose_option', 'choose_recovery_option', 'skip_media', 'survey_closed']);
+const APP_ONLY_INPUTS = new Set([
+    'choose_option',
+    'choose_recovery_option',
+    'skip_media',
+    'survey_closed',
+    'point_rejected',
+]);
 const APP_ONLY_ORDERS = new Set(['create_point', 'attach_media', 'finish_point']);
 const WHATSAPP_ONLY_ORDERS = new Set(['cancel_answers']);
 

@@ -35,7 +35,7 @@ STEP_OF_STATE = {
 }
 
 ORDERS_WHATSAPP_HAS = {"record_answer", "cancel_answers"}
-APP_ONLY_INPUTS = {"choose_option", "choose_recovery_option", "skip_media", "survey_closed"}
+APP_ONLY_INPUTS = {"choose_option", "choose_recovery_option", "skip_media", "survey_closed", "point_rejected"}
 APP_ONLY_ORDERS = {"create_point", "attach_media", "finish_point"}
 WHATSAPP_ONLY_ORDERS = {"cancel_answers"}
 

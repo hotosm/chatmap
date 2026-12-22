@@ -70,6 +70,9 @@ A shared scenario is rejected if it uses any of this.
   - `{"type": "survey_closed"}`: the server rejected an answer of the point of
     this conversation because the bot was turned off. With a point, the survey
     ends; without one, nothing changes.
+  - `{"type": "point_rejected"}`: the server rejected the point of this
+    conversation. With a point, the conversation ends, with or without a bot;
+    without one, nothing changes.
 - **More orders**, which each side does its own way, so only the app lists them:
   - `{"type": "create_point"}`: the location starts the point.
   - `{"type": "attach_media"}`: the media goes to the point.

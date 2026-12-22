@@ -19,7 +19,8 @@ export type ConversationInput =
     | {type: 'choose_option'; question_id: string; option_number: number}
     | {type: 'choose_recovery_option'; option_number: number}
     | {type: 'skip_media'}
-    | {type: 'survey_closed'};
+    | {type: 'survey_closed'}
+    | {type: 'point_rejected'};
 
 export type BotMessage =
     | {kind: 'text'; text: string}
@@ -297,6 +298,11 @@ export function stepConversation(
 ): StepResult {
     if (isBlankText(input)) {
         return ignored(state);
+    }
+
+    if (input.type === 'point_rejected') {
+        if (state.step === 'idle' || !state.hasPoint) return ignored(state);
+        return {state: finishedTurn(), botSays: [], orders: [], bubble: 'none'};
     }
 
     if (input.type === 'survey_closed') {

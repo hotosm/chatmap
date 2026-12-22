@@ -1,6 +1,6 @@
 import type {SQLiteDatabase} from 'expo-sqlite';
 
-import type {ContributorMap} from '@/lib/api';
+import type {AppBot, ContributorMap} from '@/lib/api';
 
 export type MapListItem = {id: string; name: string; nickname: string};
 
@@ -32,6 +32,15 @@ export async function readMapList(db: SQLiteDatabase): Promise<MapList> {
     const newest = await db.getFirstAsync<{updated_at: number | null}>('SELECT MAX(updated_at) AS updated_at FROM maps');
 
     return {maps, updatedAt: newest?.updated_at ?? null};
+}
+
+export async function readMapBot(db: SQLiteDatabase, mapId: string): Promise<AppBot | null> {
+    const row = await db.getFirstAsync<{bot_json: string | null}>('SELECT bot_json FROM maps WHERE id = ?', [mapId]);
+    return row?.bot_json ? (JSON.parse(row.bot_json) as AppBot) : null;
+}
+
+export async function turnOffMapBot(db: SQLiteDatabase, mapId: string): Promise<void> {
+    await db.runAsync('UPDATE maps SET bot_json = NULL WHERE id = ?', [mapId]);
 }
 
 async function forgetMap(db: SQLiteDatabase, mapId: string): Promise<{unsentPoints: number; mediaFileNames: string[]}> {
