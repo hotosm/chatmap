@@ -1,0 +1,13 @@
+appId: com.anonymous.chatmapapp.local
+---
+- assertNotVisible:
+    id: skip-media
+- assertVisible:
+    id: share-location
+    enabled: true
+- assertVisible:
+    id: take-photo-or-video
+    enabled: false
+- assertVisible:
+    id: record-audio
+    enabled: false

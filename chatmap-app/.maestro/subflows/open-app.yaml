@@ -1,0 +1,27 @@
+appId: com.anonymous.chatmapapp.local
+---
+- launchApp:
+    stopApp: true
+- openLink: exp+chatmap://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081
+- extendedWaitUntil:
+    visible: Continue|Scan invitation|Maps? unavailable
+    timeout: 180000
+- runFlow:
+    when:
+      visible: Continue
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Maps? unavailable
+    timeout: 5000
+    optional: true
+    label: Wait for the notice about maps deleted by earlier tests
+- runFlow:
+    when:
+      visible: Maps? unavailable
+    commands:
+      - tapOn: OK
+- extendedWaitUntil:
+    visible:
+      id: map-list
+    timeout: 30000

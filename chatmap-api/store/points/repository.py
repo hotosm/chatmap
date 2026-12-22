@@ -30,7 +30,8 @@ def insert_if_new(db, point_id: str, map_id: str, username: str | None, contribu
     return db.execute(query).scalar_one_or_none() is not None
 
 
-def history(db, map_id: str, contributor_id: str, after: tuple[datetime, str] | None, limit: int):
+def history(db, map_id: str, contributor_id: str, after: tuple[datetime, str] | None, before: datetime | None,
+            limit: int):
     query = (
         select(
             Point.id,
@@ -52,6 +53,9 @@ def history(db, map_id: str, contributor_id: str, after: tuple[datetime, str] | 
 
     if after is not None:
         query = query.where(tuple_(Point.time, Point.id) < tuple_(*after))
+
+    if before is not None:
+        query = query.where(Point.time < before)
 
     return db.execute(query).all()
 

@@ -21,7 +21,6 @@ from results.error import (
     MapNotFound,
     MapNotLive,
     NotAuthorized,
-    PointAlreadyHasMedia,
     StoreUnavailable,
     SurveyClosed,
     TooManyKeys,
@@ -78,7 +77,6 @@ async def test_store_errors_are_told_over_http_with_their_code(error, status_cod
     (InvitationNotFound(), 404, "invitation_not_found"),
     (ContributorRemoved(), 403, "contributor_removed"),
     (UnsupportedMediaType("exe"), 415, "unsupported_media_type"),
-    (PointAlreadyHasMedia("p-1"), 409, "media_already_attached"),
     (SurveyClosed(), 409, "survey_closed"),
     (InvalidCursor(), 422, "invalid_cursor"),
 ])

@@ -376,6 +376,20 @@ async def test_history_continues_after_the_last_point_of_the_previous_page():
     assert {datetime(2026, 10, 7, 14, 51, 0), "p-009"} <= set(compiled.params.values())
 
 
+async def test_history_asks_only_for_points_before_the_given_time_in_utc():
+    db = _history_db()
+
+    with _patch_scope(db):
+        await PointStore.contributor_points(
+            map_id="map-1", contributor=_contributor(), cursor=None,
+            before=datetime(2026, 11, 21, 9, 0, tzinfo=timezone(timedelta(hours=-3))),
+        )
+
+    compiled = _history_query(db)
+    assert "points.time <" in str(compiled)
+    assert datetime(2026, 11, 21, 12, 0) in compiled.params.values()
+
+
 @pytest.mark.parametrize("cursor", [
     "",
     "not base64!",

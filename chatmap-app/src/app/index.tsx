@@ -1,141 +1,138 @@
-import {Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View} from 'react-native';
-import {router, Stack} from 'expo-router';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import type {ErrorBoundaryProps} from 'expo-router';
+import {router} from 'expo-router';
+import {useState} from 'react';
+import {Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
-import {Button} from '../components/Button';
-import {useConnectivity} from '../connectivity/connectivity';
-import {useMaps} from '../hooks/useMaps';
-import type {StoredMap} from '../storage/maps';
+import {colors} from '@/components/theme';
+import {Button, ErrorScreen} from '@/components/ui';
+import type {MapListItem} from '@/features/maps/maps-db';
+import {formatMoment, nameOf, useMapList, useMapsRefresh} from '@/features/maps/maps';
+import {useIsOnline} from '@/lib/connectivity';
 
-function MapItem({map}: {map: StoredMap}) {
+export function ErrorBoundary({retry}: ErrorBoundaryProps) {
+    return <ErrorScreen onBack={() => void retry()} />;
+}
+
+function MapRow({map}: {map: MapListItem}) {
     return (
         <Pressable
-            onPress={() => router.push({pathname: '/map/[id]', params: {id: map.mapId}})}
-            style={styles.item}
-        >
-            <Text style={styles.itemName}>{map.mapName ?? 'Untitled map'}</Text>
-            <Text style={styles.itemNickname}>Contributing as {map.nickname}</Text>
+            testID={`map-item-${map.id}`}
+            accessibilityRole="button"
+            onPress={() => router.push({pathname: '/map/[id]', params: {id: map.id}})}
+            style={({pressed}) => [styles.row, pressed && styles.rowPressed]}>
+            <Text style={styles.mapName}>{nameOf(map.name)}</Text>
+            <Text style={styles.nickname}>Contributing as {map.nickname}</Text>
         </Pressable>
     );
 }
 
-function EmptyList() {
-    return (
-        <View style={styles.empty}>
-            <Text style={styles.emptyTitle}>No maps yet</Text>
-            <Text style={styles.emptyMessage}>Scan an invitation from the map owner to start contributing.</Text>
-        </View>
-    );
-}
+export default function MapListScreen() {
+    const mapList = useMapList();
+    const refresh = useMapsRefresh();
+    const online = useIsOnline();
+    const [pulling, setPulling] = useState(false);
 
-export default function HomeScreen() {
-    const insets = useSafeAreaInsets();
-    const {maps, refreshedAt, loaded, refreshing, failed, refresh} = useMaps();
-    const offline = useConnectivity() === 'offline';
+    const maps = mapList.data?.maps ?? [];
+    const updatedAt = mapList.data?.updatedAt ?? null;
+    const status = !online
+        ? 'Offline. Showing the last saved copy.'
+        : refresh.isError
+          ? 'Could not refresh. Showing the last saved copy.'
+          : null;
 
-    function onScan() {
-        if (offline) {
-            Alert.alert('You are offline', 'You need a connection to join a map.');
+    const pullToRefresh = () => {
+        setPulling(true);
+        void refresh.refetch({cancelRefetch: false}).finally(() => setPulling(false));
+    };
+
+    const scanInvitation = () => {
+        if (!online) {
+            Alert.alert('No connection', 'Joining a map needs a connection.');
             return;
         }
-
         router.push('/scan');
-    }
+    };
 
     return (
-        <View style={styles.container}>
-            <Stack.Screen options={{title: 'ChatMap'}}/>
+        <SafeAreaView edges={['bottom']} style={styles.screen}>
+            {status !== null && <Text style={styles.status}>{status}</Text>}
+            {updatedAt !== null && <Text style={styles.updatedAt}>Updated {formatMoment(updatedAt)}</Text>}
             <FlatList
+                testID="map-list"
                 data={maps}
-                keyExtractor={(map) => map.mapId}
-                renderItem={({item}) => <MapItem map={item}/>}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh}/>}
-                ListEmptyComponent={loaded ? <EmptyList/> : null}
-                ListHeaderComponent={
-                    offline ? (
-                        <Text style={styles.offline}>You are offline. Showing the last saved list.</Text>
-                    ) : failed ? (
-                        <Text style={styles.warning}>Could not refresh the list. Showing the last saved copy.</Text>
-                    ) : null
+                keyExtractor={(map) => map.id}
+                renderItem={({item}) => <MapRow map={item} />}
+                refreshControl={<RefreshControl refreshing={pulling} onRefresh={pullToRefresh} />}
+                contentContainerStyle={maps.length === 0 ? styles.emptyList : undefined}
+                ListEmptyComponent={
+                    mapList.isPending ? null : (
+                        <Text style={styles.emptyText}>
+                            You are not contributing to any map yet. Scan an invitation to join one.
+                        </Text>
+                    )
                 }
-                ListFooterComponent={loaded ? (
-                    <Text style={styles.footer}>
-                        {refreshedAt ? `Updated ${refreshedAt.toLocaleString()}` : 'Not updated yet'}
-                    </Text>
-                ) : null}
-                contentContainerStyle={styles.list}
             />
-            <View style={[styles.actions, {paddingBottom: insets.bottom + 16}]}>
-                {/* Only dimmed, not disabled: pressing it offline explains why joining is not possible */}
-                <Button label="Scan invitation" onPress={onScan} style={offline && styles.scanButtonOffline}/>
-            </View>
-        </View>
+            <Button
+                label="Scan invitation"
+                onPress={scanInvitation}
+                testID="scan-invitation"
+                style={[styles.scanButton, !online && styles.dimmed]}
+            />
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    screen: {
         flex: 1,
-        backgroundColor: '#F7F8F9',
+        backgroundColor: colors.background,
     },
-    list: {
-        flexGrow: 1,
-        padding: 16,
-        gap: 12,
+    status: {
+        paddingHorizontal: 16,
+        paddingVertical: 8,
+        color: colors.warning,
+        backgroundColor: colors.warningSurface,
     },
-    item: {
-        padding: 16,
-        borderRadius: 8,
-        backgroundColor: '#fff',
-        boxShadow: '1px 1px 0px rgba(0, 0, 0, 0.05)',
+    updatedAt: {
+        paddingHorizontal: 16,
+        paddingTop: 8,
+        color: colors.textMuted,
+        fontSize: 13,
     },
-    itemName: {
-        color: '#2C3038',
+    row: {
+        paddingHorizontal: 16,
+        paddingVertical: 14,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.border,
+    },
+    rowPressed: {
+        backgroundColor: colors.surface,
+    },
+    mapName: {
+        color: colors.text,
         fontSize: 16,
         fontWeight: '600',
     },
-    itemNickname: {
-        marginTop: 4,
-        color: '#71829E',
+    nickname: {
+        marginTop: 2,
+        color: colors.textMuted,
         fontSize: 14,
     },
-    empty: {
-        flex: 1,
-        alignItems: 'center',
+    emptyList: {
+        flexGrow: 1,
         justifyContent: 'center',
         padding: 24,
     },
-    emptyTitle: {
-        color: '#2C3038',
-        fontSize: 18,
-        fontWeight: '600',
-    },
-    emptyMessage: {
-        marginTop: 8,
-        color: '#71829E',
-        fontSize: 14,
+    emptyText: {
+        color: colors.textMuted,
+        fontSize: 15,
         textAlign: 'center',
     },
-    warning: {
-        color: '#B00020',
-        fontSize: 14,
+    scanButton: {
+        margin: 16,
     },
-    offline: {
-        color: '#71829E',
-        fontSize: 14,
-    },
-    footer: {
-        marginTop: 4,
-        color: '#71829E',
-        fontSize: 12,
-        textAlign: 'center',
-    },
-    actions: {
-        paddingHorizontal: 16,
-        paddingTop: 12,
-        backgroundColor: '#fff',
-    },
-    scanButtonOffline: {
-        opacity: 0.5,
+    dimmed: {
+        opacity: 0.4,
     },
 });

@@ -1,139 +1,115 @@
-import {useState} from 'react';
-import {StyleSheet, Text, TextInput, View} from 'react-native';
-import {router, Stack, useLocalSearchParams} from 'expo-router';
+import {router, useLocalSearchParams} from 'expo-router';
+import {useRef, useState} from 'react';
+import {ActivityIndicator, StyleSheet, Text, TextInput} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
-import {Button} from '../components/Button';
-import {joinMap, type JoinOutcome} from '../contributor/join';
-import {getDatabase} from '../storage/database';
-import {addMap} from '../storage/maps';
+import {colors} from '@/components/theme';
+import {Button} from '@/components/ui';
+import {joinMap, joinMessage, type JoinMessage} from '@/features/maps/maps';
 
-async function saveJoinedMap(mapId: string, mapName: string | null, nickname: string): Promise<void> {
-    try {
-        await addMap(await getDatabase(), {mapId, mapName, nickname});
-    } catch (error) {
-        console.warn('Saving the joined map failed', error);
-    }
-}
-
-function Message({text}: {text: string}) {
-    return <Text style={styles.message}>{text}</Text>;
-}
-
-function DoneButton() {
-    return <Button label="Done" onPress={() => router.replace('/')}/>;
-}
-
-function Result({outcome}: {outcome: JoinOutcome}) {
-    switch (outcome.status) {
-        case 'joined':
-            return <Message text={`You joined ${outcome.map.mapName ?? 'Untitled map'}.`}/>;
-        case 'already-member':
-            return <Message text={`You are already a contributor of ${outcome.map.mapName ?? 'Untitled map'}.`}/>;
-        case 'invalid-invitation':
-            return <Message text="This invitation is no longer valid. Ask the map owner for a new QR."/>;
-        case 'removed':
-            return <Message text="You were removed from this map."/>;
-    }
-}
+export {RouteErrorBoundary as ErrorBoundary} from '@/components/ui';
 
 export default function JoinScreen() {
-    const params = useLocalSearchParams<{token?: string}>();
-    const token = typeof params.token === 'string' ? params.token : null;
+    const {token} = useLocalSearchParams<{token?: string}>();
     const [nickname, setNickname] = useState('');
-    const [sending, setSending] = useState(false);
-    const [failed, setFailed] = useState(false);
-    const [outcome, setOutcome] = useState<JoinOutcome | null>(null);
+    const [joining, setJoining] = useState(false);
+    const joiningNow = useRef(false);
+    const [message, setMessage] = useState<JoinMessage | null>(() =>
+        token ? null : joinMessage({kind: 'invalid_invitation'}),
+    );
 
-    async function onJoin() {
-        if (!token) {
-            return;
-        }
+    const canJoin = nickname.trim().length > 0 && !joining;
 
-        setSending(true);
-        setFailed(false);
+    const join = async () => {
+        if (!canJoin || joiningNow.current) return;
+        joiningNow.current = true;
+        setJoining(true);
+        setMessage(null);
 
         try {
-            const result = await joinMap(token, nickname.trim());
-
-            if (result.status === 'joined') {
-                await saveJoinedMap(result.map.mapId, result.map.mapName, nickname.trim());
+            const outcome = await joinMap(token ?? null, nickname);
+            if (outcome.kind === 'maps_not_loaded') {
+                router.replace('/error');
+                return;
             }
-
-            setOutcome(result);
-        } catch {
-            setFailed(true);
+            setMessage(joinMessage(outcome));
         } finally {
-            setSending(false);
+            joiningNow.current = false;
+            setJoining(false);
         }
-    }
+    };
 
-    if (!token) {
+    if (message?.final) {
         return (
-            <View style={styles.container}>
-                <Stack.Screen options={{title: 'Join a map'}}/>
-                <Result outcome={{status: 'invalid-invitation'}}/>
-                <DoneButton/>
-            </View>
+            <SafeAreaView edges={['bottom']} style={styles.result}>
+                <Text testID="join-result" style={styles.resultText}>
+                    {message.text}
+                </Text>
+                <Button label="Done" onPress={() => router.dismissTo('/')} testID="join-done" />
+            </SafeAreaView>
         );
     }
-
-    if (outcome) {
-        return (
-            <View style={styles.container}>
-                <Stack.Screen options={{title: 'Join a map'}}/>
-                <Result outcome={outcome}/>
-                <DoneButton/>
-            </View>
-        );
-    }
-
-    const canJoin = nickname.trim().length > 0 && !sending;
 
     return (
-        <View style={styles.container}>
-            <Stack.Screen options={{title: 'Join a map'}}/>
-            <Text style={styles.label}>Choose a nickname</Text>
+        <SafeAreaView edges={['bottom']} style={styles.screen}>
+            <Text style={styles.label}>Choose the nickname the map owner will see</Text>
             <TextInput
+                testID="nickname-input"
+                style={styles.input}
                 value={nickname}
                 onChangeText={setNickname}
-                placeholder="Your nickname"
+                placeholder="Nickname"
+                autoFocus
                 autoCapitalize="words"
-                editable={!sending}
-                style={styles.input}
+                returnKeyType="join"
+                editable={!joining}
+                onSubmitEditing={() => void join()}
             />
-            {failed && <Text style={styles.error}>Could not join. Check your connection and try again.</Text>}
-            <Button label="Join" onPress={onJoin} disabled={!canJoin} loading={sending}/>
-        </View>
+            {message !== null && <Text style={styles.problem}>{message.text}</Text>}
+            {joining ? (
+                <ActivityIndicator color={colors.primary} />
+            ) : (
+                <Button label="Join" onPress={() => void join()} disabled={!canJoin} testID="join-button" />
+            )}
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    screen: {
         flex: 1,
-        justifyContent: 'center',
+        gap: 16,
         padding: 24,
-        gap: 12,
+        backgroundColor: colors.background,
     },
     label: {
-        color: '#2C3038',
+        color: colors.text,
         fontSize: 16,
-        fontWeight: '600',
     },
     input: {
-        height: 44,
+        minHeight: 48,
         paddingHorizontal: 12,
         borderWidth: 1,
-        borderColor: '#C4C3C5',
-        borderRadius: 8,
+        borderColor: colors.border,
+        borderRadius: 10,
+        color: colors.text,
         fontSize: 16,
     },
-    message: {
-        color: '#2C3038',
-        fontSize: 16,
-        textAlign: 'center',
-    },
-    error: {
-        color: '#B00020',
+    problem: {
+        color: colors.danger,
         fontSize: 14,
+    },
+    result: {
+        flex: 1,
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 20,
+        padding: 24,
+        backgroundColor: colors.background,
+    },
+    resultText: {
+        color: colors.text,
+        fontSize: 17,
+        textAlign: 'center',
     },
 });

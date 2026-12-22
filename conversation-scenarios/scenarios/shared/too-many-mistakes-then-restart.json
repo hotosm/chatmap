@@ -1,0 +1,59 @@
+{
+  "name": "restarting after too many mistakes greets again and asks for the location",
+  "bot": "with-survey",
+  "steps": [
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 0}
+    },
+    {
+      "input": {"type": "text", "text": "a"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a location"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 1}
+    },
+    {
+      "input": {"type": "text", "text": "b"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a location"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 2}
+    },
+    {
+      "input": {"type": "text", "text": "c"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a location"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 3}
+    },
+    {
+      "input": {"type": "text", "text": "d"},
+      "bot_says": [
+        {"kind": "recovery", "text": "Too many mistakes", "options": ["Cancel", "Start again"]}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_recovery", "mistakes": 3}
+    },
+    {
+      "input": {"type": "text", "text": "2"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 0}
+    }
+  ]
+}

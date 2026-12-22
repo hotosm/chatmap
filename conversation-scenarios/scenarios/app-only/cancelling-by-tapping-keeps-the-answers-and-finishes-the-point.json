@@ -1,0 +1,98 @@
+{
+  "name": "tapping cancel after too many mistakes finishes the point, deletes nothing and says nothing",
+  "bot": "with-survey",
+  "steps": [
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 0}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Send a photo, video or audio"}
+      ],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "then": {"step": "waiting_media", "mistakes": 0}
+    },
+    {
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [
+        {"type": "attach_media"}
+      ],
+      "then": {"step": "waiting_answer", "mistakes": 0}
+    },
+    {
+      "input": {"type": "text", "text": "9"},
+      "bot_says": [
+        {"kind": "text", "text": "Pick a number from the list"},
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [],
+      "then": {"step": "waiting_answer", "mistakes": 1}
+    },
+    {
+      "input": {"type": "text", "text": "9"},
+      "bot_says": [
+        {"kind": "text", "text": "Pick a number from the list"},
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [],
+      "then": {"step": "waiting_answer", "mistakes": 2}
+    },
+    {
+      "input": {"type": "text", "text": "9"},
+      "bot_says": [
+        {"kind": "text", "text": "Pick a number from the list"},
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [],
+      "then": {"step": "waiting_answer", "mistakes": 3}
+    },
+    {
+      "input": {"type": "text", "text": "9"},
+      "bot_says": [
+        {"kind": "recovery", "text": "Too many mistakes", "options": ["Cancel", "Start again"]}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_recovery", "mistakes": 3, "allows": ["text", "location", "media", "options"]}
+    },
+    {
+      "input": {"type": "choose_recovery_option", "option_number": 1},
+      "bot_says": [],
+      "orders": [
+        {"type": "finish_point"}
+      ],
+      "then": {"step": "idle", "mistakes": 0}
+    }
+  ]
+}

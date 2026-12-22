@@ -88,10 +88,6 @@ class FirstTimeMappingFlow(BotFlow):
     async def on_coordinates_sent(self, ctx: BotFlowContext) -> None:
         logger.info("Handling: on_coordinates_sent")
 
-        if not ctx.point_id:
-            logger.error(f"Coordinates for state: '{ctx.state_key}' arrived without a point id")
-            raise BotStateWithoutPointId(message_id=ctx.message_id)
-
         await self.message_to_send_store.send_message(
             sender=ctx.sender,
             to=ctx.recipient,
@@ -101,7 +97,7 @@ class FirstTimeMappingFlow(BotFlow):
         await self.bot_state_store.save_state(
             bot_state_key=ctx.state_key,
             state=FirstTimeMappingState.WAITING_FOR_DATA_MAPPING,
-            bot_info={"point_id": ctx.point_id},
+            bot_info={"point_id": ctx.message_id},
         )
 
     async def on_data_uploaded(self, ctx: BotFlowContext) -> None:

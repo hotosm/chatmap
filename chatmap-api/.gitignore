@@ -11,3 +11,4 @@ dist
 run.spec
 dump.rdb
 .env*
+/openapi.json

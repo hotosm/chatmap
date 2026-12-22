@@ -1,0 +1,18 @@
+apis:
+  app:
+    root: ../chatmap-api/openapi.json
+    decorators:
+      filter-in:
+        applyTo: Operation
+        property: operationId
+        value:
+          - health_v2_health_get
+          - join_invitation_v2_invitations_join_post
+          - list_maps_v2_maps_get
+          - create_point_v2_points_post
+          - add_media_v2_points__point_id__media_post
+          - add_survey_answer_v2_points__point_id__survey_answers_post
+          - delete_survey_answers_v2_points__point_id__survey_answers_delete
+          - list_points_v2_maps__map_id__points_get
+          - read_media_v2_media__media_id__get
+      remove-unused-components: on

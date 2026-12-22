@@ -30,11 +30,6 @@ class UnsupportedMediaType(Exception):
         self.extension = extension
 
 
-class PointAlreadyHasMedia(Exception):
-    def __init__(self, point_id):
-        self.point_id = point_id
-
-
 class UnknownTagChange(Exception):
     def __init__(self, change_id):
         self.change_id = change_id

@@ -17,7 +17,7 @@ from store.contributors.authorization import Owner
 from store.contributors.model import Contributor
 from store.permissions import EDIT_PLACES, require
 from store.points.cursor import decode_cursor, encode_cursor
-from store.points.model import point_id_of, same_name
+from store.points.model import as_utc, point_id_of, same_name
 from store.points.repository import history, insert_if_new, place_names
 
 logger = logging.getLogger(__name__)
@@ -180,12 +180,14 @@ class PointStore:
                 raise StoreUnavailable
 
     @classmethod
-    async def contributor_points(cls, map_id: str, contributor: Contributor, cursor: str | None) -> HistoryPage:
+    async def contributor_points(cls, map_id: str, contributor: Contributor, cursor: str | None,
+                                 before: datetime | None = None) -> HistoryPage:
         after = decode_cursor(cursor) if cursor is not None else None
+        before_utc = as_utc(before) if before is not None else None
 
         with session_scope() as db:
             try:
-                rows = history(db, map_id, contributor.id, after, HISTORY_PAGE_SIZE + 1)
+                rows = history(db, map_id, contributor.id, after, before_utc, HISTORY_PAGE_SIZE + 1)
             except SQLAlchemyError as error:
                 logger.error(f"List points of contributor '{contributor.id}' on map '{map_id}' failed with: '{error}'")
                 raise StoreUnavailable

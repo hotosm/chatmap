@@ -1,0 +1,27 @@
+{
+  "start": "Hello, mapper",
+  "location": {
+    "prompt": "Share where you are",
+    "error_message": "We need a location"
+  },
+  "media": {
+    "prompt": "Add a photo, video or audio",
+    "error_message": "We need a photo, video or audio"
+  },
+  "end": "Saved, thank you",
+  "max_attempts": {
+    "max_attempts_quantity": 2,
+    "notify_message": "That was too many",
+    "to_restart": "Restart",
+    "to_cancel": "Stop"
+  },
+  "survey_questions": [
+    {
+      "id": "note",
+      "kind": "free_text",
+      "prompt": "Add a note",
+      "error_message": "Write a note",
+      "options": []
+    }
+  ]
+}

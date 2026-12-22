@@ -1,84 +1,113 @@
-import {useState} from 'react';
-import {StyleSheet, Text, View} from 'react-native';
-import {CameraView, useCameraPermissions} from 'expo-camera';
-import {router, Stack} from 'expo-router';
+import {CameraView, useCameraPermissions, type BarcodeScanningResult} from 'expo-camera';
+import {router} from 'expo-router';
+import {useEffect, useRef, useState} from 'react';
+import {AppState, Linking, StyleSheet, Text, View} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 
-import {Button} from '../components/Button';
-import {parseInvitation} from '../contributor/invitation';
+import {colors} from '@/components/theme';
+import {Button} from '@/components/ui';
+import {parseInvitation} from '@/features/maps/maps';
+
+export {RouteErrorBoundary as ErrorBoundary} from '@/components/ui';
 
 export default function ScanScreen() {
-    const [permission, requestPermission] = useCameraPermissions();
-    const [scanned, setScanned] = useState(false);
-    const [invalid, setInvalid] = useState(false);
+    const [permission, requestPermission, getPermission] = useCameraPermissions();
+    const scanHandled = useRef(false);
+    const [notAnInvitation, setNotAnInvitation] = useState(false);
+
+    useEffect(() => {
+        const subscription = AppState.addEventListener('change', (state) => {
+            if (state === 'active') {
+                void getPermission();
+            }
+        });
+        return () => subscription.remove();
+    }, [getPermission]);
+
+    const onBarcodeScanned = ({data}: BarcodeScanningResult) => {
+        if (scanHandled.current) return;
+        scanHandled.current = true;
+
+        const token = parseInvitation(data);
+        if (token) {
+            router.replace({pathname: '/join', params: {token}});
+        } else {
+            setNotAnInvitation(true);
+        }
+    };
+
+    const scanAgain = () => {
+        scanHandled.current = false;
+        setNotAnInvitation(false);
+    };
 
     if (!permission) {
-        return <View style={styles.container}/>;
+        return <View style={styles.screen} />;
     }
 
     if (!permission.granted) {
         return (
-            <View style={styles.container}>
-                <Stack.Screen options={{title: 'Join a map'}}/>
-                <Text style={styles.message}>Camera access is needed to scan an invitation.</Text>
-                <Button label="Allow camera" onPress={requestPermission}/>
-            </View>
+            <SafeAreaView edges={['bottom']} style={styles.message}>
+                {permission.canAskAgain ? (
+                    <>
+                        <Text style={styles.messageText}>ChatMap needs the camera to scan an invitation.</Text>
+                        <Button label="Allow camera" onPress={() => void requestPermission()} testID="allow-camera" />
+                    </>
+                ) : (
+                    <>
+                        <Text style={styles.messageText}>
+                            Camera access is turned off for ChatMap. Open your phone settings, allow Camera, and come
+                            back.
+                        </Text>
+                        <Button label="Open settings" onPress={() => void Linking.openSettings()} testID="open-settings" />
+                    </>
+                )}
+            </SafeAreaView>
         );
     }
 
-    function onBarcodeScanned({data}: {data: string}) {
-        setScanned(true);
-        const token = parseInvitation(data);
-
-        if (!token) {
-            setInvalid(true);
-            return;
-        }
-
-        router.replace({pathname: '/join', params: {token}});
-    }
-
-    function onRetry() {
-        setInvalid(false);
-        setScanned(false);
-    }
-
     return (
-        <View style={styles.container}>
-            <Stack.Screen options={{title: 'Join a map'}}/>
+        <SafeAreaView edges={['bottom']} style={styles.screen}>
             <CameraView
-                style={StyleSheet.absoluteFill}
+                style={styles.camera}
+                facing="back"
                 barcodeScannerSettings={{barcodeTypes: ['qr']}}
-                onBarcodeScanned={scanned ? undefined : onBarcodeScanned}
+                onBarcodeScanned={notAnInvitation ? undefined : onBarcodeScanned}
             />
-            {invalid && (
-                <View style={styles.overlay}>
-                    <Text style={styles.message}>This code is not a ChatMap invitation.</Text>
-                    <Button label="Scan again" onPress={onRetry}/>
+            {notAnInvitation && (
+                <View style={styles.notice}>
+                    <Text style={styles.messageText}>This QR is not a ChatMap invitation.</Text>
+                    <Button label="Scan again" onPress={scanAgain} testID="scan-again" />
                 </View>
             )}
-        </View>
+        </SafeAreaView>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
+    screen: {
+        flex: 1,
+        backgroundColor: colors.background,
+    },
+    camera: {
+        flex: 1,
+    },
+    message: {
         flex: 1,
         alignItems: 'center',
         justifyContent: 'center',
+        gap: 20,
         padding: 24,
+        backgroundColor: colors.background,
     },
-    overlay: {
-        position: 'absolute',
-        bottom: 48,
-        padding: 16,
-        borderRadius: 8,
-        backgroundColor: '#fff',
-        alignItems: 'center',
-    },
-    message: {
-        color: '#2C3038',
+    messageText: {
+        color: colors.text,
         fontSize: 16,
         textAlign: 'center',
-        marginBottom: 12,
+    },
+    notice: {
+        gap: 12,
+        padding: 16,
+        backgroundColor: colors.background,
     },
 });

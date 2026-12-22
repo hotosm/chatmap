@@ -1,0 +1,29 @@
+{
+  "name": "on a map without a bot, when the server rejects the point waiting for its media, the chat starts over",
+  "bot": null,
+  "steps": [
+    {
+      "input": {"type": "location"},
+      "bot_says": [],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "waiting_media", "mistakes": 0, "allows": ["media", "skip_media"]}
+    },
+    {
+      "input": {"type": "point_rejected"},
+      "bot_says": [],
+      "orders": [],
+      "bubble": "none",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    },
+    {
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [],
+      "orders": [],
+      "bubble": "none",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    }
+  ]
+}

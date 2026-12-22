@@ -1,217 +1,256 @@
-import {useEffect, useRef, useState} from 'react';
-import {Alert, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
+import {useQuery} from '@tanstack/react-query';
+import {requestRecordingPermissionsAsync} from 'expo-audio';
+import {Camera} from 'expo-camera';
 import {router, Stack, useLocalSearchParams} from 'expo-router';
-import {useCameraPermissions} from 'expo-camera';
-import {RecordingPresets, requestRecordingPermissionsAsync, useAudioRecorder} from 'expo-audio';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useHeaderHeight} from 'expo-router/react-navigation';
+import {useEffect, useMemo, useRef, useState} from 'react';
+import {ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Pressable, StyleSheet, Text, View} from 'react-native';
 
-import {Button} from '../../components/Button';
-import {CameraModal} from '../../components/map/CameraModal';
-import {MessageInputBar, RecordingBar} from '../../components/map/InputBar';
-import {LocationPicker} from '../../components/map/LocationPicker';
-import {MapHeader} from '../../components/map/MapHeader';
-import {PointEntry} from '../../components/map/PointEntry';
-import {setRecordingMode} from '../../components/map/recordingMode';
-import {useEntries} from '../../hooks/useEntries';
-import {onMapsRemoved} from '../../contributor/refreshMaps';
-import {useMapLookup} from '../../hooks/useMapLookup';
-import {addMedia, capturePoint, dismissItem, leaveMap} from '../../queue/service';
+import {colors} from '@/components/theme';
+import {showPermissionAlert} from '@/components/ui';
+import {allowedActions, INITIAL_CONVERSATION} from '@/features/bot/conversation';
+import {AudioRecorderBar, type AudioCapture} from '@/features/capture/audio-recorder';
+import {CameraModal, type CameraCapture} from '@/features/capture/camera-modal';
+import {sendChatInput, type ChatInput} from '@/features/chat/chat-actions';
+import {ChatBubble, HistoryPointBubble} from '@/features/chat/chat-bubbles';
+import {readChat} from '@/features/chat/chat-db';
+import {buildChatItems, type ChatItem} from '@/features/chat/chat-view';
+import {historyCutoff, historyPointsNotOnThePhone, useHistory} from '@/features/chat/history';
+import {InputBar} from '@/features/chat/input-bar';
+import {LocationPicker} from '@/features/location/location-picker';
+import {nameOf} from '@/features/maps/maps';
+import type {HistoryPoint} from '@/lib/api';
+import {useIsOnline} from '@/lib/connectivity';
+import {localQueryOptions} from '@/lib/db';
+import {queryKeys} from '@/lib/query';
 
-function goHome() {
-    if (router.canGoBack()) {
-        router.back();
-    } else {
-        router.replace('/');
+export {RouteErrorBoundary as ErrorBoundary} from '@/components/ui';
+
+type ListEntry = {key: string; chatItem: ChatItem} | {key: string; historyPoint: HistoryPoint};
+
+function HistoryHeader({
+    online,
+    loading,
+    failed,
+    hasMore,
+    onLoadMore,
+}: {
+    online: boolean;
+    loading: boolean;
+    failed: boolean;
+    hasMore: boolean;
+    onLoadMore: () => void;
+}) {
+    if (!online) {
+        return <Text style={styles.historyNote}>History is not available offline.</Text>;
     }
-}
-
-function Notice({text, onPress}: {text: string; onPress?: () => void}) {
+    if (loading) {
+        return <ActivityIndicator style={styles.historyLoading} color={colors.primary} />;
+    }
+    if (!hasMore) {
+        return null;
+    }
     return (
-        <Pressable disabled={!onPress} onPress={onPress} style={styles.notice}>
-            <Text style={styles.noticeText}>{text}</Text>
+        <Pressable onPress={onLoadMore} accessibilityRole="button" testID="load-more-history">
+            <Text style={styles.historyLink}>
+                {failed ? 'Could not load your history. Tap to retry.' : 'Tap to load more'}
+            </Text>
         </Pressable>
     );
 }
 
-export default function MapperScreen() {
-    const {id} = useLocalSearchParams<{id: string}>();
-    const insets = useSafeAreaInsets();
-    const scrollRef = useRef<ScrollView>(null);
-    const stickToBottom = useRef(true);
-    const [awaitingMedia, setAwaitingMedia] = useState<number | null>(null);
-    const [cameraOpen, setCameraOpen] = useState(false);
-    const [pickerOpen, setPickerOpen] = useState(false);
+export default function MapChatScreen() {
+    const {id: mapId} = useLocalSearchParams<{id: string}>();
+    const online = useIsOnline();
+    const headerHeight = useHeaderHeight();
+    const chat = useQuery(localQueryOptions(queryKeys.localChat(mapId), (db) => readChat(db, mapId)));
+    const [historyBefore] = useState(() => historyCutoff(Date.now()));
+    const history = useHistory(mapId, historyBefore);
+    const [pickingLocation, setPickingLocation] = useState(false);
+    const [usingCamera, setUsingCamera] = useState(false);
     const [recordingAudio, setRecordingAudio] = useState(false);
-    const [, requestCameraPermission] = useCameraPermissions();
-    const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY);
-    const map = useMapLookup(id);
-    const {entries, hasOlder, status, loadingOlder, loadOlder, reload, online} = useEntries(id);
+    const [busy, setBusy] = useState(false);
+    const busyNow = useRef(false);
 
-    useEffect(() => () => leaveMap(id), [id]);
-
-    useEffect(
-        () => onMapsRemoved((removed) => {
-            if (removed.some((removal) => removal.map.mapId === id)) {
-                goHome();
-            }
-        }),
-        [id],
-    );
+    const data = chat.data;
+    const conversation = data?.conversation?.conversation ?? INITIAL_CONVERSATION;
+    const currentBot = data?.currentBot ?? null;
+    const withBot = conversation.step === 'idle' ? currentBot !== null : conversation.bot !== null;
 
     useEffect(() => {
-        setRecordingMode(false).catch((error) => console.warn('Setting the audio mode failed', error));
-    }, []);
-
-    const sendLocation = async (latitude: number, longitude: number) => {
-        setPickerOpen(false);
-
-        try {
-            stickToBottom.current = true;
-            setAwaitingMedia(await capturePoint(id, latitude, longitude));
-        } catch (error) {
-            console.error('Failed to save the location:', error);
+        if (data && !data.mapExists) {
+            router.dismissTo('/');
         }
+    }, [data]);
+
+    const entries = useMemo((): ListEntry[] => {
+        const chatEntries = buildChatItems(data?.rows ?? [], conversation)
+            .map((chatItem) => ({key: `chat-${chatItem.id}`, chatItem}))
+            .reverse();
+        const historyEntries = historyPointsNotOnThePhone(history.data?.pages, data?.serverPointIds ?? []).map(
+            (historyPoint) => ({key: `history-${historyPoint.id}`, historyPoint}),
+        );
+        return [...chatEntries, ...historyEntries];
+    }, [data, conversation, history.data]);
+
+    const send = async (input: ChatInput) => {
+        if (busyNow.current) return;
+        busyNow.current = true;
+        setBusy(true);
+        try {
+            const outcome = await sendChatInput(mapId, input);
+            if (outcome.mediaNotAttached && input.type === 'media') {
+                Alert.alert('Not attached', `The ${input.media} could not be attached.`);
+            }
+        } catch (error) {
+            console.warn('Could not record the message', error);
+            Alert.alert('Could not send', 'Something went wrong. Try again.');
+        } finally {
+            busyNow.current = false;
+            setBusy(false);
+        }
+    };
+
+    const sendCapture = (capture: CameraCapture | AudioCapture) => {
+        void send({type: 'media', media: capture.media, captureUri: capture.uri, capturedAt: capture.capturedAt});
     };
 
     const openCamera = async () => {
-        const {granted} = await requestCameraPermission();
-        if (!granted) {
-            console.error('Camera permission denied');
+        const permission = await Camera.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+            showPermissionAlert('camera', permission.canAskAgain);
             return;
         }
-
-        setCameraOpen(true);
+        setUsingCamera(true);
     };
 
-    const startAudio = async () => {
-        try {
-            const {granted} = await requestRecordingPermissionsAsync();
-            if (!granted) {
-                console.error('Microphone permission denied');
-                return;
-            }
-
-            await setRecordingMode(true);
-            await recorder.prepareToRecordAsync();
-            recorder.record();
-            setRecordingAudio(true);
-        } catch (error) {
-            console.error('Failed to start the recording:', error);
-        }
-    };
-
-    const saveMedia = async (uri: string) => {
-        setCameraOpen(false);
-
-        if (awaitingMedia === null) {
+    const startRecordingAudio = async () => {
+        const permission = await requestRecordingPermissionsAsync();
+        if (!permission.granted) {
+            showPermissionAlert('microphone', permission.canAskAgain);
             return;
         }
+        setRecordingAudio(true);
+    };
 
-        try {
-            stickToBottom.current = true;
-
-            if (!(await addMedia(awaitingMedia, uri))) {
-                Alert.alert('Media not attached', 'The point was not accepted, so the media was discarded.');
-            }
-        } catch (error) {
-            console.error('Failed to save the media:', error);
-            Alert.alert('Media not saved', 'The media could not be saved on this device.');
-        } finally {
-            setAwaitingMedia(null);
+    const loadMoreHistory = () => {
+        if (history.isFetching) return;
+        if (history.data) {
+            void history.fetchNextPage();
+        } else {
+            void history.refetch();
         }
     };
 
-    const finishAudio = (uri: string | null) => {
-        setRecordingAudio(false);
-
-        if (uri) {
-            void saveMedia(uri);
-        }
-    };
-
-    const showOlder = () => {
-        stickToBottom.current = false;
-        void loadOlder();
-    };
-
-    if (map.status === 'missing') {
-        return (
-            <View style={styles.missing}>
-                <Stack.Screen options={{title: 'Map'}} />
-                <Text style={styles.noticeText}>This map is not in your list anymore.</Text>
-                <Button label="Back to my maps" onPress={() => router.replace('/')} />
-            </View>
-        );
+    if (!data) {
+        return <ActivityIndicator style={styles.loading} color={colors.primary} />;
     }
 
+    const hasMessages = data.rows.length > 0;
+    const hasMoreHistory = history.data ? history.hasNextPage : hasMessages;
+
     return (
-        <View style={styles.mapper}>
-            <Stack.Screen options={{headerShown: false}} />
-            <ScrollView
-                ref={scrollRef}
-                contentContainerStyle={[styles.messages, {paddingTop: insets.top + 70}]}
-                onContentSizeChange={() => {
-                    if (stickToBottom.current) {
-                        scrollRef.current?.scrollToEnd();
+        <View style={styles.screen}>
+            <Stack.Screen options={{title: nameOf(data.mapName)}} />
+            <KeyboardAvoidingView style={styles.screen} behavior="padding" keyboardVerticalOffset={headerHeight}>
+                <FlatList
+                    testID="chat"
+                    inverted
+                    data={entries}
+                    keyExtractor={(entry) => entry.key}
+                    keyboardShouldPersistTaps="handled"
+                    renderItem={({item}) =>
+                        'chatItem' in item ? (
+                            <ChatBubble
+                                item={item.chatItem}
+                                actions={{
+                                    onChooseOption: (questionId, optionNumber) =>
+                                        void send({type: 'choose_option', question_id: questionId, option_number: optionNumber}),
+                                    onChooseRecovery: (optionNumber) =>
+                                        void send({type: 'choose_recovery_option', option_number: optionNumber}),
+                                }}
+                            />
+                        ) : (
+                            <HistoryPointBubble point={item.historyPoint} />
+                        )
                     }
+                    ListFooterComponent={
+                        hasMessages ? (
+                            <HistoryHeader
+                                online={online}
+                                loading={history.isFetching}
+                                failed={history.isError}
+                                hasMore={hasMoreHistory || history.isError}
+                                onLoadMore={loadMoreHistory}
+                            />
+                        ) : null
+                    }
+                />
+                <View>
+                    {recordingAudio ? (
+                        <AudioRecorderBar
+                            onRecorded={(capture) => {
+                                setRecordingAudio(false);
+                                sendCapture(capture);
+                            }}
+                            onDiscarded={() => setRecordingAudio(false)}
+                        />
+                    ) : (
+                        <InputBar
+                            allowed={allowedActions(conversation, currentBot)}
+                            withBot={withBot}
+                            busy={busy}
+                            onSendText={(text) => void send({type: 'text', text})}
+                            onShareLocation={() => setPickingLocation(true)}
+                            onSkipMedia={() => void send({type: 'skip_media'})}
+                            onTakePhotoOrVideo={() => void openCamera()}
+                            onRecordAudio={() => void startRecordingAudio()}
+                        />
+                    )}
+                </View>
+            </KeyboardAvoidingView>
+            <CameraModal
+                visible={usingCamera}
+                onClose={() => setUsingCamera(false)}
+                onCaptured={(capture) => {
+                    setUsingCamera(false);
+                    sendCapture(capture);
                 }}
-            >
-                {hasOlder && (
-                    <Notice text={loadingOlder ? 'Loading…' : 'Load older points'} onPress={showOlder} />
-                )}
-                {!online && entries.length === 0 && <Notice text="History is not available offline." />}
-                {status === 'error' && <Notice text="Could not load your history. Tap to retry." onPress={() => void reload()} />}
-                {status === 'forbidden' && <Notice text="You no longer have access to this map." />}
-                {entries.map((entry) => (
-                    <PointEntry key={entry.key} entry={entry} onDismiss={(queueId) => void dismissItem(queueId)} />
-                ))}
-            </ScrollView>
-            <MapHeader onLogoPress={goHome} />
-            {recordingAudio ? (
-                <RecordingBar recorder={recorder} onFinish={finishAudio} />
-            ) : (
-                <MessageInputBar
-                    locationShared={awaitingMedia !== null}
-                    onLocationPress={() => setPickerOpen(true)}
-                    onCameraPress={openCamera}
-                    onMicrophonePress={startAudio}
-                />
-            )}
-            {cameraOpen && <CameraModal onClose={() => setCameraOpen(false)} onCapture={saveMedia} />}
-            {pickerOpen && (
-                <LocationPicker
-                    online={online}
-                    onClose={() => setPickerOpen(false)}
-                    onPick={(latitude, longitude) => void sendLocation(latitude, longitude)}
-                />
-            )}
+            />
+            <LocationPicker
+                visible={pickingLocation}
+                online={online}
+                onClose={() => setPickingLocation(false)}
+                onPick={(coordinates) => {
+                    setPickingLocation(false);
+                    void send({type: 'location', latitude: coordinates.latitude, longitude: coordinates.longitude});
+                }}
+            />
         </View>
     );
 }
 
 const styles = StyleSheet.create({
-    mapper: {
+    screen: {
         flex: 1,
-        backgroundColor: '#F7F8F9',
+        backgroundColor: colors.background,
     },
-    messages: {
-        paddingHorizontal: 20,
-        paddingBottom: 10,
-        gap: 10,
+    loading: {
+        flex: 1,
     },
-    notice: {
-        paddingVertical: 8,
+    historyNote: {
+        padding: 12,
+        color: colors.textMuted,
+        fontSize: 13,
+        textAlign: 'center',
     },
-    noticeText: {
-        color: '#71829E',
+    historyLoading: {
+        padding: 12,
+    },
+    historyLink: {
+        padding: 12,
+        color: colors.accent,
         fontSize: 14,
-    },
-    missing: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        gap: 16,
-        padding: 24,
-        backgroundColor: '#F7F8F9',
+        textAlign: 'center',
     },
 });

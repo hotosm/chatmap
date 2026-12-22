@@ -1,0 +1,88 @@
+{
+  "name": "a location or media the bot did not use is marked not saved, and a text with a mistake has no mark",
+  "bot": "with-survey",
+  "steps": [
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "bubble": "not_saved",
+      "then": {"step": "waiting_location", "mistakes": 1}
+    },
+    {
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a location"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "bubble": "not_saved",
+      "then": {"step": "waiting_location", "mistakes": 2}
+    },
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a location"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "bubble": "plain",
+      "then": {"step": "waiting_location", "mistakes": 3}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Send a photo, video or audio"}
+      ],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "waiting_media", "mistakes": 0}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "That is not a photo, video or audio"},
+        {"kind": "text", "text": "Send a photo, video or audio"}
+      ],
+      "orders": [],
+      "bubble": "not_saved",
+      "then": {"step": "waiting_media", "mistakes": 1}
+    },
+    {
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [
+        {"type": "attach_media"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "waiting_answer", "mistakes": 0}
+    },
+    {
+      "input": {"type": "media", "media": "video"},
+      "bot_says": [
+        {"kind": "text", "text": "Pick a number from the list"},
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [],
+      "bubble": "not_saved",
+      "then": {"step": "waiting_answer", "mistakes": 1}
+    }
+  ]
+}

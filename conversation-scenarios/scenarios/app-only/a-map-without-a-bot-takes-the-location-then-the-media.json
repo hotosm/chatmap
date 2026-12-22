@@ -1,0 +1,56 @@
+{
+  "name": "a map without a bot takes the location, then the media or none, and says nothing",
+  "bot": null,
+  "steps": [
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [],
+      "orders": [],
+      "bubble": "none",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    },
+    {
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [],
+      "orders": [],
+      "bubble": "none",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "waiting_media", "mistakes": 0, "allows": ["media", "skip_media"]}
+    },
+    {
+      "input": {"type": "media", "media": "video"},
+      "bot_says": [],
+      "orders": [
+        {"type": "attach_media"},
+        {"type": "finish_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "waiting_media", "mistakes": 0, "allows": ["media", "skip_media"]}
+    },
+    {
+      "input": {"type": "skip_media"},
+      "bot_says": [],
+      "orders": [
+        {"type": "finish_point"}
+      ],
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    }
+  ]
+}
