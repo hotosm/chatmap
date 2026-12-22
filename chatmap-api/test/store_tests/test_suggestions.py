@@ -149,6 +149,24 @@ def test_two_rules_giving_a_place_different_values_are_doubtful_and_a_question_t
     assert [s["doubt"] for s in asks["m-0"]] == ["question"]
 
 
+def test_a_status_a_rule_assigns_by_itself_is_accepted_for_new_messages_only_and_never_when_in_doubt():
+    auto = {**CLOSED, "type": "assign_status"}
+    rules = [_rule([_contains("norte")], [NORTH, auto])]
+
+    def states(rules, text, **kwargs):
+        found = suggest(_rules_db(rules), "map-1", _messages(text), {"m-0": "g-1"}, **kwargs)
+        return [(s["state"], s["answered_at"] is not None) for s in found["m-0"]]
+
+    # The place and the status, whole: the status is given, and the place is only named
+    assert states(rules, "norte", automatic=True) == [("accepted", True)]
+    # Read again (the default) it only suggests, as the owner has not seen it
+    assert states(rules, "norte") == [("pending", False)]
+    # A question is left to a person
+    assert states(rules, "¿norte?", automatic=True) == [("pending", False)]
+    # Suggesting a status, it is only suggested
+    assert states([_rule([_contains("norte")], [NORTH, CLOSED])], "norte", automatic=True) == [("pending", False)]
+
+
 def test_a_rule_does_not_suggest_a_place_removed_since_nor_an_archived_value():
     rules = [_rule([_contains("cerrado")], [{"type": "highlight"}, NORTH, CLOSED])]
     rows = _messages("cerrado el norte")
@@ -179,6 +197,44 @@ def test_what_a_line_already_suggests_for_a_place_a_rule_does_not_say_again():
     found = suggest(db, "map-1", _messages("norte cerrado"), {"m-0": "g-1"})
 
     assert _said(found) == [(0, "p-north", "v-closed", None, None)]
+
+
+def _flooded_db(group_places=(), points=("p-north",)):
+    """A map whose Closed and Open have words, with a rule that assigns Closed to the north place."""
+    return _db(
+        _scalars(_rule([_contains("inundado")], [NORTH, {**CLOSED, "type": "assign_status"}])),
+        _values(("v-open", "k-1", ["abierto"]), ("v-closed", "k-1", ["cerrado"])),
+        _points(("p-north", "norte")), _rows_result(),
+        _scalars(*points), _scalars("v-closed"), _rows_result(*group_places),
+    )
+
+
+def test_a_rule_about_a_place_that_is_gone_does_not_give_its_status_to_the_place_of_the_group():
+    rules = [_rule([_contains("cerrado")], [NORTH, {**CLOSED, "type": "assign_status"}])]
+    db = _rules_db(rules, points=(), group_places=[("group-1", "p-south")])
+
+    found = suggest(db, "map-1", _messages("cerrado"), {"m-0": "g-1"}, automatic=True)
+
+    assert found == {}
+
+
+def test_a_message_that_says_another_status_for_the_place_is_left_to_a_person():
+    found = suggest(_flooded_db(), "map-1", _messages("norte inundado pero abierto"), {"m-0": "g-1"}, automatic=True)
+
+    by_rule = [item for item in found["m-0"] if item["rule_id"]]
+    assert [(item["state"], item["doubt"]) for item in by_rule] == [("pending", "two_values")]
+
+
+def test_a_message_that_says_what_the_rule_gives_is_assigned_once():
+    found = suggest(_flooded_db(), "map-1", _messages("norte inundado cerrado"), {"m-0": "g-1"}, automatic=True)
+
+    assert [(item["state"], item["rule_id"], item["value_id"]) for item in found["m-0"]] == [("accepted", "r-1", "v-closed")]
+
+
+def test_a_question_that_says_what_the_rule_gives_is_suggested_once():
+    found = suggest(_flooded_db(), "map-1", _messages("¿norte inundado cerrado?"), {"m-0": "g-1"}, automatic=True)
+
+    assert [(item["state"], item["value_id"], item["doubt"]) for item in found["m-0"]] == [("pending", "v-closed", "question")]
 
 
 # ---- a link answers what a message suggests ----

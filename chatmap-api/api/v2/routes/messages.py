@@ -30,6 +30,7 @@ from api.v2.routes.tags import _tag_item
 from settings import SERVER_URL
 from store.group_messages_store import BY_REVIEW, GroupMessagesStore
 from store.message_suggestions_store import MessageSuggestionsStore
+from store.point_tags_store import is_automatic
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
@@ -115,6 +116,7 @@ def _link_item(change) -> MessageLink:
         value_id=change.value_id,
         value=change.value,
         undone=change.undone_at is not None,
+        automatic=is_automatic(change),
     )
 
 

@@ -11,7 +11,7 @@ import logging
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import case, delete, exists, func, or_, select, tuple_
+from sqlalchemy import case, delete, exists, func, or_, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import (
     InterfaceError,
@@ -36,6 +36,8 @@ from db import (
 )
 from results.error import (
     AlreadyLinked,
+    ArchivedValue,
+    InvalidTagValue,
     MapNotFound,
     MapNotLive,
     MessageDismissed,
@@ -46,11 +48,12 @@ from results.error import (
     UnknownKey,
     UnknownMessage,
     UnknownPoint,
+    UnknownValue,
 )
 from settings import CHATMAP_ENC_KEY
 from store.permissions import CONFIGURE, OWN, READ_MESSAGES, REVIEW, require
 from store.point_tags_store import MESSAGE, RULE, SET, give_tag, lock_point
-from store.suggestions import PENDING, ROW_DEFAULTS, answer_on_link, suggest
+from store.suggestions import ACCEPTED, PENDING, ROW_DEFAULTS, answer_on_link, suggest
 from store.received_messages_store import ReceivedMessage
 
 logger = logging.getLogger(__name__)
@@ -162,8 +165,58 @@ def _insert(db, rows: list[dict], suggestions: dict[str, list[dict]]) -> int:
     suggested = [suggestion for (message_id,) in kept for suggestion in suggestions.get(message_id, [])]
     if suggested:
         db.execute(insert(MessageSuggestion).values(suggested))
+        _assign(db, {row["id"]: row for row in rows}, suggested)
     db.commit()
     return len(kept)
+
+
+def _assign(db, rows: dict[str, dict], suggested: list[dict]) -> None:
+    """
+    Gives the places what the rules that assign by themselves say (the
+    suggestions already accepted when they were made), as a link of the
+    message at the time it was sent, by the rule and by nobody: it can be
+    undone like any link. What cannot be given goes back to be suggested to a
+    person: a value or a key archived in between, a place that has a newer
+    report than the message, or a change the database did not take.
+    """
+    chosen = [item for item in suggested if item["state"] == ACCEPTED]
+    if not chosen:
+        return
+    # The places locked in one go, in the order of their ids as any lock of many
+    db.execute(
+        select(Point.id).where(Point.id.in_({item["point_id"] for item in chosen})).order_by(Point.id).with_for_update()
+    ).all()
+    keys = {key.id: key for key in db.execute(select(MapKey).where(MapKey.id.in_({item["key_id"] for item in chosen}))).scalars()}
+    for item in sorted(chosen, key=lambda item: rows[item["message_id"]]["sent_at"]):
+        sent_at = rows[item["message_id"]]["sent_at"]
+        try:
+            with db.begin_nested():
+                key = keys[item["key_id"]]
+                if key.single and _changed_since(db, item["point_id"], key.id, sent_at):
+                    _leave_to_a_person(db, item)
+                    continue
+                give_tag(
+                    db, item["point_id"], key, SET, item["value_id"], None, sent_at, None,
+                    source=RULE, message_id=item["message_id"],
+                )
+        except NOT_ANSWERING:
+            raise
+        except (KeyError, InvalidTagValue, UnknownValue, ArchivedValue, SQLAlchemyError) as error:
+            logger.warning(f"A rule could not assign a status to a place: {type(error).__name__}")
+            _leave_to_a_person(db, item)
+
+
+def _changed_since(db, point_id: str, key_id: str, sent_at: datetime) -> bool:
+    return db.execute(
+        select(PointTagChange.id).where(
+            PointTagChange.point_id == point_id, PointTagChange.key_id == key_id,
+            PointTagChange.undone_at.is_(None), PointTagChange.happened_at > sent_at,
+        ).limit(1)
+    ).first() is not None
+
+
+def _leave_to_a_person(db, item: dict) -> None:
+    db.execute(update(MessageSuggestion).where(MessageSuggestion.id == item["id"]).values(state=PENDING, answered_at=None))
 
 
 def _insert_one_by_one(db, rows: list[dict], suggestions: dict[str, list[dict]]) -> int:
@@ -248,7 +301,7 @@ def _suggestions_or_none(db, map_id: str, rows: list[dict], chat_of: dict[str, s
     """
     try:
         with db.begin_nested():
-            return suggest(db, map_id, rows, chat_of)
+            return suggest(db, map_id, rows, chat_of, automatic=True)
     # Whatever fails in them, from the database or reading a text
     except Exception as error:  # noqa: BLE001
         logger.error(f"Suggest for group messages of map '{map_id}' failed with: {type(error).__name__}")
@@ -274,6 +327,8 @@ def _cutoffs(map_id: str, as_of: datetime):
     linked_then = exists().where(
         PointTagChange.message_id == reviewed.id,
         PointTagChange.source.in_((MESSAGE, RULE)),
+        # What a rule assigned by itself nobody reviewed
+        PointTagChange.user_id.is_not(None),
         PointTagChange.recorded_at <= as_of,
         or_(PointTagChange.undone_at.is_(None), PointTagChange.undone_at > as_of),
     )

@@ -36,6 +36,7 @@ const NOTES = {
     older: { id: "app.placeHistory.older", defaultMessage: "Older: a newer report takes precedence" },
     takenOut: { id: "app.placeHistory.takenOutNote", defaultMessage: "Removed this value from the place" },
     byRule: { id: "app.placeHistory.byRule", defaultMessage: "Suggested by a rule, confirmed by you" },
+    assignedByRule: { id: "app.placeHistory.assignedByRule", defaultMessage: "Assigned by a rule, nobody had to confirm it" },
     linked: { id: "app.placeHistory.linked", defaultMessage: "Linked by you" },
 };
 

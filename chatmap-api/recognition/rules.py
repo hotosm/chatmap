@@ -2,7 +2,7 @@
 What the rules of a map do with a message. A rule has conditions (a text
 the message says or not, the group it comes from or not, the time of day or
 the day of the week it was sent on), in groups of all or any of them, and actions: highlight what matched, suggest a place,
-suggest a value of a key, or hide the message. Every rule a message meets
+suggest a value of a key (or assign it), or hide the message. Every rule a message meets
 applies; none decides for the others.
 """
 from dataclasses import dataclass, field
@@ -26,6 +26,8 @@ ALL = "all"
 HIGHLIGHT = "highlight"
 SUGGEST_PLACE = "suggest_place"
 SUGGEST_STATUS = "suggest_status"
+# The status a rule gives the place by itself, without waiting for a person
+ASSIGN_STATUS = "assign_status"
 HIDE = "hide"
 
 
@@ -96,6 +98,8 @@ class Outcome:
     key_id: str | None = None
     value_id: str | None = None
     hide: bool = False
+    # Whether the rule gives the status itself (assign_status) instead of suggesting it
+    automatic: bool = False
 
 
 def outcome_of(rule, said: str, group: str, sent_at: datetime | None = None) -> Outcome | None:
@@ -128,7 +132,7 @@ def outcome_of(rule, said: str, group: str, sent_at: datetime | None = None) -> 
     if any(action["type"] == SUGGEST_PLACE for action in rule.actions) and SUGGEST_PLACE not in actions:
         return None
     place = actions.get(SUGGEST_PLACE) or {}
-    status = actions.get(SUGGEST_STATUS) or {}
+    status = actions.get(ASSIGN_STATUS) or actions.get(SUGGEST_STATUS) or {}
     return Outcome(
         rule_id=rule.id,
         rule=rule.description,
@@ -137,6 +141,7 @@ def outcome_of(rule, said: str, group: str, sent_at: datetime | None = None) -> 
         key_id=status.get("key_id"),
         value_id=status.get("value_id"),
         hide=HIDE in actions,
+        automatic=ASSIGN_STATUS in actions,
     )
 
 

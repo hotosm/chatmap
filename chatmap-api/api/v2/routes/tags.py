@@ -9,7 +9,7 @@ from api.v2.schemas.tags import (
     TagChangeRequest,
     TagHistoryResponse,
 )
-from store.point_tags_store import PointTagsStore
+from store.point_tags_store import PointTagsStore, is_automatic
 
 router = APIRouter()
 
@@ -40,6 +40,7 @@ def _change_item(change, key: str, message_text: str | None = None, group_name: 
         message_text=message_text,
         group_name=group_name,
         user_id=change.user_id,
+        automatic=is_automatic(change),
         undone_at=change.undone_at,
         undone_by=change.undone_by,
     )

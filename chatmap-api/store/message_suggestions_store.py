@@ -22,7 +22,7 @@ from store.suggestions import ACCEPTED, PENDING, REJECTED, ROW_DEFAULTS, suggest
 logger = logging.getLogger(__name__)
 
 # What says a suggestion again, to tell the ones already answered
-_SAME = ("line", "point_id", "key_id", "value_id")
+_SAME = ("point_id", "key_id", "value_id")
 
 
 class MessageSuggestionsStore:

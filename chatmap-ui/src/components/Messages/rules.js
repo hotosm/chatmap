@@ -14,9 +14,13 @@ export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 export const HIGHLIGHT = "highlight";
 export const SUGGEST_PLACE = "suggest_place";
 export const SUGGEST_STATUS = "suggest_status";
+// The status the rule gives the place by itself, instead of suggesting it
+export const ASSIGN_STATUS = "assign_status";
 export const HIDE = "hide";
 // The actions, in the order the editor shows them
-export const ACTIONS = [HIGHLIGHT, SUGGEST_PLACE, SUGGEST_STATUS, HIDE];
+export const ACTIONS = [HIGHLIGHT, SUGGEST_PLACE, SUGGEST_STATUS, ASSIGN_STATUS, HIDE];
+// A status is suggested or assigned, not both
+export const STATUS_ACTIONS = [SUGGEST_STATUS, ASSIGN_STATUS];
 // What a condition can say: of a field, its operators
 export const KINDS = [
     { field: CONTENT, operator: CONTAINS },
@@ -82,12 +86,15 @@ export const actionOf = (rule, type) => rule.actions.find((action) => action.typ
 
 /**
  * The rule with an action on or off. Hiding goes alone: turning it on takes
- * the others out, and turning another on takes hiding out.
+ * the others out, and turning another on takes hiding out. Suggesting a
+ * status and assigning it take each other out.
  */
 export const withAction = (rule, type, on) => {
     const others = rule.actions.filter((action) => action.type !== type);
     if (!on) return { ...rule, actions: others };
-    const kept = type === HIDE ? [] : others.filter((action) => action.type !== HIDE);
+    const kept = type === HIDE ? [] : others.filter((action) =>
+        action.type !== HIDE && !(STATUS_ACTIONS.includes(type) && STATUS_ACTIONS.includes(action.type))
+    );
     return { ...rule, actions: [...kept, { type }] };
 };
 
@@ -98,7 +105,7 @@ export const withActionValue = (rule, type, values) => ({
 });
 
 // The actions that take conditions of their own: the suggestions
-export const SUGGESTIONS = [SUGGEST_PLACE, SUGGEST_STATUS];
+export const SUGGESTIONS = [SUGGEST_PLACE, SUGGEST_STATUS, ASSIGN_STATUS];
 
 /**
  * The texts an action looks for, of its own: a suggestion is made only when
@@ -146,7 +153,7 @@ export const ruleProblems = (rule) => {
     if (rule.actions.length === 0) problems.push("action");
     const place = actionOf(rule, SUGGEST_PLACE);
     if (place && !place.point_id) problems.push("place");
-    const status = actionOf(rule, SUGGEST_STATUS);
+    const status = actionOf(rule, SUGGEST_STATUS) || actionOf(rule, ASSIGN_STATUS);
     if (status && !(status.key_id && status.value_id)) problems.push("status");
     if (actionOf(rule, HIGHLIGHT) && !conditions.some((condition) => condition.operator === CONTAINS)) {
         problems.push("highlight");

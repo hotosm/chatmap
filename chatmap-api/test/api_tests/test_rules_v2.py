@@ -90,9 +90,18 @@ def test_each_action_takes_what_it_needs_and_nothing_else():
         {"type": "suggest_status", "key_id": "k-1"},
         {"type": "highlight", "point_id": "p-1"},
         {"type": "hide", "value_id": "v-1"},
+        {"type": "assign_status", "key_id": "k-1"},
     ):
         with pytest.raises(ValidationError):
             RuleAction(**action)
+    assert RuleAction(type="assign_status", key_id="k-1", value_id="v-1").value_id == "v-1"
+
+
+def test_a_rule_suggests_a_status_or_assigns_it_not_both():
+    status = {"key_id": "k-1", "value_id": "v-1"}
+    assert _fields(actions=[{"type": "assign_status", **status}]).actions[0].type == "assign_status"
+    with pytest.raises(ValidationError):
+        _fields(actions=[{"type": "suggest_status", **status}, {"type": "assign_status", **status}])
 
 
 def test_a_rule_that_hides_does_nothing_else_and_highlighting_needs_a_text_it_contains():

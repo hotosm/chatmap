@@ -104,9 +104,12 @@ class RuleAction(BaseModel):
     suggest a place (point_id), suggest a value of a key with a list (key_id
     and value_id), or hide it (it is dismissed, marked by the rule). A
     suggestion can have conditions of its own, to suggest a place when the
-    message names it, and a status when it says it.
+    message names it, and a status when it says it. A status can also be
+    assigned (assign_status, the same key_id and value_id): the place has it as
+    soon as the message arrives, without anybody confirming it. It is a choice
+    of whoever writes the rule, and instead of suggesting that status.
     """
-    type: Literal["highlight", "suggest_place", "suggest_status", "hide"]
+    type: Literal["highlight", "suggest_place", "suggest_status", "assign_status", "hide"]
     point_id: str | None = None
     key_id: str | None = None
     value_id: str | None = None
@@ -117,6 +120,7 @@ class RuleAction(BaseModel):
         needs = {
             "suggest_place": ("point_id",),
             "suggest_status": ("key_id", "value_id"),
+            "assign_status": ("key_id", "value_id"),
         }.get(self.type, ())
         for name in ("point_id", "key_id", "value_id"):
             if (name in needs) != (getattr(self, name) is not None):
@@ -135,7 +139,7 @@ class RuleFields(BaseModel):
     description: str
     enabled: bool = True
     conditions: RuleGroup = Field(default_factory=lambda: RuleGroup(items=[]))
-    actions: list[RuleAction] = Field(min_length=1, max_length=4)
+    actions: list[RuleAction] = Field(min_length=1, max_length=5)
 
     @field_validator("description")
     @classmethod
@@ -166,6 +170,9 @@ class RuleFields(BaseModel):
         types = [action.type for action in self.actions]
         if len(set(types)) != len(types):
             raise ValueError("a rule does each action once")
+        # A status is suggested or assigned, not both: what the rule says of it would be two things
+        if "suggest_status" in types and "assign_status" in types:
+            raise ValueError("a rule suggests a status or assigns it, not both")
         # A hidden message is not shown: nothing else of it would be seen
         if "hide" in types and len(types) > 1:
             raise ValueError("a rule that hides does nothing else")
