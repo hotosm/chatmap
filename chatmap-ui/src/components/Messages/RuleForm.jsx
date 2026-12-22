@@ -10,7 +10,7 @@ import { placesOf } from "./messages.js";
 import {
     ACTIONS, ASSIGN_STATUS, CONTENT, CONTAINS, HIDE, MAX_DESCRIPTION_LENGTH, MAX_RULE_CONDITIONS, STATUS_ACTIONS,
     SUGGESTIONS, SUGGEST_PLACE, actionOf, actionWords, ruleProblems, tooBroad, withAction, withActionValue,
-    withActionWords, withNameToLookFor,
+    withActionWords,
 } from "./rules.js";
 
 const ACTION_NAMES = {
@@ -31,11 +31,18 @@ const MISSING = {
 };
 
 // What a suggestion looks for in the text, of its own: it is made only when the message says any of it
-function LookingFor({ rule, type, onChange }) {
+function LookingFor({ rule, type, opened, onOpen, onChange }) {
+    if (!opened && actionWords(actionOf(rule, type)).length === 0) {
+        return (
+            <button type="button" className="ruleForm__moreWords" onClick={onOpen}>
+                <FormattedMessage id="app.rules.onlyIfSays" defaultMessage="+ Only if the message also says…" />
+            </button>
+        );
+    }
     return (
         <div className="ruleForm__when">
             <span className="ruleForm__whenLabel">
-                <FormattedMessage id="app.rules.whenTextContains" defaultMessage="if the text contains any of" />
+                <FormattedMessage id="app.rules.whenAlsoSays" defaultMessage="The message must also say any of" />
             </span>
             <Values
                 condition={{ field: CONTENT, operator: CONTAINS, values: actionWords(actionOf(rule, type)) }}
@@ -95,6 +102,7 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
     const [rule, setRule] = useState(start);
     const [busy, setBusy] = useState(false);
     const [failed, setFailed] = useState(false);
+    const [asked, setAsked] = useState({});
     const places = useMemo(() => placesOf(mapData.features, null), [mapData.features]);
     const problems = ruleProblems(rule);
     const text = (id, defaultMessage) => intl.formatMessage({ id, defaultMessage });
@@ -112,11 +120,6 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
     const missing = problems.filter((problem) => MISSING[problem]).map((problem) => text(...MISSING[problem]));
 
     const place = actionOf(rule, SUGGEST_PLACE);
-    const valueName = ({ key_id, value_id }) => {
-        const key = keys.find((item) => item.key.id === key_id);
-        const value = key && key.options.find((item) => item.id === value_id);
-        return value ? value.value : "";
-    };
 
     return (
         <form className="messageCard ruleForm" onSubmit={save}>
@@ -184,22 +187,24 @@ export default function RuleForm({ rule: start, mapData, groups, keys, onSave, o
                                     <PlacePicker
                                         places={places}
                                         place={places.find((item) => item.id === place.point_id) || null}
-                                        onPick={(item) => setRule(withNameToLookFor(
-                                            withActionValue(rule, SUGGEST_PLACE, { point_id: item.id }), SUGGEST_PLACE, item.name,
-                                        ))}
+                                        onPick={(item) => setRule(withActionValue(rule, SUGGEST_PLACE, { point_id: item.id }))}
                                     />
                                 }
                                 { STATUS_ACTIONS.includes(type) && current &&
                                     <StatusPicker
                                         keys={keys}
                                         action={current}
-                                        onPick={(values) => setRule(withNameToLookFor(
-                                            withActionValue(rule, type, values), type, valueName(values),
-                                        ))}
+                                        onPick={(values) => setRule(withActionValue(rule, type, values))}
                                     />
                                 }
                                 { SUGGESTIONS.includes(type) && on &&
-                                    <LookingFor rule={rule} type={type} onChange={setRule} />
+                                    <LookingFor
+                                        rule={rule}
+                                        type={type}
+                                        opened={Boolean(asked[type])}
+                                        onOpen={() => setAsked({ ...asked, [type]: true })}
+                                        onChange={setRule}
+                                    />
                                 }
                                 { type === ASSIGN_STATUS && current &&
                                     <span className="ruleForm__whenHelp ruleForm__assignHelp">
