@@ -1,5 +1,5 @@
 import { READ_MESSAGES, can } from "../../permissions.js";
-import { placeName } from "../Tags/tags.js";
+import { placeName, selectable } from "../Tags/tags.js";
 
 // How many messages a page of the API holds at most
 export const PAGE_SIZE = 100;
@@ -63,6 +63,16 @@ export const pageOf = (path, hash = window.location.hash) => {
     return `#${path}${query ? `?${query}` : ""}`;
 };
 
+// The address of the rules of a map: its messages page, opened on them
+export const rulesPage = (mapId, hash = window.location.hash) => {
+    const page = pageOf(`/map/${mapId}/messages`, hash);
+    return `${page}${page.includes("?") ? "&" : "?"}rules`;
+};
+
+// Whether the address asks for the rules (#/map/<id>/messages?rules)
+export const rulesAsked = (hash = window.location.hash) =>
+    new URLSearchParams(hash.split("?")[1] || "").has("rules");
+
 // The coordinates a location says, rounded to about a meter: [lat, lon], or null when it says none
 export const coordsOf = (location) => {
     const match = /^\s*([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)/.exec(location || "");
@@ -82,6 +92,18 @@ export const metersBetween = ([lat1, lon1], [lat2, lon2]) => {
     const y = (lat2 - lat1) * rad;
     return Math.round(Math.sqrt(x * x + y * y) * 6371000);
 };
+
+/**
+ * The rules the options of the keys make by themselves: each option not
+ * archived that has words, with its key. The words are the rule: a line that
+ * names a place and says one of them suggests the option for it.
+ *
+ * @param {array} keys The keys with a list, as linkableKeys gives them: [{ key, options }]
+ * @returns {array} [{ key, value }]
+ */
+export const automaticRows = (keys) => keys.flatMap(({ key }) =>
+    selectable(key).filter((value) => (value.words || []).length > 0).map((value) => ({ key, value }))
+);
 
 /**
  * The places of a map a message can be linked to: the points its owner made

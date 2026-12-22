@@ -1446,6 +1446,174 @@
     align-self: flex-start;
 }
 
+/* The rules the tags and places make by themselves, above the ones written by hand */
+.rulesPanel__header--section {
+    margin-top: var(--hot-spacing-medium);
+}
+
+.autoRules {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hot-spacing-small);
+}
+
+.autoRules__header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hot-spacing-small);
+}
+
+.autoRules__title {
+    margin: 0;
+    font-size: var(--hot-font-size-large);
+}
+
+.autoRules__origin {
+    padding: 2px 10px;
+    border-radius: var(--hot-border-radius-pill);
+    background-color: var(--hot-color-warning-100);
+    font-size: var(--hot-font-size-x-small);
+    font-weight: var(--hot-font-weight-bold);
+}
+
+.autoRules__list {
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border-radius: var(--hot-border-radius-x-large);
+    background-color: var(--hot-color-gray-50);
+    list-style: none;
+}
+
+.autoRule {
+    padding: var(--hot-spacing-medium) var(--hot-spacing-large);
+}
+
+.autoRule + .autoRule {
+    border-top: 1px solid var(--hot-color-gray-200);
+}
+
+.autoRule__row {
+    display: flex;
+    align-items: center;
+    gap: var(--hot-spacing-medium);
+}
+
+.autoRule__main {
+    min-width: 0;
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--hot-spacing-2x-small);
+    min-width: 0;
+}
+
+.autoRule__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--hot-spacing-x-small);
+}
+
+.autoRule__name {
+    font-size: var(--hot-font-size-medium);
+}
+
+.autoRule__key,
+.autoRule__more {
+    color: var(--hot-color-gray-600);
+    font-size: var(--hot-font-size-small);
+}
+
+.autoRule__word {
+    background-color: var(--hot-color-neutral-0);
+}
+
+.autoRule__dot {
+    flex: none;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+}
+
+.autoRule__dot--none {
+    border: 1px solid var(--hot-color-gray-400);
+}
+
+.autoRule__effect {
+    margin: 0;
+    color: var(--hot-color-gray-600);
+    font-size: var(--hot-font-size-small);
+}
+
+.autoRule__edit {
+    flex: none;
+}
+
+/* Open: where its words or names are changed, under the rule */
+.autoRule__editor {
+    display: flex;
+    flex-direction: column;
+    gap: var(--hot-spacing-small);
+    margin-top: var(--hot-spacing-medium);
+    padding-top: var(--hot-spacing-medium);
+    border-top: 1px dashed var(--hot-color-gray-300);
+}
+
+.autoRule__hint {
+    margin: 0;
+    color: var(--hot-color-gray-600);
+    font-size: var(--hot-font-size-small);
+}
+
+.autoRule__buttons {
+    display: flex;
+    gap: var(--hot-spacing-x-small);
+}
+
+.autoRule__places {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--hot-spacing-x-small);
+    max-height: 9rem;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+@media (max-width: 720px) {
+    .autoRule {
+        padding: var(--hot-spacing-small);
+    }
+
+    .autoRule__row {
+        align-items: flex-start;
+    }
+}
+
+/* Long words wrap inside their pill and the field never goes past its box, wherever the words are changed */
+.autoRule__editor,
+.tags__words {
+    min-width: 0;
+}
+
+.autoRule .ruleValues,
+.tags__words .ruleValues {
+    min-width: 0;
+    max-width: 100%;
+}
+
+.autoRule__word,
+.ruleValues__value {
+    max-width: 100%;
+    height: auto;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
 /* What assigning a status means, under it: as wide as the row, with the padding of what the actions look for */
 .ruleForm__assignHelp {
     box-sizing: border-box;

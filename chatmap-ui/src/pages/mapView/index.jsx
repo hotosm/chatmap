@@ -20,7 +20,7 @@ import useContentMerger from "../../components/ChatMap/useContentMerger.js";
 import UpdateButton from "../../components/UpdateButton/index.jsx";
 import EditMapDialog from '../../components/EditMapDialog/index.jsx';
 import { MapTagsOptions } from '../../components/Tags';
-import { MessagesLink, PointMessages, groupMessagesOn, messagesOn, pointPanelCover } from '../../components/Messages';
+import { MessagesLink, PointMessages, RulesLink, groupMessagesOn, messagesOn, pointPanelCover } from '../../components/Messages';
 import { MANAGE_PEOPLE, OWN, SEE, can } from '../../permissions.js';
 import TabBar from '../../components/TabBar';
 import { usesKeys } from '../../components/Tags';
@@ -273,6 +273,8 @@ function MapView() {
                         keys, colorKey: undefined,
                       }})}
                     />
+
+                    <RulesLink mapData={mapData} data={data} />
 
                     {/* Live options */}
                     { mapData.is_live && can(mapData, OWN) && <>

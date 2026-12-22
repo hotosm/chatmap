@@ -8,10 +8,11 @@ import GroupsPicker from "./GroupsPicker.jsx";
 import InboxCard, { DismissedBy } from "./InboxCard.jsx";
 import { DismissedToast, KeptNote } from "./LinkStates.jsx";
 import RulesPanel from "./RulesPanel.jsx";
-import { dayOf, groupPointsOf, placesOf } from "./messages.js";
+import { dayOf, groupPointsOf, placesOf, rulesAsked } from "./messages.js";
 import { startsBeforeReviewed } from "./order.js";
 import { BeforeReviewed } from "./ReviewOrder.jsx";
 import useAddedPlaces from "./useAddedPlaces.js";
+import useEditedKeys from "./useEditedKeys.js";
 import useGroupName from "./useGroupName.js";
 import useMessageActions from "./useMessageActions.js";
 import useMessages from "./useMessages.js";
@@ -86,7 +87,9 @@ function Dismissed({ message, onBack }) {
  */
 export default function MessagesInbox({ mapData: read }) {
     // With the places added from the messages while the page is open
-    const [mapData, addPlace] = useAddedPlaces(read);
+    const [placed, addPlace] = useAddedPlaces(read);
+    // And with the words of its options as the rules changed them
+    const [mapData, saveWords] = useEditedKeys(placed);
     const mapId = mapData.id;
     const {
         phone, changed, groups, names, groupId, setGroupId, state, setState,
@@ -106,7 +109,7 @@ export default function MessagesInbox({ mapData: read }) {
     const closeToast = useCallback(() => setDismissedNow(null), []);
 
     // The rules show in the place of the messages; choosing a group goes back to them
-    const [showRules, setShowRules] = useState(false);
+    const [showRules, setShowRules] = useState(() => rulesAsked() && can(mapData, CONFIGURE));
 
     const group = (id, name) =>
         <li key={id || "all"}>
@@ -169,7 +172,7 @@ export default function MessagesInbox({ mapData: read }) {
 
             <div className="messagesInbox__main">
                 { showRules ?
-                    <RulesPanel mapData={mapData} groups={enabled} onBack={() => setShowRules(false)} /> :
+                    <RulesPanel mapData={mapData} groups={enabled} onSaveWords={saveWords} onBack={() => setShowRules(false)} /> :
                     <>
                         <div className="messagesInbox__toolbar">
                             <div className="messagesInbox__tabs" role="tablist">{ STATES.map(tab) }</div>
