@@ -182,21 +182,3 @@ export async function markAnswerFailed(db: SQLiteDatabase, answerId: number, cod
         answerId,
     ]);
 }
-
-export async function deleteExpiredConversations(db: SQLiteDatabase, cutoff: number): Promise<void> {
-    await db.runAsync(
-        `DELETE FROM points
-         WHERE created_at < ?
-           AND (
-               location_status = 'failed'
-               OR (
-                   finished = 1
-                   AND location_status = 'sent'
-                   AND (media_status IS NULL OR media_status <> 'pending')
-                   AND NOT ${HAS_PENDING_ANSWER}
-               )
-           )`,
-        [cutoff],
-    );
-    await db.runAsync('DELETE FROM chat_messages WHERE point_app_id IS NULL AND created_at < ?', [cutoff]);
-}

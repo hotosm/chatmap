@@ -44,7 +44,7 @@ without that choice.
 
 ## Architecture & Coding Rules
 
-- **Closed stack (no unapproved libraries):** Use `@tanstack/react-query`, direct `expo-sqlite` (`chatmap-app-db`, `WAL`, `foreign_keys = ON`, migrations via `PRAGMA user_version`), `openapi-fetch` typed against `src/lib/schema.d.ts` (with `expo/fetch` for file uploads), and Expo SDK 57 native modules directly. Do not add new JS or native packages without explicit approval.
+- **Closed stack (no unapproved libraries):** Use `@tanstack/react-query`, direct `expo-sqlite` (`chatmap-app-db`, `WAL`, `foreign_keys = ON`, migrations via `PRAGMA user_version`), `openapi-fetch` typed against `src/lib/schema.d.ts` (with `expo/fetch` for file uploads), `@maplibre/maplibre-react-native` for maps (OpenFreeMap style), and Expo SDK 57 native modules directly. Do not add new JS or native packages without explicit approval.
 - **No manual DI or `wiring/` layers:** Use direct module imports and standard React Native / Expo / TanStack Query hooks. Do not introduce dependency-injection factories, wrapper drivers, or interfaces created only for mocking.
 - **Flat feature structure:** Organize code under `src/app/` (screens only), `src/lib/` (shared infra), `src/features/<feature>/`, and `src/components/`. Keep files cohesive and readable — avoid micro-files (<20 lines) and unnecessary `index.ts` barrel files.
 - **Single source of truth for state:**

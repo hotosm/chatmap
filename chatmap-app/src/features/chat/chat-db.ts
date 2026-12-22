@@ -40,7 +40,7 @@ export type ChatData = {
     rows: ChatRow[];
     conversation: ConversationRow | null;
     currentBot: AppBot | null;
-    serverPointIds: string[];
+    hasOlder: boolean;
 };
 
 type RawChatRow = {
@@ -70,22 +70,38 @@ const CHAT_ROWS_OF_MAP = `
     LEFT JOIN survey_answers a
            ON a.point_app_id = m.point_app_id
           AND a.question_id = json_extract(m.payload_json, '$.questionId')
-    WHERE m.map_id = ?
+    WHERE m.map_id = ? AND m.id > ?
     ORDER BY m.id
 `;
 
-export async function readChat(db: SQLiteDatabase, mapId: string): Promise<ChatData> {
+const LAST_MESSAGE_OF_THE_POINTS_NOT_SHOWN = `
+    SELECT MAX(id) AS id
+    FROM chat_messages
+    WHERE map_id = ?
+      AND point_app_id IN (
+          SELECT point_app_id
+          FROM chat_messages
+          WHERE map_id = ? AND point_app_id IS NOT NULL
+          GROUP BY point_app_id
+          ORDER BY MIN(id) DESC
+          LIMIT -1 OFFSET ?
+      )
+`;
+
+export async function readChat(db: SQLiteDatabase, mapId: string, shownPoints: number): Promise<ChatData> {
     const map = await db.getFirstAsync<{name: string}>('SELECT name FROM maps WHERE id = ?', [mapId]);
 
     if (!map) {
-        return {mapExists: false, mapName: '', rows: [], conversation: null, currentBot: null, serverPointIds: []};
+        return {mapExists: false, mapName: '', rows: [], conversation: null, currentBot: null, hasOlder: false};
     }
 
-    const rawRows = await db.getAllAsync<RawChatRow>(CHAT_ROWS_OF_MAP, [mapId]);
-    const serverPoints = await db.getAllAsync<{server_generated_id: string}>(
-        'SELECT server_generated_id FROM points WHERE map_id = ? AND server_generated_id IS NOT NULL',
-        [mapId],
-    );
+    const older = await db.getFirstAsync<{id: number | null}>(LAST_MESSAGE_OF_THE_POINTS_NOT_SHOWN, [
+        mapId,
+        mapId,
+        shownPoints,
+    ]);
+    const lastHiddenId = older?.id ?? null;
+    const rawRows = await db.getAllAsync<RawChatRow>(CHAT_ROWS_OF_MAP, [mapId, lastHiddenId ?? 0]);
 
     return {
         mapExists: true,
@@ -108,7 +124,7 @@ export async function readChat(db: SQLiteDatabase, mapId: string): Promise<ChatD
         })),
         conversation: await readConversation(db, mapId),
         currentBot: await readMapBot(db, mapId),
-        serverPointIds: serverPoints.map((point) => point.server_generated_id),
+        hasOlder: lastHiddenId !== null,
     };
 }
 

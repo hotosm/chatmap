@@ -8,8 +8,6 @@ import type {components, paths} from './schema';
 
 export type AppBot = components['schemas']['AppBot'];
 export type AppBotQuestion = components['schemas']['AppBotQuestion'];
-export type HistoryPoint = components['schemas']['HistoryPointResponse'];
-export type HistoryPage = components['schemas']['HistoryResponse'];
 export type AddSurveyAnswerRequest = components['schemas']['AddSurveyAnswerRequest'];
 export type CreatePointRequest = components['schemas']['CreatePointRequest'];
 
@@ -306,32 +304,6 @@ export async function addSurveyAnswer(
             apiClient().POST('/v2/points/{point_id}/survey-answers', {
                 params: {path: {point_id: serverGeneratedPointId}},
                 body: answer,
-                headers,
-                signal,
-                parseAs: 'text',
-            }),
-    );
-}
-
-export type HistoryRequest = {before: string; cursor: string | null};
-
-export async function listMapPoints(mapId: string, page: HistoryRequest): Promise<ApiResult<HistoryPage>> {
-    const headers = await contributorHeaders();
-    const query = page.cursor ? {before: page.before, cursor: page.cursor} : {before: page.before};
-
-    return request(
-        REQUEST_TIMEOUT_MS,
-        [200],
-        (body) => {
-            const data = body as Partial<HistoryPage> | undefined;
-            if (!Array.isArray(data?.points)) {
-                throw new Error('Malformed history response');
-            }
-            return {points: data.points, next: data.next ?? null};
-        },
-        (signal) =>
-            apiClient().GET('/v2/maps/{map_id}/points', {
-                params: {path: {map_id: mapId}, query},
                 headers,
                 signal,
                 parseAs: 'text',

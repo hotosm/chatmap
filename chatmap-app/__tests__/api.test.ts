@@ -4,7 +4,6 @@ import {
     classifyResponse,
     createPoint,
     joinInvitation,
-    listMapPoints,
     listMaps,
     resetSecretCacheForTests,
     setServerAnsweredListener,
@@ -236,21 +235,9 @@ describe('API client', () => {
         expect(sent.headers.get('Content-Type')).toBe('application/json');
     });
 
-    it('asks to retry on a network error, and passes the cut and the cursor when listing the history', async () => {
-        const before = '2026-11-22T12:00:00.000Z';
-
+    it('asks to retry on a network error', async () => {
         fetchMock.mockRejectedValueOnce(new Error('offline'));
-        expect(await listMapPoints('m1', {before, cursor: null})).toEqual({ok: false, kind: 'retry'});
-
-        fetchMock.mockResolvedValueOnce(jsonResponse(200, {points: [], next: 'cur-2'}));
-        expect(await listMapPoints('m1', {before, cursor: 'cur-1'})).toEqual({
-            ok: true,
-            data: {points: [], next: 'cur-2'},
-        });
-        const url = new URL(requestOf(fetchMock, 1).url);
-        expect(url.pathname).toBe('/v2/maps/m1/points');
-        expect(url.searchParams.get('before')).toBe(before);
-        expect(url.searchParams.get('cursor')).toBe('cur-1');
+        expect(await listMaps()).toEqual({ok: false, kind: 'retry'});
     });
 
     it('fails, without retrying, when an ok answer is not valid JSON', async () => {

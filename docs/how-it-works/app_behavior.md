@@ -155,12 +155,10 @@ does not depend on them.
 - Everything works offline.
 - The chat opens at its end, and stays there when a message arrives or the
   keyboard opens.
-- **Change:** from the location on, the messages belong to the point. They
-  are deleted from the phone when the point is delivered and its time is more
-  than 30 days old. A point the server rejected is deleted 30 days after it
-  was made. Messages that belong to no point, such as a start or a location
-  that was not used, are deleted 30 days after they were sent. From then on,
-  the point is shown from the server's data (section 8).
+- **Change:** from the location on, the messages belong to the point.
+- **Change:** the conversation stays on the phone. Nothing is deleted with
+  time, also not what was rejected. The photo, video or audio files are
+  deleted as section 6 says.
 
 **When the owner changes the bot**
 
@@ -207,8 +205,7 @@ does not depend on them.
 - If the server rejects the point, the reason is shown and the chat starts
   over. If that happens while a photo is being taken or audio recorded, the
   app says the media could not be attached.
-- **Change:** the conversation is deleted with the same rule as with a bot
-  (section 3).
+- **Change:** the conversation stays on the phone, as with a bot (section 3).
 
 **When the owner turns the bot on**
 
@@ -220,13 +217,32 @@ does not depend on them.
 
 These apply to both chats.
 
-Every map shows "© OpenStreetMap contributors".
+- **Change:** maps come from OpenFreeMap, and every map credits OpenMapTiles
+  and OpenStreetMap.
+
+**Seeing media bigger**
+
+- **Change:** tapping a photo, a video or a location opens it on the whole
+  screen, in the chat. A location opens as a map that can be moved. A photo can be zoomed by pinching or with a double
+  tap. A video starts playing. In the chat, a video shows as a picture with a
+  play button. Audio plays in its bubble.
 
 **Location**
 
 - The current location, or a place chosen by moving the map under a pin.
-- Offline, only the current location: the map needs a connection.
+- **Change:** offline, the map shows where an area was saved for offline use
+  (see below). Elsewhere only the current location can be sent.
 - If the location permission is missing, the picker says so.
+
+**Offline map**
+
+- **Change:** "Save offline map", on the map list, downloads the map of 5 km
+  around a place, so it works without a connection. The place is the mapper's
+  position, or another one chosen by moving the map.
+- Only one area is kept. Saving another one asks first, and replaces the
+  earlier one only once the new one is complete.
+- Offline, the button looks dimmed; tapping it explains that saving a map needs
+  a connection.
 
 **Camera**
 
@@ -331,8 +347,7 @@ trying and tells the mapper.
 **After a rejection**
 
 - **Change:** what was rejected stays in the chat with its alert and the
-  reason. There is no button: it is deleted with its conversation
-  (section 3). Nothing is deleted on the server.
+  reason. There is no button, and nothing is deleted on the server.
 
 **Changes**
 
@@ -344,40 +359,15 @@ trying and tells the mapper.
 
 ## 8. History
 
-Once a point is delivered, the phone no longer keeps it. To show it in the
-chat, the app asks the server for it again: that is the history.
+The history of a map is its conversation, kept on the phone.
 
-**What it brings**
-
-- Only the mapper's own points on that map, made from the app with this
-  installation. Not other contributors' points, not points sent through
-  WhatsApp, not points the owner removed.
-- **Change:** on opening a map, the chat shows what the phone keeps, without
-  asking the server. "Tap to load more", at the top of the chat, asks the
-  server only for points older than that, 10 at a time, newest first. Today
-  it is 50.
-- If the phone keeps nothing of that map, the chat shows empty, without "Tap
-  to load more".
-
-**How each point looks**
-
-- The location on a map; the photo, video or audio, played when tapped; and
-  each question with its answer.
-- A single choice question lists all its options, with the chosen one marked.
-
-**Offline or failing**
-
-- Offline the history cannot be asked for. If there is nothing else to show:
-  "History is not available offline."
-- If asking fails: "Could not load your history. Tap to retry."
-- If the server says the mapper no longer has access: a notice, and the map
-  list refreshes, which removes the map and takes the mapper back to the list.
-
-**Changes**
-
-- **Change:** everything the server sends is older than what the phone keeps,
-  because the phone keeps the points of the last 30 days by their time. A
-  point older than that which is still being sent shows once.
+- **Change:** the chat opens with the messages of the last 10 points. "Tap to
+  load more", at the top of the chat, shows the 10 before them. It shows only
+  when the phone has more than what is on the screen.
+- **Change:** all of it works without a connection. The app does not ask the
+  server for the history. A photo, video or audio already delivered is asked
+  for when it is shown (section 6).
+- A mapper only sees what was done on this installation of the app.
 
 ## Server changes this needs
 
@@ -385,11 +375,11 @@ chat, the app asks the server for it again: that is the history.
 |---|---|
 | Each rejection carries its reason by name; a 4xx is final, a 5xx or a network failure is retried | The app tells rejections apart without knowing each endpoint (section 7) |
 | The bot's configuration is sent once per map, or nothing without a bot; whether it is complete is decided by the same rule that validates saving it | The app needs the bot's messages, not only its survey questions, to talk without a connection (section 3) |
-| The history comes in pages of 10, and takes `before` (a date) to return only older points | Section 8 |
 | Sending media to a point that already has it answers with that media (200), not an error | A retry after a lost answer gets the media's id (section 6) |
 
 ## Existing installations
 
 - **Change:** the rewritten app starts with a new database. On its first start
   it deletes the old database and its folder of media files. Anything pending
-  in the old app is lost; the secret, kept apart, is not (section 1).
+  in the old app is lost; the secret, kept apart, is not (section 1). Points
+  sent with the old app do not show in the chat.
