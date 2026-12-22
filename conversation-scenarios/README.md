@@ -12,6 +12,9 @@ files and run them against their own code, so one side cannot change alone.
 - `scenarios/shared/`: the cases both sides run.
 - `scenarios/app-only/`: the cases only the app runs, for what WhatsApp does
   not have, such as tapping an option or "Continue without media".
+- `scenarios/whatsapp-only/`: the cases only WhatsApp runs, where the two sides
+  differ on purpose. Cancelling deletes the answers on WhatsApp, and keeps them
+  in the app.
 
 ## A scenario
 
@@ -44,9 +47,7 @@ one thing the user sends, and what must happen then.
 - **`orders`**: only the orders both sides have.
   - `{"type": "record_answer", "question_id", "answer", "option_number"}`, with
     `option_number` null for free text.
-  - `{"type": "cancel_answers"}`, only when the point of the conversation
-    exists.
-  
+
   Creating the point or attaching its media is done by each side in its own
   way, so no scenario lists those orders.
 - **`then`**: the step the conversation is at and how many mistakes in a row it
@@ -66,6 +67,9 @@ A shared scenario is rejected if it uses any of this.
   - `{"type": "choose_recovery_option", "option_number"}`: tapping cancel (1)
     or restart (2).
   - `{"type": "skip_media"}`: "Continue without media".
+  - `{"type": "survey_closed"}`: the server rejected an answer of the point of
+    this conversation because the bot was turned off. With a point, the survey
+    ends; without one, nothing changes.
 - **More orders**, which each side does its own way, so only the app lists them:
   - `{"type": "create_point"}`: the location starts the point.
   - `{"type": "attach_media"}`: the media goes to the point.
@@ -80,5 +84,14 @@ A shared scenario is rejected if it uses any of this.
 - **`then.allows`**: what the screen may offer now, from `text`, `location`,
   `media`, `skip_media` and `options` (tappable options).
 - **`before`**, on a step: `{"bot_changes_to": "<bot>"}`, the owner changes the
-  bot before this step. The conversation in progress keeps the one it started
-  with, and the next one starts with the new one.
+  bot before this step, or turns it off with `null`. The conversation in
+  progress keeps the one it started with, also after "restart", and the next
+  one starts with the new one.
+
+## What only the WhatsApp-only scenarios add
+
+A shared scenario is rejected if it uses any of this.
+
+- **More orders**:
+  - `{"type": "cancel_answers"}`: cancelling deletes the answers of the point,
+    only when the point of the conversation exists.

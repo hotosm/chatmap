@@ -1,0 +1,35 @@
+{
+  "name": "a point started without a bot finishes without it when the owner turns the bot on, and the bot starts with the next conversation",
+  "bot": null,
+  "steps": [
+    {
+      "input": {"type": "location"},
+      "bot_says": [],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "waiting_media", "mistakes": 0, "allows": ["media", "skip_media"]}
+    },
+    {
+      "before": {"bot_changes_to": "with-survey"},
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [],
+      "orders": [
+        {"type": "attach_media"},
+        {"type": "finish_point"}
+      ],
+      "bubble": "plain",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["text", "location", "media"]}
+    },
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 0}
+    }
+  ]
+}

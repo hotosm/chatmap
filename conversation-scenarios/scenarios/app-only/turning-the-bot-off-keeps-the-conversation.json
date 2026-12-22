@@ -1,0 +1,69 @@
+{
+  "name": "a conversation goes on with its bot when the owner turns the bot off, and the next one has no bot",
+  "bot": "with-survey",
+  "steps": [
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [
+        {"kind": "text", "text": "Welcome"},
+        {"kind": "text", "text": "Send your location"}
+      ],
+      "orders": [],
+      "then": {"step": "waiting_location", "mistakes": 0}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Send a photo, video or audio"}
+      ],
+      "orders": [
+        {"type": "create_point"}
+      ],
+      "then": {"step": "waiting_media", "mistakes": 0}
+    },
+    {
+      "before": {"bot_changes_to": null},
+      "input": {"type": "media", "media": "photo"},
+      "bot_says": [
+        {
+          "kind": "question",
+          "question_id": "condition",
+          "prompt": "Condition of the place?",
+          "options": ["Good", "Bad", "Unknown"]
+        }
+      ],
+      "orders": [
+        {"type": "attach_media"}
+      ],
+      "then": {"step": "waiting_answer", "mistakes": 0, "allows": ["text", "location", "media", "options"]}
+    },
+    {
+      "input": {"type": "text", "text": "1"},
+      "bot_says": [
+        {"kind": "question", "question_id": "comment", "prompt": "Any comment?", "options": []}
+      ],
+      "orders": [
+        {"type": "record_answer", "question_id": "condition", "answer": "Good", "option_number": 1}
+      ],
+      "then": {"step": "waiting_answer", "mistakes": 0}
+    },
+    {
+      "input": {"type": "text", "text": "ok"},
+      "bot_says": [
+        {"kind": "text", "text": "Thanks, your point is on the map"}
+      ],
+      "orders": [
+        {"type": "record_answer", "question_id": "comment", "answer": "ok", "option_number": null},
+        {"type": "finish_point"}
+      ],
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    },
+    {
+      "input": {"type": "text", "text": "hello"},
+      "bot_says": [],
+      "orders": [],
+      "bubble": "none",
+      "then": {"step": "idle", "mistakes": 0, "allows": ["location"]}
+    }
+  ]
+}

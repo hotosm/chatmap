@@ -1,5 +1,5 @@
 {
-  "name": "tapping cancel after too many mistakes deletes the answers, finishes the point and says nothing",
+  "name": "cancelling by typing 1 after too many mistakes keeps the answers already given and finishes the point",
   "bot": "with-survey",
   "steps": [
     {
@@ -37,60 +37,55 @@
       "then": {"step": "waiting_answer", "mistakes": 0}
     },
     {
-      "input": {"type": "text", "text": "9"},
+      "input": {"type": "text", "text": "1"},
       "bot_says": [
-        {"kind": "text", "text": "Pick a number from the list"},
-        {
-          "kind": "question",
-          "question_id": "condition",
-          "prompt": "Condition of the place?",
-          "options": ["Good", "Bad", "Unknown"]
-        }
+        {"kind": "question", "question_id": "comment", "prompt": "Any comment?", "options": []}
+      ],
+      "orders": [
+        {"type": "record_answer", "question_id": "condition", "answer": "Good", "option_number": 1}
+      ],
+      "then": {"step": "waiting_answer", "mistakes": 0}
+    },
+    {
+      "input": {"type": "location"},
+      "bot_says": [
+        {"kind": "text", "text": "Send a text"},
+        {"kind": "question", "question_id": "comment", "prompt": "Any comment?", "options": []}
       ],
       "orders": [],
+      "bubble": "not_saved",
       "then": {"step": "waiting_answer", "mistakes": 1}
     },
     {
-      "input": {"type": "text", "text": "9"},
+      "input": {"type": "location"},
       "bot_says": [
-        {"kind": "text", "text": "Pick a number from the list"},
-        {
-          "kind": "question",
-          "question_id": "condition",
-          "prompt": "Condition of the place?",
-          "options": ["Good", "Bad", "Unknown"]
-        }
+        {"kind": "text", "text": "Send a text"},
+        {"kind": "question", "question_id": "comment", "prompt": "Any comment?", "options": []}
       ],
       "orders": [],
       "then": {"step": "waiting_answer", "mistakes": 2}
     },
     {
-      "input": {"type": "text", "text": "9"},
+      "input": {"type": "location"},
       "bot_says": [
-        {"kind": "text", "text": "Pick a number from the list"},
-        {
-          "kind": "question",
-          "question_id": "condition",
-          "prompt": "Condition of the place?",
-          "options": ["Good", "Bad", "Unknown"]
-        }
+        {"kind": "text", "text": "Send a text"},
+        {"kind": "question", "question_id": "comment", "prompt": "Any comment?", "options": []}
       ],
       "orders": [],
       "then": {"step": "waiting_answer", "mistakes": 3}
     },
     {
-      "input": {"type": "text", "text": "9"},
+      "input": {"type": "location"},
       "bot_says": [
         {"kind": "recovery", "text": "Too many mistakes", "options": ["Cancel", "Start again"]}
       ],
       "orders": [],
-      "then": {"step": "waiting_recovery", "mistakes": 3, "allows": ["text", "location", "media", "options"]}
+      "then": {"step": "waiting_recovery", "mistakes": 3}
     },
     {
-      "input": {"type": "choose_recovery_option", "option_number": 1},
+      "input": {"type": "text", "text": "1"},
       "bot_says": [],
       "orders": [
-        {"type": "cancel_answers"},
         {"type": "finish_point"}
       ],
       "then": {"step": "idle", "mistakes": 0}
