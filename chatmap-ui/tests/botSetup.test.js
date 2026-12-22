@@ -7,6 +7,7 @@ import {
 const message = (bot_step, prompt = "a message", error_message = null) =>
   ({ id: bot_step, bot_step, position: null, prompt, error_message, options: [] });
 const steps = () => [
+  message("keyword"),
   message("start"),
   message("location", "Share the location", "That is not a location"),
   message("media", "Send the content", "That is not a photo"),
@@ -38,7 +39,7 @@ it('asks the text and the options of a question', () => {
   expect([...problemsIn([singleChoice({ options: ["Good"] })], false)]).toEqual(["q-1"]);
 });
 it('asks every step to turn the bot on', () => {
-  const messages = [message("start", ""), message("location", "Share the location"), message("media"), message("end")];
+  const messages = [message("keyword"), message("start", ""), message("location", "Share the location"), message("media"), message("end")];
 
   expect([...problemsIn(messages, true)]).toEqual(["start", "location", "media"]);
 });

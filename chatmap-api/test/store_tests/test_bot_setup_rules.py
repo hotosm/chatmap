@@ -37,10 +37,11 @@ def _attempts(**overrides):
                           "to_cancel": "Cancel", **overrides})
 
 
-def _setup(bot_active=True, channels=_BOTH, messages=None, max_attempts_messages=None):
+def _setup(bot_active=True, channels=_BOTH, messages=None, max_attempts_messages=None, keyword="echo"):
     return Setup(
         bot_active=bot_active,
         channels=channels,
+        keyword=keyword,
         messages=_steps() + [_single_choice()] if messages is None else messages,
         max_attempts_messages=_attempts() if max_attempts_messages is None else max_attempts_messages,
     )
@@ -118,6 +119,17 @@ def test_a_free_text_question_takes_no_options():
 
 
 # ---- rules to turn the bot on ----
+
+@pytest.mark.parametrize("channels", [_WHATSAPP, _APP, _BOTH])
+def test_on_any_channel_the_bot_cannot_be_turned_on_without_a_keyword(channels):
+    setup = _setup(channels=channels, keyword="  ")
+
+    assert setup_problem(setup) == "the bot cannot be enabled without a keyword"
+
+
+def test_with_the_bot_off_the_keyword_is_not_needed():
+    assert setup_problem(_setup(bot_active=False, channels=_BOTH, keyword=None)) is None
+
 
 @pytest.mark.parametrize("channels", [_WHATSAPP, _APP, _BOTH])
 @pytest.mark.parametrize("missing", [BotStep.START, BotStep.LOCATION, BotStep.MEDIA, BotStep.END])

@@ -9,6 +9,7 @@ from bot.configured_messages import BotStep
 from db import Map
 from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnavailable
 from store.bot_configured_messages_store import BotMessage
+from store.bot_configuration_store import BotConfiguration
 from store.bot_setup.model import (
     AppBot, AppBotMaxAttempts, AppBotQuestion, AppBotStep, BotChannel, Channel, MaxAttempts, QuestionKind, Setup,
     SetupMessage, Template,
@@ -28,25 +29,30 @@ _COMPLETE_MAX_ATTEMPTS = MaxAttempts(
 
 def _complete_bot_rows(map_id=_MAP_ID, with_question=True):
     rows = [
-        BotMessage(id=f"{map_id}-start", map_id=map_id, bot_step=BotStep.START, content="Hi, I'm the ChatMap bot"),
-        BotMessage(id=f"{map_id}-location", map_id=map_id, bot_step=BotStep.LOCATION, content="Share the location",
-                   error_message="That is not a location"),
-        BotMessage(id=f"{map_id}-media", map_id=map_id, bot_step=BotStep.MEDIA, content="Send the content",
-                   error_message="That is not a photo"),
-        BotMessage(id=f"{map_id}-end", map_id=map_id, bot_step=BotStep.END, content="Done, it is on the map"),
-        BotMessage(id=f"{map_id}-attempts", map_id=map_id, bot_step=BotStep.MAX_ATTEMPTS, content="Too many tries",
-                   max_attempts_quantity=3, to_restart="Restart", to_cancel="Cancel"),
+        BotMessage(id=f"{map_id}-start", bot_configuration_id=f"{map_id}-config", bot_step=BotStep.START,
+                   content="Hi, I'm the ChatMap bot"),
+        BotMessage(id=f"{map_id}-location", bot_configuration_id=f"{map_id}-config", bot_step=BotStep.LOCATION,
+                   content="Share the location", error_message="That is not a location"),
+        BotMessage(id=f"{map_id}-media", bot_configuration_id=f"{map_id}-config", bot_step=BotStep.MEDIA,
+                   content="Send the content", error_message="That is not a photo"),
+        BotMessage(id=f"{map_id}-end", bot_configuration_id=f"{map_id}-config", bot_step=BotStep.END,
+                   content="Done, it is on the map"),
+        BotMessage(id=f"{map_id}-attempts", bot_configuration_id=f"{map_id}-config", bot_step=BotStep.MAX_ATTEMPTS,
+                   content="Too many tries", max_attempts_quantity=3, to_restart="Restart", to_cancel="Cancel"),
     ]
-    question = BotMessage(id=f"{map_id}-question", map_id=map_id, bot_step=BotStep.SINGLE_CHOICE, position=0,
+    question = BotMessage(id=f"{map_id}-question", bot_configuration_id=f"{map_id}-config",
+                          bot_step=BotStep.SINGLE_CHOICE, position=0,
                           content="Condition?", error_message="Pick a number", options=["Good", "Bad"])
 
     return rows + [question] if with_question else rows
 
 
 def _store_map(database_session, map_id=_MAP_ID, owner_id=_OWNER_ID, name="Plaza", is_live=True, bot_active=False,
-               created_at=_FIRST_CREATED_AT, channels=(), messages=()):
+               created_at=_FIRST_CREATED_AT, channels=(), messages=(), keyword=None):
     database_session.add(Map(id=map_id, name=name, owner_id=owner_id, is_live=is_live, bot_active=bot_active,
                              created_at=created_at, updated_at=created_at))
+    database_session.flush()
+    database_session.add(BotConfiguration(id=f"{map_id}-config", map_id=map_id, keyword=keyword))
     database_session.flush()
     database_session.add_all([BotChannel(map_id=map_id, channel=channel) for channel in channels])
     database_session.add_all(messages)
@@ -67,11 +73,12 @@ def _complete_steps():
     ]
 
 
-def _complete_setup(bot_active=True, channels=frozenset({Channel.APP})):
+def _complete_setup(bot_active=True, channels=frozenset({Channel.APP}), keyword="echo"):
     question = _setup_message(BotStep.SINGLE_CHOICE, "Condition?", "Pick a number", position=0,
                               options=["Good", "Bad"])
 
-    return Setup(bot_active=bot_active, channels=channels, messages=_complete_steps() + [question],
+    return Setup(bot_active=bot_active, channels=channels, keyword=keyword,
+                 messages=_complete_steps() + [question],
                  max_attempts_messages=_COMPLETE_MAX_ATTEMPTS)
 
 
@@ -103,7 +110,7 @@ async def test_setup_of_rejects_someone_who_does_not_own_the_map(database_sessio
 
 async def test_setup_of_returns_the_messages_the_max_attempts_and_the_channels(database_session):
     _store_map(database_session, bot_active=True, channels={Channel.WHATSAPP, Channel.APP},
-               messages=_complete_bot_rows())
+               messages=_complete_bot_rows(), keyword="echo")
 
     result = await BotSetupStore.setup_of(_MAP_ID, _OWNER_ID)
 
@@ -128,6 +135,7 @@ async def test_setup_of_returns_the_messages_the_max_attempts_and_the_channels(d
         id=f"{_MAP_ID}-attempts", max_attempts_quantity=3, notify_message="Too many tries", to_restart="Restart",
         to_cancel="Cancel",
     )
+    assert result.setup.keyword == "echo"
 
 
 async def test_setup_of_a_map_without_messages_returns_none_and_the_default_max_attempts(database_session):
@@ -137,11 +145,12 @@ async def test_setup_of_a_map_without_messages_returns_none_and_the_default_max_
 
     assert result.setup.messages == []
     assert result.setup.max_attempts_messages == MaxAttempts()
+    assert result.setup.keyword is None
 
 
 async def test_setup_of_a_max_attempts_row_without_values_reads_three_attempts_and_empty_answers(database_session):
-    attempts_without_values = BotMessage(id="attempts", map_id=_MAP_ID, bot_step=BotStep.MAX_ATTEMPTS,
-                                         content="Too many tries")
+    attempts_without_values = BotMessage(id="attempts", bot_configuration_id=f"{_MAP_ID}-config",
+                                         bot_step=BotStep.MAX_ATTEMPTS, content="Too many tries")
     _store_map(database_session, messages=[attempts_without_values])
 
     result = await BotSetupStore.setup_of(_MAP_ID, _OWNER_ID)
@@ -183,6 +192,7 @@ async def test_save_stores_the_messages_the_channels_and_the_switch(database_ses
     for result in (saved, read_back):
         assert result.setup.bot_active is True
         assert result.setup.channels == {Channel.APP}
+        assert result.setup.keyword == "echo"
         assert _prompts_by_step(result) == {
             BotStep.START: "Hi, I'm the ChatMap bot",
             BotStep.LOCATION: "Share the location",
@@ -204,6 +214,34 @@ async def test_save_replaces_what_the_map_had_before(database_session):
     assert result.setup.bot_active is False
     assert result.setup.channels == {Channel.APP}
     assert BotStep.SINGLE_CHOICE not in _prompts_by_step(result)
+
+
+async def test_save_updates_the_keyword_of_a_map_that_already_had_one(database_session):
+    _store_map(database_session, keyword="old")
+
+    saved = await BotSetupStore.save(_MAP_ID, _OWNER_ID, _complete_setup(keyword="new"))
+    read_back = await BotSetupStore.setup_of(_MAP_ID, _OWNER_ID)
+
+    assert saved.setup.keyword == "new"
+    assert read_back.setup.keyword == "new"
+
+
+async def test_save_stores_a_blank_keyword_as_none(database_session):
+    _store_map(database_session)
+
+    saved = await BotSetupStore.save(_MAP_ID, _OWNER_ID, _complete_setup(bot_active=False, keyword="  "))
+
+    assert saved.setup.keyword is None
+
+
+async def test_save_rejects_turning_the_bot_on_without_a_keyword(database_session):
+    _store_map(database_session)
+
+    with pytest.raises(InvalidBotSetup) as raised:
+        await BotSetupStore.save(_MAP_ID, _OWNER_ID, _complete_setup(keyword=None))
+
+    assert raised.value.reason == "the bot cannot be enabled without a keyword"
+    assert (await BotSetupStore.setup_of(_MAP_ID, _OWNER_ID)).setup.messages == []
 
 
 async def test_save_rejects_someone_who_does_not_own_the_map_without_writing(database_session):
@@ -258,16 +296,23 @@ async def test_templates_of_keeps_the_maps_whose_bot_could_be_turned_on_with_its
     _store_map(database_session, "empty", name="Nothing configured", created_at=_FIRST_CREATED_AT)
     _store_map(database_session, "incomplete", name="App with only a start", channels={Channel.APP},
                created_at=_FIRST_CREATED_AT + timedelta(days=1),
-               messages=[BotMessage(id="incomplete-start", map_id="incomplete", bot_step=BotStep.START,
-                                    content="Hi")])
-    _store_map(database_session, "app", name="Only the app", channels={Channel.APP},
+               messages=[BotMessage(id="incomplete-start", bot_configuration_id="incomplete-config",
+                                    bot_step=BotStep.START, content="Hi")])
+    _store_map(database_session, "app", name="Only the app", channels={Channel.APP}, keyword="echo",
                created_at=_FIRST_CREATED_AT + timedelta(days=2), messages=_complete_bot_rows("app"))
-    _store_map(database_session, "whatsapp", name="Only WhatsApp, no rows",
+    _store_map(database_session, "whatsapp", name="Only WhatsApp, no rows", keyword="echo",
                created_at=_FIRST_CREATED_AT + timedelta(days=3), messages=_complete_bot_rows("whatsapp"))
 
     result = await BotSetupStore.templates_of(_OWNER_ID)
 
     assert result == [Template(id="whatsapp", name="Only WhatsApp, no rows"), Template(id="app", name="Only the app")]
+
+
+async def test_templates_of_leaves_out_a_map_whose_bot_could_not_be_turned_on_without_a_keyword(database_session):
+    _store_map(database_session, "no-keyword", name="App with a complete bot but no keyword", channels={Channel.APP},
+               created_at=_FIRST_CREATED_AT, messages=_complete_bot_rows("no-keyword"))
+
+    assert await BotSetupStore.templates_of(_OWNER_ID) == []
 
 
 async def test_templates_of_leaves_out_the_maps_of_other_owners(database_session):
@@ -307,12 +352,12 @@ def test_a_bot_that_was_on_stays_on_after_unlinking_only_if_it_works_on_the_app(
 
 def _question_row(map_id, question_id, position: int | None, kind=BotStep.SINGLE_CHOICE, prompt="Condition?",
                   error_message: str | None = "Pick a number", options=("Good", "Bad")):
-    return BotMessage(id=question_id, map_id=map_id, bot_step=kind, position=position, content=prompt,
-                      error_message=error_message, options=list(options))
+    return BotMessage(id=question_id, bot_configuration_id=f"{map_id}-config", bot_step=kind, position=position,
+                      content=prompt, error_message=error_message, options=list(options))
 
 
 def _complete_app_bot_map(database_session, map_id=_MAP_ID, **overrides):
-    _store_map(database_session, map_id, bot_active=True, channels={Channel.APP},
+    _store_map(database_session, map_id, bot_active=True, channels={Channel.APP}, keyword="echo",
                messages=_complete_bot_rows(map_id, with_question=False), **overrides)
 
 
@@ -322,7 +367,7 @@ async def test_app_bots_gives_the_complete_bot_of_a_map_with_the_bot_on_the_app_
         _question_row(_MAP_ID, "q-text", 1, BotStep.FREE_TEXT, "Any comment?", "Send a text", options=()),
         _question_row(_MAP_ID, "q-choice", 0),
     ]
-    _store_map(database_session, bot_active=True, channels={Channel.APP},
+    _store_map(database_session, bot_active=True, channels={Channel.APP}, keyword="echo",
                messages=_complete_bot_rows(with_question=False) + questions_stored_out_of_order)
 
     result = await BotSetupStore.app_bots([_MAP_ID])
@@ -347,7 +392,7 @@ async def test_app_bots_gives_the_complete_bot_of_a_map_with_the_bot_on_the_app_
 
 
 async def test_app_bots_asks_a_question_without_a_position_first_as_the_bot_does_on_whatsapp(database_session):
-    _store_map(database_session, bot_active=True, channels={Channel.APP},
+    _store_map(database_session, bot_active=True, channels={Channel.APP}, keyword="echo",
                messages=_complete_bot_rows(with_question=False) + [
                    _question_row(_MAP_ID, "q-with-position", 0),
                    _question_row(_MAP_ID, "q-without-position", None),
@@ -367,7 +412,7 @@ async def test_app_bots_gives_a_bot_without_questions_with_an_empty_survey(datab
 
 
 async def test_app_bots_gives_the_bot_of_a_map_that_also_works_on_whatsapp(database_session):
-    _store_map(database_session, bot_active=True, channels={Channel.WHATSAPP, Channel.APP},
+    _store_map(database_session, bot_active=True, channels={Channel.WHATSAPP, Channel.APP}, keyword="echo",
                messages=_complete_bot_rows())
 
     assert list(await BotSetupStore.app_bots([_MAP_ID])) == [_MAP_ID]
@@ -381,6 +426,13 @@ async def test_app_bots_gives_the_bot_of_a_map_that_also_works_on_whatsapp(datab
 async def test_app_bots_leaves_out_a_bot_that_is_off_or_does_not_work_on_the_app(database_session, bot_active,
                                                                                  channels):
     _store_map(database_session, bot_active=bot_active, channels=channels, messages=_complete_bot_rows())
+
+    assert await BotSetupStore.app_bots([_MAP_ID]) == {}
+
+
+async def test_app_bots_leaves_out_a_bot_without_a_keyword(database_session):
+    _store_map(database_session, bot_active=True, channels={Channel.APP}, keyword=None,
+               messages=_complete_bot_rows())
 
     assert await BotSetupStore.app_bots([_MAP_ID]) == {}
 

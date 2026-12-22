@@ -11,6 +11,7 @@ from store.message_to_send_store import MessageToSendStore
 from store.received_messages_store import ReceivedMessagesStore, ReceivedMessage
 from store.survey_responses_store import SurveyResponsesStore
 from store.bot_configured_messages_store import BotConfiguredMessagesStore
+from store.bot_configuration_store import BotConfigurationStore
 
 Tool = Callable[[Event, ReceivedMessage, str, Conversation], Awaitable[None]]
 
@@ -26,6 +27,7 @@ class Flow(ABC):
             bot_consumed_messages_store: BotConsumedMessagesStore,
             survey_responses_store: SurveyResponsesStore,
             bot_configured_messages_store: BotConfiguredMessagesStore,
+            bot_configuration_store: BotConfigurationStore,
             tools_by_events: Optional[dict[EventName, Tool]] = None
     ):
         self.bot_state_store = bot_state_store
@@ -33,6 +35,7 @@ class Flow(ABC):
         self.bot_consumed_messages_store = bot_consumed_messages_store
         self.survey_responses_store = survey_responses_store
         self.bot_configured_messages_store = bot_configured_messages_store
+        self.bot_configuration_store = bot_configuration_store
         self.tools_by_events = tools_by_events if tools_by_events is not None else self.default_tools_by_events()
 
     def expected_events(self) -> set[EventName]:
@@ -66,7 +69,8 @@ class HelpFlow(Flow):
             message_to_send_store=self.message_to_send_store,
             bot_consumed_messages_store=self.bot_consumed_messages_store,
             survey_responses_store=self.survey_responses_store,
-            bot_configured_messages_store=self.bot_configured_messages_store
+            bot_configured_messages_store=self.bot_configured_messages_store,
+            bot_configuration_store=self.bot_configuration_store
         )
 
         return {
@@ -86,6 +90,7 @@ class Flows:
         self.bot_consumed_messages_store = BotConsumedMessagesStore(client=client)
         self.survey_responses_store = SurveyResponsesStore()
         self.bot_configured_messages_store = BotConfiguredMessagesStore()
+        self.bot_configuration_store = BotConfigurationStore()
 
     def registered_flows(self) -> list[Flow]:
         return [
@@ -94,7 +99,8 @@ class Flows:
                 message_to_send_store=self.message_to_send_store,
                 bot_consumed_messages_store=self.bot_consumed_messages_store,
                 survey_responses_store=self.survey_responses_store,
-                bot_configured_messages_store=self.bot_configured_messages_store
+                bot_configured_messages_store=self.bot_configured_messages_store,
+                bot_configuration_store=self.bot_configuration_store
             )
         ]
 
