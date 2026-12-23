@@ -227,7 +227,7 @@ async def test_call_leaves_point_id_none_when_no_point_is_saved():
 
 
 @pytest.mark.asyncio
-@pytest.mark.parametrize("text", ["hola", "tree", " TREE ", "TREES", "", "hello"])
+@pytest.mark.parametrize("text", ["hola", "TREE!", "TREES", "", "hello"])
 async def test_a_message_that_is_not_the_keyword_does_not_start_the_conversation(text):
     """
     An idle bot only answers its activation keyword. Anything else is ignored:
@@ -252,7 +252,12 @@ async def test_a_message_that_is_not_the_keyword_does_not_start_the_conversation
 
 
 @pytest.mark.asyncio
-async def test_the_keyword_starts_the_conversation():
+@pytest.mark.parametrize("keyword", [KEYWORD, KEYWORD.lower(), KEYWORD.swapcase(), f" {KEYWORD} ", f"  {KEYWORD.lower()}  "])
+async def test_the_keyword_starts_the_conversation(keyword):
+    """
+    The activation keyword is matched case-insensitively and ignoring
+    surrounding whitespace.
+    """
     bot_configured_messages_store = AsyncMock(spec=BotConfiguredMessagesStore)
     bot_configured_messages_store.get_configured_messages_for.return_value = _conversation()
 
@@ -262,7 +267,7 @@ async def test_the_keyword_starts_the_conversation():
     with patch.object(FirstTimeMappingFlow, "create", AsyncMock(return_value=fake_flow)):
         await bot_tool(
             event=_event(),
-            message=_message(text=_encrypt(KEYWORD)),
+            message=_message(text=_encrypt(keyword)),
             device="device-1",
             conversation=_bot_conversation(),
         )
