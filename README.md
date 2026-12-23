@@ -56,9 +56,9 @@ Check [authentication docs](https://github.com/hotosm/chatmap/blob/develop/docs/
 <!-- prettier-ignore-start -->
 | Status | Feature |
 |:--:| :-- |
-| | Mapper app for iOS and Android available in app stores
-| | New features for Live Dashboard (data curation, validation, monitoring)
-| | Connector support for WhatsApp Business
+|⚙️| Mapper app for iOS and Android available in app stores
+|⚙️| New features for map visualization / dashboard (filters, icons)
+|⚙️| Connector support for WhatsApp Business
 | | Connector support for Telegram
 | | Connector support for Signal
 | | Add data to OSM buildings
@@ -80,8 +80,8 @@ Check [authentication docs](https://github.com/hotosm/chatmap/blob/develop/docs/
 |✅| [Attach both image and text to a location](https://github.com/hotosm/chatmap/issues/1)
 |✅| [ChatBot for creating automated surveys](https://github.com/hotosm/chatmap/issues/186) (beta)
 |✅| Show my location on the map
-|⚙️| Mapper app for iOS and Android
-|⚙️| Live Dashboard for creating and updating map points with chat data
+|✅| Mapper app for iOS and Android
+|✅| Live Dashboard for creating and updating map points with chat data
 
 ## Licensing
 
