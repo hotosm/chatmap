@@ -26,9 +26,7 @@ class BotConfigurationStore:
     async def get_configuration_for(cls, map_id: str) -> BotConfiguration:
         with session_scope() as db:
             try:
-                # Scoped to the live map: it is the one receiving the device's
-                # messages and the one points and survey answers are tied to.
-                # An owner can keep older, non-live maps with their own config.
+                # Get bot configuration for a map
                 query = select(BotConfiguration).where(BotConfiguration.map_id == map_id)
                 bot_configuration = db.execute(query).scalar_one_or_none()
 

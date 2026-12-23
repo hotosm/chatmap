@@ -79,8 +79,7 @@ class BotTool:
 
         answer = _decrypt_text(message.text)
 
-        # The keyword only gates the start of a conversation: once one is in
-        # progress, every event belongs to the flow.
+        # Case-insensitive keyword activates the bot conversation
         if flow.state == FirstTimeMappingState.IDLE and answer.strip().lower() != bot_configuration.keyword.strip().lower():
             logger.info(f"Device: '{device}' is idle and the message is not the activation keyword, ignoring it")
             return

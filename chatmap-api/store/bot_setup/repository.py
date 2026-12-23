@@ -71,7 +71,6 @@ def upsert_configuration(db, map_id: str, keyword: str | None) -> BotConfigurati
     if configuration is None:
         configuration = BotConfiguration(map_id=map_id, keyword=keyword)
         db.add(configuration)
-        # Materialize the id before messages are written against the configuration
         db.flush()
     else:
         configuration.keyword = keyword

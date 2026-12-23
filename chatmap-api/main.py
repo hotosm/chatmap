@@ -799,8 +799,7 @@ async def set_bot_setup(
             db.add(bot_configuration)
         else:
             bot_configuration.keyword = bot_data.keyword
-        # Materialize the id of a new configuration before the messages are
-        # written against it; everything is committed in one transaction.
+        # Bot configuration first, then configured messages
         db.flush()
         rows = update_configured_messages(
             map_configuration_id=bot_configuration.id,
