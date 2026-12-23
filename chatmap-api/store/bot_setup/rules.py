@@ -55,6 +55,9 @@ def setup_problem(setup: Setup) -> str | None:
     if not setup.bot_active:
         return None
 
+    if not _filled(setup.keyword):
+        return "the bot cannot be enabled without a keyword"
+
     for step in TEXT_STEPS + ANSWERING_STEPS:
         message = fixed.get(step)
         if message is None or not _filled(message.prompt):

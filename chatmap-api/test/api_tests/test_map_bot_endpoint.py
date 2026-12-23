@@ -48,6 +48,10 @@ def _stored_attempts(item_id="attempts-1", max_attempts_quantity=3,
     )
 
 
+def _config(config_id="config-1", map_id="map-1", keyword="TREE"):
+    return SimpleNamespace(id=config_id, map_id=map_id, keyword=keyword)
+
+
 def _complete_messages():
     """The smallest message list that lets the bot be enabled."""
     return [
@@ -76,24 +80,28 @@ def _question(prompt="Main material?", error_message="Pick one of the options", 
 
 async def test_owner_reads_bot_setup():
     db = _db(_map(bot_active=True))
+    db.execute.return_value.scalar_one_or_none.return_value = _config()
     stored = [_stored_message(BotStep.START, prompt="Hi")]
 
-    with patch("main.get_configured_messages", return_value=stored) as fetch:
+    with patch("main.configured_messages", return_value=stored) as fetch:
         result = await get_bot_setup(map_id="map-1", user=_user(), db=db)
 
     assert result.bot_active is True
     assert [(message.bot_step, message.prompt) for message in result.messages] == [(BotStep.START, "Hi")]
-    fetch.assert_called_once_with("map-1")
+    # the messages are looked up by the map's bot configuration, not by the map
+    fetch.assert_called_once_with("config-1")
 
 
 async def test_an_unconfigured_map_reads_back_empty():
     db = _db(_map(bot_active=False))
+    db.execute.return_value.scalar_one_or_none.return_value = None
 
-    with patch("main.get_configured_messages", return_value=[]):
+    with patch("main.configured_messages", return_value=[]) as fetch:
         result = await get_bot_setup(map_id="map-1", user=_user(), db=db)
 
     assert result.bot_active is False
     assert result.messages == []
+    fetch.assert_not_called()
 
 
 async def test_non_owner_cannot_read_bot_setup():
@@ -243,11 +251,6 @@ def test_a_complete_configuration_can_enable_the_bot():
     setup = BotSetup(bot_active=True, messages=_complete_messages(), max_attempts_messages=_complete_max_attempts())
 
     assert setup.bot_active is True
-
-
-def test_the_bot_cannot_be_enabled_with_no_messages():
-    with pytest.raises(ValidationError, match="cannot be enabled without a 'start' message"):
-        BotSetup(bot_active=True, messages=[], max_attempts_messages=BotMaxAttemptsMessages())
 
 
 @pytest.mark.parametrize("missing", ["start", "media", "location", "end"])
@@ -415,39 +418,44 @@ def _complete_rows():
     ]
 
 
-def _tagged(map_id, rows):
+def _tagged(config_id, rows):
     for row in rows:
-        row.map_id = map_id
+        row.bot_configuration_id = config_id
     return rows
 
 
-def _stub_execute(db, candidates, rows):
+def _stub_execute(db, candidates, configs, rows):
     """
-    get_bot_templates makes two db.execute calls: one for the candidate
-    maps, one for all of their bot_configured_messages rows together.
+    get_bot_templates makes up to three db.execute calls: one for the candidate
+    maps, one for their bot configurations and one for all of their message
+    rows together. The rows call only happens when there is a configuration.
     """
     candidates_result = MagicMock()
     candidates_result.scalars.return_value = candidates
+    configs_result = MagicMock()
+    configs_result.scalars.return_value = configs
     rows_result = MagicMock()
     rows_result.scalars.return_value = rows
-    db.execute.side_effect = [candidates_result, rows_result]
+    db.execute.side_effect = [candidates_result, configs_result, rows_result]
 
 
 async def test_lists_only_maps_whose_bot_would_be_complete_if_enabled():
     db = _db(None)
     complete = _candidate_map("map-2", name="Ecuador")
     incomplete = _candidate_map("map-3", name="Untitled")
-    rows = _tagged("map-2", _complete_rows()) + _tagged("map-3", [_stored_message(BotStep.START)])
-    _stub_execute(db, [complete, incomplete], rows)
+    configs = [_config(config_id="config-2", map_id="map-2"), _config(config_id="config-3", map_id="map-3")]
+    rows = _tagged("config-2", _complete_rows()) + _tagged("config-3", [_stored_message(BotStep.START)])
+    _stub_execute(db, [complete, incomplete], configs, rows)
 
     result = await get_bot_templates(user=_user(), db=db)
 
     assert [(template.id, template.name) for template in result] == [("map-2", "Ecuador")]
 
 
+
 async def test_a_map_with_no_configuration_is_not_a_template():
     db = _db(None)
-    _stub_execute(db, [_candidate_map("map-2")], [])
+    _stub_execute(db, [_candidate_map("map-2")], [], [])
 
     result = await get_bot_templates(user=_user(), db=db)
 

@@ -9,6 +9,8 @@ export const FIXED_STEPS = [
 
 export const END_STEP = {bot_step: "end", icon: "chat-square-text", answers: false};
 
+export const KEYWORD_STEP = {bot_step: "keyword", icon: "hash", answers: false};
+
 export const QUESTION_ICON = "list-ul";
 export const FREE_TEXT_ICON = "chat-square-dots";
 
@@ -24,7 +26,7 @@ export function isQuestion(botStep) {
     return QUESTION_STEPS.includes(botStep);
 }
 
-const REQUIRED_STEPS = ["start", "location", "media", "end"];
+const REQUIRED_STEPS = ["keyword", "start", "location", "media", "end"];
 const STEPS_NEEDING_AN_ERROR = ["location", "media"];
 
 function filled(text) {
@@ -106,9 +108,11 @@ export function maxAttemptsHasProblems(maxAttempts, botActive) {
 
 export function messagesFromSetup(setup) {
     const stored = setup?.messages || [];
-    const fixed = [...FIXED_STEPS, END_STEP].map(
-        ({bot_step}) => stored.find((message) => message.bot_step === bot_step) || emptyMessage(bot_step)
-    );
+    const keyword = {...emptyMessage("keyword"), prompt: (setup?.keyword || "").trim()};
+    const fixed = [keyword, ...FIXED_STEPS, END_STEP].map(({bot_step}) => {
+        if (bot_step === "keyword") return keyword;
+        return stored.find((message) => message.bot_step === bot_step) || emptyMessage(bot_step);
+    });
     const questions = questionsOf(stored)
         .slice()
         .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
@@ -148,6 +152,7 @@ export function messagesToSave(messages) {
     let questionPosition = 0;
 
     return messages
+        .filter((message) => message.bot_step !== "keyword")
         .filter((message) => filled(message.prompt)
             || filled(message.error_message)
             || (message.options || []).some(filled))

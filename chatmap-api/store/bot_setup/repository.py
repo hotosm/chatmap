@@ -2,6 +2,7 @@ from sqlalchemy import delete, exists, insert, or_, select, update
 
 from db import Map
 from store.bot_configured_messages_store import BotMessage
+from store.bot_configuration_store import BotConfiguration
 from store.bot_setup.model import BotChannel, Channel
 
 
@@ -30,13 +31,51 @@ def owned_maps_newest_first(db, user_id: str):
     ).all()
 
 
-def messages_of_maps(db, map_ids: list[str]) -> list[BotMessage]:
+def messages_of_maps(db, map_ids: list[str]) -> list[tuple[str, BotMessage]]:
+    query = (
+        select(BotConfiguration.map_id, BotMessage)
+        .join(BotConfiguration, BotMessage.bot_configuration_id == BotConfiguration.id)
+        .where(BotConfiguration.map_id.in_(map_ids))
+        .order_by(BotMessage.position.asc().nullsfirst())
+    )
+    return [(map_id, message) for map_id, message in db.execute(query).all()]
+
+
+def keyword_of_maps(db, map_ids: list[str]) -> dict[str, str | None]:
+    rows = db.execute(
+        select(BotConfiguration.map_id, BotConfiguration.keyword)
+        .where(BotConfiguration.map_id.in_(map_ids))
+    ).all()
+    return {map_id: keyword for map_id, keyword in rows}
+
+
+def rows_of_config(db, bot_configuration_id: str) -> list[BotMessage]:
     query = (
         select(BotMessage)
-        .where(BotMessage.map_id.in_(map_ids))
+        .where(BotMessage.bot_configuration_id == bot_configuration_id)
         .order_by(BotMessage.position.asc().nullsfirst())
     )
     return list(db.execute(query).scalars())
+
+
+def configuration_for_map(db, map_id: str) -> BotConfiguration | None:
+    return db.execute(
+        select(BotConfiguration).where(BotConfiguration.map_id == map_id)
+    ).scalar_one_or_none()
+
+
+def upsert_configuration(db, map_id: str, keyword: str | None) -> BotConfiguration:
+    """The configuration of a map, creating it when it does not exist yet. The caller commits."""
+    configuration = configuration_for_map(db, map_id)
+
+    if configuration is None:
+        configuration = BotConfiguration(map_id=map_id, keyword=keyword)
+        db.add(configuration)
+        db.flush()
+    else:
+        configuration.keyword = keyword
+
+    return configuration
 
 
 def channels_of_maps(db, map_ids: list[str]):

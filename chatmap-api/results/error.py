@@ -20,6 +20,9 @@ class BotMessagesNotConfigured(Exception):
     def __init__(self, message_id):
         self.message_id = message_id
 
+class BotNotConfigured(Exception):
+    def __init__(self, bot_configuration_id):
+        self.bot_configuration_id = bot_configuration_id
 
 class NotAuthorized(Exception):
     ...

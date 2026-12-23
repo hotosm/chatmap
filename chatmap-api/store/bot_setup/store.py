@@ -8,7 +8,6 @@ from db import session_scope
 from results.error import InvalidBotSetup, MapNotFound, NotAuthorized, StoreUnavailable
 from store.bot_configured_messages_store import (
     BotMessage,
-    configured_messages,
     max_attempts_of,
     replace_messages,
 )
@@ -27,13 +26,17 @@ from store.bot_setup.model import (
 )
 from store.bot_setup.repository import (
     channels_of_maps,
+    configuration_for_map,
+    keyword_of_maps,
     map_ids_with_the_bot_on_the_app,
     map_state,
     messages_of_maps,
     owned_maps_newest_first,
     replace_channels,
+    rows_of_config,
     set_bot_active,
     stored_channels,
+    upsert_configuration,
 )
 from store.bot_setup.rules import (
     effective_channels,
@@ -56,13 +59,15 @@ def _setup_max_attempts(row: BotMessage) -> MaxAttempts:
     )
 
 
-def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage]) -> Setup:
+def _setup(bot_active: bool, channels: set[Channel], rows: list[BotMessage],
+           keyword: str | None = None) -> Setup:
     attempts = next((row for row in rows if row.bot_step == BotStep.MAX_ATTEMPTS), None)
 
     return Setup(
         bot_active=bot_active,
         channels=frozenset(channels),
         messages=[SetupMessage.model_validate(row) for row in rows if row.bot_step != BotStep.MAX_ATTEMPTS],
+        keyword=keyword,
         max_attempts_messages=_setup_max_attempts(attempts) if attempts else MaxAttempts(),
     )
 
@@ -101,8 +106,13 @@ def _owned_state(db, map_id: str, user_id: str):
 def _map_setup(db, map_id: str, is_live: bool, bot_active: bool) -> MapSetup:
     # An unlinked map that only had WhatsApp is left with the app, which is what saving it will store
     channels = effective_channels(stored_channels(db, map_id), is_live) or {Channel.APP}
+    configuration = configuration_for_map(db, map_id)
+    rows = rows_of_config(db, configuration.id) if configuration is not None else []
 
-    return MapSetup(is_live=is_live, setup=_setup(bot_active, channels, configured_messages(db, map_id)))
+    return MapSetup(
+        is_live=is_live,
+        setup=_setup(bot_active, channels, rows, configuration.keyword if configuration is not None else None),
+    )
 
 
 def _app_step(row: BotMessage) -> AppBotStep:
@@ -119,8 +129,8 @@ def _app_question(row: BotMessage) -> AppBotQuestion:
     )
 
 
-def _app_bot(rows: list[BotMessage]) -> AppBot | None:
-    if setup_problem(_setup(True, {Channel.APP}, rows)) is not None:
+def _app_bot(rows: list[BotMessage], keyword: str | None = None) -> AppBot | None:
+    if setup_problem(_setup(True, {Channel.APP}, rows, keyword)) is not None:
         return None
 
     row_of_step = {row.bot_step: row for row in rows if row.bot_step not in SURVEY_STEPS}
@@ -175,7 +185,8 @@ class BotSetupStore:
                 if problem is not None:
                     raise InvalidBotSetup(problem)
 
-                replace_messages(db, map_id, _stored_messages(setup))
+                configuration = upsert_configuration(db, map_id, (setup.keyword or "").strip() or None)
+                replace_messages(db, configuration.id, _stored_messages(setup))
                 replace_channels(db, map_id, setup.channels)
                 set_bot_active(db, map_id, setup.bot_active)
                 db.commit()
@@ -197,8 +208,10 @@ class BotSetupStore:
                     return []
 
                 messages = defaultdict(list)
-                for row in messages_of_maps(db, map_ids):
-                    messages[row.map_id].append(row)
+                for map_id, row in messages_of_maps(db, map_ids):
+                    messages[map_id].append(row)
+
+                keywords = keyword_of_maps(db, map_ids)
 
                 channels = defaultdict(set)
                 for map_id, channel in channels_of_maps(db, map_ids):
@@ -209,7 +222,7 @@ class BotSetupStore:
                 templates = []
                 for row in maps:
                     map_channels = channels[row.id] or {Channel.WHATSAPP}
-                    setup = _setup(True, map_channels, messages[row.id])
+                    setup = _setup(True, map_channels, messages[row.id], keywords.get(row.id))
 
                     if setup_problem(setup) is None:
                         templates.append(Template(id=row.id, name=row.name))
@@ -223,13 +236,15 @@ class BotSetupStore:
     async def app_bots(cls, map_ids: list[str]) -> dict[str, AppBot]:
         with session_scope() as db:
             try:
+                on_the_app = map_ids_with_the_bot_on_the_app(db, map_ids)
                 rows_of_map = defaultdict(list)
-                for row in messages_of_maps(db, map_ids_with_the_bot_on_the_app(db, map_ids)):
-                    rows_of_map[row.map_id].append(row)
+                for map_id, row in messages_of_maps(db, on_the_app):
+                    rows_of_map[map_id].append(row)
+                keywords = keyword_of_maps(db, on_the_app)
             except SQLAlchemyError as error:
                 logger.error(f"Fetch the bots of {len(map_ids)} map(s) for the app failed with: '{error}'")
                 raise StoreUnavailable
 
-            bots = {map_id: _app_bot(rows) for map_id, rows in rows_of_map.items()}
+            bots = {map_id: _app_bot(rows, keywords.get(map_id)) for map_id, rows in rows_of_map.items()}
 
         return {map_id: bot for map_id, bot in bots.items() if bot is not None}

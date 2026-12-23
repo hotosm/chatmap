@@ -50,6 +50,7 @@ class Setup:
     channels: frozenset[Channel]
     messages: list[SetupMessage]
     max_attempts_messages: MaxAttempts
+    keyword: str | None = None
 
 
 @dataclass(frozen=True)

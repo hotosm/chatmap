@@ -11,7 +11,7 @@ services:
       - "5173:5173"
     environment:
       - NODE_ENV=development
-      - HANKO_API_URL=http://localhost:8002
+      - HANKO_API_URL=${HANKO_API_URL:-http://localhost:8002}
       - ENABLE_LIVE=${ENABLE_LIVE:-true}
       - ENABLE_AUTH=${ENABLE_AUTH:-true}
       - CHATMAP_ENABLE_GROUP_MESSAGES=${CHATMAP_ENABLE_GROUP_MESSAGES:-false}
@@ -51,7 +51,7 @@ services:
       - CHATMAP_CORS_ORIGINS=${CHATMAP_CORS_ORIGINS:-localhost,127.0.0.1,http://localhost:5173}
       - CHATMAP_DISABLE_STREAM_CLEANUP=${CHATMAP_DISABLE_STREAM_CLEANUP:-false}
       - HANKO_API_URL=http://chatmap-hanko:8002
-      - JWT_ISSUER=http://localhost:8002
+      - JWT_ISSUER=${JWT_ISSUER:-http://localhost:8002}
       - COOKIE_SECRET=dev-secret-key-min-32-bytes-long!
       - CHATMAP_ENABLE_OUTBOUND=${CHATMAP_ENABLE_OUTBOUND:-true}
       - CHATMAP_ENABLE_GROUP_MESSAGES=${CHATMAP_ENABLE_GROUP_MESSAGES:-false}
@@ -137,7 +137,10 @@ services:
 
   # Serves as S3 backend
   chatmap-minio:
-    image: quay.io/minio/minio
+    image: cgr.dev/chainguard/minio:latest
+    environment:
+      - MINIO_ROOT_USER=minioadmin
+      - MINIO_ROOT_PASSWORD=minioadmin
     volumes:
       - minio_data:/data
     command: server /data --console-address ":9001"
@@ -153,6 +156,7 @@ services:
     command: sh -c "apk add --no-cache gettext && envsubst < /deploy/auth/hanko-config.tpl.yaml > /config-out/hanko-config.yaml && cat /config-out/hanko-config.yaml"
     environment:
       - GOOGLE_ENABLED=${GOOGLE_ENABLED:-false}
+      - CHATMAP_SITE_DOMAIN=${CHATMAP_SITE_DOMAIN:-localhost}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-placeholder}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-placeholder}
       # SMTP config for MailHog

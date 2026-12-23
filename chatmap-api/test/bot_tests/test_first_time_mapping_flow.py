@@ -12,6 +12,7 @@ from store.bot_consumed_messages_store import BotConsumedMessagesStore
 from store.bot_state_store import BotStateStore
 from store.message_to_send_store import MessageToSendStore
 
+KEYWORD = "TREE"
 START = "Hi, I'm the ChatMap bot"
 MEDIA = "Send the content"
 MEDIA_ERROR = "That is not a photo"
@@ -190,11 +191,17 @@ async def test_start_greets_and_asks_for_the_location_in_one_turn():
     flow = _make_flow(FirstTimeMappingState.IDLE, bot_state_store=bot_state_store,
                       message_to_send_store=message_to_send_store)
 
-    await flow.call(current_event=EventName.USER_SEND_TEXT, context=_ctx())
+    await flow.call(current_event=EventName.USER_SEND_TEXT, context=_ctx(answer=KEYWORD))
 
     assert _sent(message_to_send_store) == [START, LOCATION]
     assert _saved_state(bot_state_store)["state"] == FirstTimeMappingState.WAITING_COORDINATES
 
+
+#
+# The activation keyword is not part of the flow: BotTool only calls the flow
+# when an idle conversation receives its keyword, so at this level any first
+# event starts the conversation. The keyword behaviour is tested in
+# test/conversation_engine_tests/test_bot_tool.py.
 
 async def test_an_unexpected_first_event_starts_the_conversation_too():
     message_to_send_store = AsyncMock(spec=MessageToSendStore)
@@ -619,7 +626,7 @@ async def test_the_text_that_opens_the_conversation_is_kept_out_of_the_map():
         FirstTimeMappingState.IDLE,
         bot_consumed_messages_store=bot_consumed_messages_store,
     )
-    ctx = _ctx(answer="hola", message_id="1786309600000-0")
+    ctx = _ctx(answer=KEYWORD, message_id="1786309600000-0")
 
     await flow.on_start(ctx)
 

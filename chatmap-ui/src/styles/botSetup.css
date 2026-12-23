@@ -59,7 +59,7 @@
 
 .botSetup__channels-note,
 .botSetup__asked-on {
-  color: var(--hot-color-gray-500, #777);
+  color: var(--hot-color-gray-500);
 }
 
 .botSetup__asked-on {
@@ -86,6 +86,25 @@
   width: 100%;
 }
 
+.botSetup__keyword {
+  display: flex;
+  align-items: center;
+  gap: var(--hot-spacing-small);
+  width: 20rem;
+  max-width: 100%;
+  border-bottom: 1px solid var(--hot-color-gray-100);
+  padding-bottom: var(--hot-spacing-small);
+  margin-bottom: var(--hot-spacing-small);
+}
+
+.botSetup__keyword sl-input {
+  flex: 1;
+}
+
+.botSetup__keyword-input--invalid::part(base) {
+  border-color: var(--hot-color-danger-600);
+}
+
 .botSetup__row {
   display: flex;
   align-items: center;
@@ -100,9 +119,9 @@
   width: 20rem;
   max-width: 100%;
   padding: var(--hot-spacing-small) var(--hot-spacing-medium);
-  border: 1px solid var(--hot-color-gray-900, #000);
+  border: 1px solid var(--hot-color-gray-900);
   border-radius: var(--hot-border-radius-large, 0.5rem);
-  background: var(--hot-color-neutral-0, #fff);
+  background: var(--hot-color-neutral-0);
   font-weight: bold;
   text-align: start;
 }
@@ -110,24 +129,24 @@
 /* The "Incorrect answer" companion sits alongside its step, quieter */
 .botSetup__item--error {
   font-weight: normal;
-  border-color: var(--hot-color-gray-400, #999);
+  border-color: var(--hot-color-gray-400);
 }
 
 /* The add-a-question row: dashed until it becomes a real question */
 .botSetup__item--add {
   border-style: dashed;
-  border-color: var(--hot-color-gray-400, #999);
+  border-color: var(--hot-color-gray-400);
   font: inherit;
   font-weight: normal;
   cursor: pointer;
 }
 
 .botSetup__item--invalid {
-  border-color: var(--hot-color-danger-600, #c0392b);
+  border-color: var(--hot-color-danger-600);
 }
 
 .botSetup__item-empty {
-  color: var(--hot-color-gray-500, #777);
+  color: var(--hot-color-gray-500);
   font-weight: normal;
 }
 
@@ -209,14 +228,14 @@
 .botSetup__preview {
   margin-bottom: var(--hot-spacing-medium);
   padding: var(--hot-spacing-small) var(--hot-spacing-medium);
-  border: 1px dashed var(--hot-color-gray-400, #999);
+  border: 1px dashed var(--hot-color-gray-400);
   border-radius: var(--hot-border-radius-large, 0.5rem);
 }
 
 .botSetup__preview-label {
   display: block;
   font-weight: bold;
-  color: var(--hot-color-gray-500, #777);
+  color: var(--hot-color-gray-500);
   margin-bottom: var(--hot-spacing-x-small);
 }
 
